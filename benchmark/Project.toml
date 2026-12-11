@@ -21,4 +21,4 @@ LoweredDistributions = {path = ".."}
 
 [compat]
 BenchmarkTools = "1"
-EpiAwarePackageTools = "0.3, 0.4"
+EpiAwarePackageTools = "0.5.2"

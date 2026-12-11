@@ -63,6 +63,10 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
 function petri_net end
 
 function petri_net(args...; kwargs...)
-    throw(ArgumentError("`petri_net` needs AlgebraicPetri; run " *
-                        "`using AlgebraicPetri` to load the Petri-net extension."))
+    throw(
+        ArgumentError(
+            "`petri_net` needs AlgebraicPetri; run " *
+                "`using AlgebraicPetri` to load the Petri-net extension."
+        )
+    )
 end

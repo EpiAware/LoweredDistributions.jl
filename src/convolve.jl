@@ -32,8 +32,10 @@ function _convolve_two(p::PhaseType, q::PhaseType)
     αp, αq = T.(p.α), T.(q.α)
     kp, kq = length(αp), length(αq)
     exit_p = -(Sp * ones(T, kp))
-    S = [Sp exit_p*transpose(αq);
-         zeros(T, kq, kp) Sq]
+    S = [
+        Sp exit_p * transpose(αq);
+        zeros(T, kq, kp) Sq
+    ]
     α = vcat(αp, zeros(T, kq))
     return PhaseType(α, S)
 end

@@ -43,14 +43,14 @@ which it generalises to heterogeneous per-phase rates); an over-dispersed `c² >
     `(α, S)` embedding.
 """
 struct Coxian{R <: AbstractVector{<:Real}, P <: AbstractVector{<:Real}} <:
-       AbstractChainTrick
+    AbstractChainTrick
     "Per-phase exit rate."
     rates::R
     "Per-phase probability of continuing to the next phase."
     probs::P
 
     function Coxian(rates::R, probs::P) where
-            {R <: AbstractVector{<:Real}, P <: AbstractVector{<:Real}}
+        {R <: AbstractVector{<:Real}, P <: AbstractVector{<:Real}}
         k = length(rates)
         length(probs) == k ||
             throw(ArgumentError("rates and probs must have the same length"))
@@ -102,20 +102,23 @@ absorbing state).
   - [`phase_type`](@ref): the adaptive fit that returns this for `c² > 1`.
 """
 struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
-       AbstractChainTrick
+    AbstractChainTrick
     "Initial distribution over phases."
     α::A
     "Sub-generator over the transient phases."
     S::M
 
     function PhaseType(α::A, S::M) where
-            {A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}}
+        {A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}}
         k = length(α)
-        size(S) == (k, k) || throw(ArgumentError(
-            "S must be $(k)x$(k) for $(k) phases; got $(size(S))"))
-        isapprox(sum(α), 1; atol = 1e-8) ||
+        size(S) == (k, k) || throw(
+            ArgumentError(
+                "S must be $(k)x$(k) for $(k) phases; got $(size(S))"
+            )
+        )
+        isapprox(sum(α), 1; atol = 1.0e-8) ||
             throw(ArgumentError("α must sum to one; got sum = $(sum(α))"))
-        all(x -> x >= -1e-9, α) ||
+        all(x -> x >= -1.0e-9, α) ||
             throw(ArgumentError("α entries must be non-negative"))
         _validate_subgenerator(S)
         return new{A, M}(α, S)
@@ -132,15 +135,21 @@ function _validate_subgenerator(S::AbstractMatrix)
         rowsum = zero(eltype(S))
         for j in 1:n
             if i != j
-                S[i, j] >= -1e-9 || throw(ArgumentError(
-                    "off-diagonal sub-generator rates must be " *
-                    "non-negative; S[$i, $j] = $(S[i, j])"))
+                S[i, j] >= -1.0e-9 || throw(
+                    ArgumentError(
+                        "off-diagonal sub-generator rates must be " *
+                            "non-negative; S[$i, $j] = $(S[i, j])"
+                    )
+                )
                 rowsum += S[i, j]
             end
         end
-        rowsum <= -S[i, i] + 1e-6 || throw(ArgumentError(
-            "sub-generator row $i sums to more than its exit rate allows: " *
-            "off-diagonal sum $rowsum > $(-S[i, i])"))
+        rowsum <= -S[i, i] + 1.0e-6 || throw(
+            ArgumentError(
+                "sub-generator row $i sums to more than its exit rate allows: " *
+                    "off-diagonal sum $rowsum > $(-S[i, i])"
+            )
+        )
     end
     return nothing
 end
@@ -155,8 +164,10 @@ function PhaseType(c::Coxian)
     # method at the constructor call). A comprehension's rank is fixed by its
     # loop shape, so the sub-generator is always a `Matrix`.
     α = [i == 1 ? one(T) : zero(T) for i in 1:k]
-    S = [i + 1 == j ? c.rates[i] * c.probs[i] :
-         (i == j ? -c.rates[i] : zero(T)) for i in 1:k, j in 1:k]
+    S = [
+        i + 1 == j ? c.rates[i] * c.probs[i] :
+            (i == j ? -c.rates[i] : zero(T)) for i in 1:k, j in 1:k
+    ]
     return PhaseType(α, S)
 end
 

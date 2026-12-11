@@ -20,11 +20,15 @@ only a branching (mixture) structure can, hence the different representation.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
 phase_type(Gamma(2.5, 1.0))     # c² = 0.4 ≤ 1 -> ErlangChain
 phase_type(Gamma(0.5, 1.0))     # c² = 2 > 1   -> PhaseType (hyperexponential)
+
+# output
+
+PhaseType(2 phases)
 ```
 
 # See also
@@ -44,9 +48,12 @@ end
 function _two_moments(d::Distribution, caller::String)
     m = mean(d)
     v = var(d)
-    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(ArgumentError(
-        "$caller needs a finite positive mean and variance; got " *
-        "mean = $m, var = $v for $(typeof(d))."))
+    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
+        ArgumentError(
+            "$caller needs a finite positive mean and variance; got " *
+                "mean = $m, var = $v for $(typeof(d))."
+        )
+    )
     return m, v / m^2
 end
 
@@ -71,17 +78,25 @@ end
 # actionable error instead of an `OutOfMemoryError`; a caller who genuinely
 # wants a huge chain can raise it.
 function _erlang_phase_type(m::Real, scv::Real, max_phases::Int)
-    scv <= 1 || throw(ArgumentError(
-        "an Erlang chain needs c² ≤ 1 (under-dispersed); got $scv"))
+    scv <= 1 || throw(
+        ArgumentError(
+            "an Erlang chain needs c² ≤ 1 (under-dispersed); got $scv"
+        )
+    )
     phases = inv(scv)
-    (isfinite(phases) && phases <= max_phases + 0.5) || throw(ArgumentError(
-        "the canonical Erlang fit needs $(isfinite(phases) ?
-            string(round(Int, phases)) : "infinitely many") phases for " *
-        "c² = $scv, above the max_phases = $max_phases limit. The " *
-        "sub-generator is dense (k x k), so this would allocate a matrix of " *
-        "that size squared. Raise `max_phases` if you really want it, or " *
-        "lower the distribution with `lower(dist)`, whose `ErlangChain` " *
-        "stores the phase count rather than the matrix."))
+    (isfinite(phases) && phases <= max_phases + 0.5) || throw(
+        ArgumentError(
+            "the canonical Erlang fit needs $(
+                isfinite(phases) ?
+                    string(round(Int, phases)) : "infinitely many"
+            ) phases for " *
+                "c² = $scv, above the max_phases = $max_phases limit. The " *
+                "sub-generator is dense (k x k), so this would allocate a matrix of " *
+                "that size squared. Raise `max_phases` if you really want it, or " *
+                "lower the distribution with `lower(dist)`, whose `ErlangChain` " *
+                "stores the phase count rather than the matrix."
+        )
+    )
     k = max(round(Int, phases), 1)
     return _fixed_erlang_phase_type(m, k)
 end
@@ -114,8 +129,11 @@ end
 # The balanced-means two-moment hyperexponential fit (Whitt 1982): exact for
 # any c² > 1. Verified by direct moment calculation in the test suite.
 function _hyperexponential_fit(m::Real, scv::Real)
-    scv > 1 || throw(ArgumentError(
-        "the hyperexponential fit needs c² > 1 (over-dispersed); got $scv"))
+    scv > 1 || throw(
+        ArgumentError(
+            "the hyperexponential fit needs c² > 1 (over-dispersed); got $scv"
+        )
+    )
     p = (1 + sqrt((scv - 1) / (scv + 1))) / 2
     λ1 = 2p / m
     λ2 = 2(1 - p) / m

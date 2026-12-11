@@ -29,9 +29,12 @@ struct CTMC{St <: Tuple, M <: AbstractMatrix} <: AbstractLowering
 
     function CTMC(states::St, Q::M) where {St <: Tuple, M <: AbstractMatrix}
         n = length(states)
-        size(Q) == (n, n) || throw(ArgumentError(
-            "the generator matrix must be $(n)x$(n) for $(n) states; got " *
-            "$(size(Q))"))
+        size(Q) == (n, n) || throw(
+            ArgumentError(
+                "the generator matrix must be $(n)x$(n) for $(n) states; got " *
+                    "$(size(Q))"
+            )
+        )
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
         _validate_generator(Q)
@@ -46,15 +49,21 @@ function _validate_generator(Q::AbstractMatrix)
         rowsum = zero(eltype(Q))
         for j in 1:n
             if i != j
-                Q[i, j] >= -1e-9 || throw(ArgumentError(
-                    "off-diagonal generator rates must be non-negative; " *
-                    "Q[$i, $j] = $(Q[i, j])"))
+                Q[i, j] >= -1.0e-9 || throw(
+                    ArgumentError(
+                        "off-diagonal generator rates must be non-negative; " *
+                            "Q[$i, $j] = $(Q[i, j])"
+                    )
+                )
                 rowsum += Q[i, j]
             end
         end
-        isapprox(Q[i, i], -rowsum; atol = 1e-6) || throw(ArgumentError(
-            "generator row $i must sum to zero (diagonal = -sum of " *
-            "off-diagonals); got Q[$i, $i] = $(Q[i, i]), -rowsum = $(-rowsum)"))
+        isapprox(Q[i, i], -rowsum; atol = 1.0e-6) || throw(
+            ArgumentError(
+                "generator row $i must sum to zero (diagonal = -sum of " *
+                    "off-diagonals); got Q[$i, $i] = $(Q[i, i]), -rowsum = $(-rowsum)"
+            )
+        )
     end
     return nothing
 end
@@ -83,13 +92,20 @@ them). The state order is the order of first appearance (each `from`, then any
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 model = ctmc(
     :well => (:ill => 0.2),
     :ill => (:well => 0.3, :dead => 0.1))
-transition_probability(model, 5.0)
+round.(transition_probability(model, 5.0); digits = 4)
+
+# output
+
+3×3 Matrix{Float64}:
+ 0.5956  0.2941  0.1102
+ 0.4412  0.3015  0.2573
+ 0.0     0.0     1.0
 ```
 
 # See also
@@ -118,9 +134,12 @@ function ctmc(specs::Pair...)
     for (from, transitions) in specs
         i = idx[from]
         for (to, rate) in _ctmc_edges(transitions)
-            rate >= 0 || throw(ArgumentError(
-                "transition rate $(from) -> $(to) must be non-negative; " *
-                "got $rate"))
+            rate >= 0 || throw(
+                ArgumentError(
+                    "transition rate $(from) -> $(to) must be non-negative; " *
+                        "got $rate"
+                )
+            )
             Q[i, idx[to]] += rate
         end
     end
@@ -157,11 +176,15 @@ The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 state_index(m, :ill)
+
+# output
+
+2
 ```
 """
 state_index(m::CTMC, s::Symbol) = findfirst(==(s), m.states)
@@ -175,12 +198,16 @@ state `i`, marginalising over every intermediate jump.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 P = transition_probability(model, 2.0)
-sum(P; dims = 2)  # each row sums to one
+all(isapprox.(sum(P; dims = 2), 1.0))  # each row sums to one
+
+# output
+
+true
 ```
 
 # See also
@@ -211,7 +238,7 @@ function _matrix_exp(A::AbstractMatrix)
     for k in 1:30
         term = (term * B) ./ k
         E = E .+ term
-        maximum(abs, term) < 1e-15 && break
+        maximum(abs, term) < 1.0e-15 && break
     end
     for _ in 1:s
         E = E * E
@@ -230,8 +257,10 @@ function Base.show(io::IO, ::MIME"text/plain", m::CTMC)
     for i in 1:length(m.states), j in 1:length(m.states)
 
         i != j && m.Q[i, j] > 0 &&
-            println(io, "  ", m.states[i], " -> ",
-                m.states[j], " @ rate ", round(m.Q[i, j]; digits = 4))
+            println(
+            io, "  ", m.states[i], " -> ",
+            m.states[j], " @ rate ", round(m.Q[i, j]; digits = 4)
+        )
     end
     return nothing
 end

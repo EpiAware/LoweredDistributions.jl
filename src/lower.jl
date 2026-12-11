@@ -30,12 +30,16 @@ for `lower(dist, PhaseType)` below, the unconditionally type-stable form.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
 lower(Exponential(2.0))               # CTMC(2 states)
 lower(Gamma(3.0, 1.5))                # ErlangChain(3 compartments)
 lower(Gamma(0.5, 1.0))                # PhaseType(2 phases), c² = 2 > 1
+
+# output
+
+PhaseType(2 phases)
 ```
 
 # See also
@@ -128,13 +132,17 @@ genuinely wanted.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
 lower(Gamma(3.0, 1.5), PhaseType)     # PhaseType(3 phases), was an ErlangChain
 lower(Gamma(0.5, 1.0), PhaseType)     # PhaseType(2 phases), c² = 2 > 1
 lower(Gamma(3.0, 1.5), PhaseType; phases = 5)   # a fixed 5-phase Erlang
 lower(Exponential(2.0), PhaseType)    # PhaseType(1 phase), was a CTMC
+
+# output
+
+PhaseType(1 phases)
 ```
 
 # See also
@@ -145,11 +153,16 @@ lower(Exponential(2.0), PhaseType)    # PhaseType(1 phase), was a CTMC
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
 """
-function lower(d::Distribution, ::Type{PhaseType};
-        phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000)
+function lower(
+        d::Distribution, ::Type{PhaseType};
+        phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
+    )
     if phases !== nothing
-        phases >= 1 || throw(ArgumentError(
-            "phases must be a positive integer; got $phases"))
+        phases >= 1 || throw(
+            ArgumentError(
+                "phases must be a positive integer; got $phases"
+            )
+        )
         return _fixed_erlang_phase_type(mean(d), phases)
     end
     m, scv = _two_moments(d, "lower(dist, PhaseType)")
