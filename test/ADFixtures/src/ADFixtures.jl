@@ -561,11 +561,6 @@ broken_scenario_names() = String[]
 
 Per-backend broken scenario names.
 
-[`CTMC_BUILDER`](@ref) is broken only on Enzyme (forward AND reverse):
-`ctmc(specs...)`'s heterogeneous `Pair...` spec parsing hits an upstream
-Enzyme compiler limitation, verified independent of the matrix exponential
-itself (see `matrix_exp_direct`, which is clean on Enzyme).
-
 [`ODE_SURVIVAL`](@ref) and [`ODE_SURVIVAL_DIRECT`](@ref) are broken on every
 backend except ForwardDiff, for two DIFFERENT, independently-diagnosed
 reasons:
@@ -614,18 +609,14 @@ differentiability the way the `adaptive_*` scenarios isolate the leaf
 lowering's.
 """
 function backend_broken_scenarios()
-    ctmc_builder_broken = Set{String}([CTMC_BUILDER])
     ode_broken = Set{String}([ODE_SURVIVAL, ODE_SURVIVAL_DIRECT])
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
         "ReverseDiff (tape)" => copy(ode_broken),
         "Mooncake reverse" => copy(ode_broken),
         "Mooncake forward" => copy(ode_broken),
-        "Enzyme reverse" => union(ctmc_builder_broken, ode_broken),
-        "Enzyme forward" => union(
-            ctmc_builder_broken,
-            Set{String}([ODE_SURVIVAL])
-        )
+        "Enzyme reverse" => copy(ode_broken),
+        "Enzyme forward" => Set{String}([ODE_SURVIVAL])
     )
 end
 

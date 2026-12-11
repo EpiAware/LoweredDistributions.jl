@@ -77,3 +77,30 @@ end
     @test_throws ArgumentError CTMC((:a, :b), [1.0 -1.0; 1.0 -1.0])
     @test_throws ArgumentError CTMC((:a,), [1.0 0.0; 0.0 1.0])
 end
+
+@testitem "ctmc supports NamedTuple edges, Float32 rates, and ForwardDiff" begin
+    using LoweredDistributions
+    using ForwardDiff
+
+    # Mixed Pair, Tuple, and NamedTuple transition specs + duplicate edge accumulation.
+    m = ctmc(
+        :well => (:ill => 0.2f0),
+        :ill => (well = 0.3f0, dead = 0.05f0),
+        :ill => (:dead => 0.05f0)
+    )
+    @test m.states == (:well, :ill, :dead)
+    @test eltype(m.Q) == Float64
+    @test m.Q[2, 3] ≈ 0.1f0
+
+    @test_throws ArgumentError ctmc(1 => (:b => 0.1))
+    @test_throws ArgumentError ctmc(:a => (2 => 0.1))
+
+    g = ForwardDiff.gradient(
+        θ -> transition_probability(
+            ctmc(:well => (:ill => θ[1]), :ill => (well = θ[2], dead = θ[3])),
+            5.0
+        )[1, 2],
+        [0.2, 0.3, 0.1]
+    )
+    @test all(isfinite, g) && any(!=(0), g)
+end
