@@ -112,6 +112,18 @@ function _stage(d, moment_match::Bool)
     return _moment_stage(d)
 end
 
+# Guard against scalars, arrays, and already-lowered objects before calling
+# `mean`/`var` (arrays and numbers implement `iterate` and `Statistics.mean`,
+# so without this check they would silently enter moment matching).
+function _check_distribution_input(d, caller::String)
+    d isa AbstractLowering && throw(ArgumentError(
+        "$(typeof(d)) is already an AbstractLowering; $caller expects a " *
+        "distribution-shaped object."))
+    (d isa Number || d isa AbstractArray) && throw(ArgumentError(
+        "$caller expects a distribution-shaped object, not $(typeof(d))."))
+    return nothing
+end
+
 """
 Lower a delay distribution to its compartment-stage structure.
 
@@ -154,8 +166,9 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`phase_type`](@ref): the adaptive fit that also covers `c² > 1`.
 """
 function compartment_stages(
-        d::Distribution; name::Symbol = :delay, moment_match::Bool = false
+        d; name::Symbol = :delay, moment_match::Bool = false
     )
+    _check_distribution_input(d, "compartment_stages")
     s = _stage(d, moment_match)
     return [ChainStage(name, s.rate, s.stages)]
 end

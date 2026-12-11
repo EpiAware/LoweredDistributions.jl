@@ -1,10 +1,11 @@
-# The lower(dist) dispatch table: Distribution -> AbstractLowering.
+# The lower(dist) dispatch table: distribution-shaped input -> AbstractLowering.
 
 """
-    lower(dist::Distribution)
+    lower(dist)
 
-Lower a `Distribution` to a backend-agnostic dynamical-systems representation
-(an [`AbstractLowering`](@ref)).
+Lower a `Distribution` (or any distribution-shaped object defining
+`Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems
+representation (an [`AbstractLowering`](@ref)).
 
   - `Exponential` lowers to a two-state degenerate [`CTMC`](@ref) (`on ->
     absorbed` at the exponential's rate) — the trivial case of the CTMC fast
@@ -12,7 +13,8 @@ Lower a `Distribution` to a backend-agnostic dynamical-systems representation
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
     [`phase_type`](@ref) fit otherwise.
-  - Any other `Distribution` lowers via the adaptive [`phase_type`](@ref) fit.
+  - Any other `Distribution` or distribution-shaped object lowers via the
+    adaptive [`phase_type`](@ref) fit.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural
@@ -64,10 +66,16 @@ function lower(d::Gamma)
     return _hyperexponential_fit(mean(d), scv)
 end
 
-lower(d::Distribution) = phase_type(d)
+function lower(m::AbstractLowering)
+    throw(ArgumentError(
+        "$(typeof(m)) is already an AbstractLowering; `lower` expects a " *
+        "distribution-shaped object."))
+end
+
+lower(d) = phase_type(d)
 
 """
-    lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
+    lower(dist, ::Type{PhaseType}; phases = nothing, max_phases = 1_000)
 
 Lower `dist` to the canonical [`PhaseType`](@ref) `(α, S)` form, whatever its
 dispersion — the type-stable lowering, and the one to differentiate through.
@@ -153,11 +161,18 @@ PhaseType(1 phases)
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
 """
+function lower(m::AbstractLowering, ::Type{PhaseType}; kwargs...)
+    throw(ArgumentError(
+        "$(typeof(m)) is already an AbstractLowering; use `PhaseType(m)` " *
+        "to convert it to the canonical PhaseType form."))
+end
+
 function lower(
-        d::Distribution, ::Type{PhaseType};
+        d, ::Type{PhaseType};
         phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
     )
     if phases !== nothing
+        _check_distribution_input(d, "lower(dist, PhaseType)")
         phases >= 1 || throw(
             ArgumentError(
                 "phases must be a positive integer; got $phases"

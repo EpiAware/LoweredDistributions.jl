@@ -13,7 +13,6 @@ module LoweredDistributionsJumpProcessesExt
 
 import LoweredDistributions: jump_problem
 using LoweredDistributions: AbstractLowering, _generator, lower
-using Distributions: Distribution
 using JumpProcesses: DiscreteProblem, Direct, JumpProblem, MassActionJump
 
 function jump_problem(m::AbstractLowering, tspan; u0 = nothing)
@@ -61,7 +60,7 @@ function jump_problem(m::AbstractLowering, tspan; u0 = nothing)
     return JumpProblem(dprob, Direct(), maj)
 end
 
-function jump_problem(dist::Distribution, tspan; kwargs...)
+function jump_problem(dist, tspan; kwargs...)
     return jump_problem(lower(dist), tspan; kwargs...)
 end
 

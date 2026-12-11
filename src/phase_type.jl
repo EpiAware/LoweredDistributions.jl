@@ -37,7 +37,7 @@ PhaseType(2 phases)
     returns.
   - [`lower`](@ref): dispatches here for the over-dispersed case.
 """
-function phase_type(d::Distribution)
+function phase_type(d)
     m, scv = _two_moments(d, "phase_type")
     scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
     return _hyperexponential_fit(m, scv)
@@ -45,7 +45,8 @@ end
 
 # The `(mean, c²)` pair every two-moment fit reads, with the shared finite,
 # positive guard. `caller` names the entry point in the error message.
-function _two_moments(d::Distribution, caller::String)
+function _two_moments(d, caller::String)
+    _check_distribution_input(d, caller)
     m = mean(d)
     v = var(d)
     (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(

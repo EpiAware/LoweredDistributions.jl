@@ -18,7 +18,7 @@ struct ErlangChain{S <: AbstractVector{<:ChainStage}} <: AbstractChainTrick
     stages::S
 end
 
-ErlangChain(d::Distribution; kwargs...) = ErlangChain(compartment_stages(d; kwargs...))
+ErlangChain(d; kwargs...) = ErlangChain(compartment_stages(d; kwargs...))
 
 function Base.show(io::IO, e::ErlangChain)
     k = sum(s.stages for s in e.stages)
