@@ -180,4 +180,17 @@ end
 
     pt = PhaseType([1.0], reshape([-0.5], 1, 1))
     @test lowering_to_distribution(pt) == Exponential(2.0)
+
+    # A single-stage ErlangChain reads back as Exponential; a heterogeneous
+    # ErlangChain has no named family and reads back as PhaseTypeDist.
+    @test lowering_to_distribution(ErlangChain([ChainStage(:a, 0.5, 1)])) ==
+          Exponential(2.0)
+    het = ErlangChain([ChainStage(:a, 2.0, 1), ChainStage(:b, 1.0, 2)])
+    het_dist = lowering_to_distribution(het)
+    @test het_dist isa PhaseTypeDist
+    @test mean(het_dist) ≈ 1 / 2 + 2 / 1
+    @test var(het_dist) ≈ 1 / 4 + 2 / 1
+
+    # A degenerate CTMC with only an absorbing state has no transient phases.
+    @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1)))
 end

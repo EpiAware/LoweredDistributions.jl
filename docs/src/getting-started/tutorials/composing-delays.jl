@@ -99,7 +99,7 @@ md"""
 ## A composed tree
 
 [ComposedDistributions.jl](https://github.com/EpiAware/ComposedDistributions.jl) builds trees of named steps rather than a flat tuple of components.
-LoweredDistributions hosts the lowering bridge directly (`LoweredDistributionsComposedDistributionsExt`, issue #51), so `lower` reaches into a composed tree and folds it into the same phase-type shape, no different from lowering a bare `Distributions.Distribution`.
+LoweredDistributions hosts the lowering bridge directly (`LoweredDistributionsComposedDistributionsExt`), so `lower` reaches into a composed tree and folds it into the same phase-type shape, no different from lowering a bare `Distributions.Distribution`.
 
 A `Sequential` chain of two named steps is again a convolution of its steps, so it is a natural second route to the same kind of object `convolved` builds above.
 """
