@@ -106,6 +106,11 @@ function lower(d::Truncated)
         "latent process is what is wanted."))
 end
 
+function lower(d::Truncated, ::Type{PhaseType};
+        phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000)
+    return lower(d)
+end
+
 """
     lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
 
@@ -194,7 +199,8 @@ function lower(d::Distribution, ::Type{PhaseType};
     if phases !== nothing
         phases >= 1 || throw(ArgumentError(
             "phases must be a positive integer; got $phases"))
-        return _fixed_erlang_phase_type(mean(d), phases)
+        return _fixed_erlang_phase_type(
+            _read_mean(d, "lower(dist, PhaseType)"), phases)
     end
     m, scv = _two_moments(d, "lower(dist, PhaseType)")
     scv <= 1 && return _erlang_phase_type(m, scv, max_phases)
