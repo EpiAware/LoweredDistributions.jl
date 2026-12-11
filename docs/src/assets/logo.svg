@@ -1,42 +1,50 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Logo for LoweredDistributions.jl: a right-skewed density curve lowered
-     into a small state-transition chain (a phase-type / CTMC), coloured
-     with the Julia palette. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"
-     viewBox="0 0 400 300" role="img"
-     aria-label="LoweredDistributions.jl logo">
-  <title>LoweredDistributions.jl</title>
+<!-- LoweredDistributions.jl logo, in the EpiAware house style shared with
+     EpiAwarePackageTools.jl, ComposableRecurrences.jl, and the org mark:
+     a faint slate hexagon, the violet/sky/emerald palette, opacity ramps, and
+     a two-line system-ui wordmark. A continuous delay distribution lowers into
+     a chain of discrete compartment stages. Hand-written SVG.
+     favicon.svg redraws the motif for 16 to 48 px and holds the command
+     that renders favicon.ico. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" role="img" aria-label="LoweredDistributions.jl logo">
+  <title>LoweredDistributions.jl logo</title>
+  <desc>A continuous violet delay density lowered along dashed vertical guides into a linked chain of three violet, sky, and emerald compartment stages.</desc>
+  <polygon points="200,30 364.5,125 364.5,315 200,410 35.5,315 35.5,125" fill="none" stroke="#71809a" stroke-width="3" stroke-linejoin="round" opacity="0.7"/>
 
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5"
-            markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0,0 L 10,5 L 0,10 z" fill="#94a3b8"/>
-    </marker>
-  </defs>
+  <!-- Continuous delay distribution at the top -->
+  <path d="M 94,174 H 306" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 96,174 C 122,174 138,108 172,108 C 208,108 238,174 304,174 Z" fill="#8b5cf6" fill-opacity="0.14"/>
+  <path d="M 96,174 C 122,174 138,108 172,108 C 208,108 238,174 304,174" fill="none" stroke="#8b5cf6" stroke-width="4.5" stroke-linecap="round"/>
 
-  <!-- Density: right-skewed, like a delay distribution's pdf -->
-  <path d="M 40,150 C 70,150 88,55 130,42
-           C 168,31 182,55 215,95
-           C 262,148 305,150 362,150"
-        fill="none" stroke="#4063d8" stroke-width="7"
-        stroke-linecap="round"/>
-  <line x1="40" y1="150" x2="362" y2="150" stroke="#94a3b8" stroke-width="2"/>
-
-  <!-- Lowering: the distribution drops into its chain representation -->
-  <line x1="201" y1="163" x2="201" y2="196" stroke="#94a3b8"
-        stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"
-        marker-end="url(#arrow)"/>
-
-  <!-- The lowered chain: three transient phases feeding an absorbing state -->
-  <g stroke="#94a3b8" stroke-width="4" stroke-linecap="round">
-    <line x1="92" y1="230" x2="148" y2="230" marker-end="url(#arrow)"/>
-    <line x1="192" y1="230" x2="248" y2="230" marker-end="url(#arrow)"/>
-    <line x1="292" y1="230" x2="337" y2="230" marker-end="url(#arrow)"/>
+  <!-- Vertical dashed lowering guides from the continuous curve to the discrete stages -->
+  <g fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4" opacity="0.8">
+    <path d="M 122,180 V 210"/>
+    <path d="M 200,180 V 210"/>
+    <path d="M 278,180 V 210"/>
   </g>
-  <g stroke="none">
-    <circle cx="70" cy="230" r="22" fill="#4063d8"/>
-    <circle cx="170" cy="230" r="22" fill="#9558b2"/>
-    <circle cx="270" cy="230" r="22" fill="#389826"/>
-    <circle cx="359" cy="230" r="18" fill="#cb3c33"/>
+  <g>
+    <circle cx="122" cy="174" r="4.5" fill="#8b5cf6"/>
+    <circle cx="200" cy="174" r="4.5" fill="#0ea5e9"/>
+    <circle cx="278" cy="174" r="4.5" fill="#10b981"/>
   </g>
+
+  <!-- Stage-to-stage transition arrows -->
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 150,242 H 168 M 162,236 L 169,242 L 162,248" stroke="#0ea5e9"/>
+    <path d="M 228,242 H 246 M 240,236 L 247,242 L 240,248" stroke="#10b981"/>
+  </g>
+
+  <!-- Three lowered discrete compartment stages -->
+  <g stroke-width="4" stroke-linejoin="round">
+    <rect x="96" y="216" width="52" height="52" rx="10" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6"/>
+    <rect x="174" y="216" width="52" height="52" rx="10" fill="#0ea5e9" fill-opacity="0.16" stroke="#0ea5e9"/>
+    <rect x="252" y="216" width="52" height="52" rx="10" fill="#10b981" fill-opacity="0.16" stroke="#10b981"/>
+  </g>
+  <g>
+    <circle cx="122" cy="242" r="7" fill="#8b5cf6"/>
+    <circle cx="200" cy="242" r="7" fill="#0ea5e9"/>
+    <circle cx="278" cy="242" r="7" fill="#10b981"/>
+  </g>
+
+  <text x="200" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="600" fill="#71809a" text-anchor="middle">Lowered</text>
+  <text x="200" y="360" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" fill="#8090a6" text-anchor="middle">Distributions.jl</text>
 </svg>
