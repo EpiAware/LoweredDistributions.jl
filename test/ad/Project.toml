@@ -20,4 +20,4 @@ LoweredDistributions = {path = "../.."}
 
 [compat]
 ComposedDistributions = "0.1, 0.2"
-EpiAwarePackageTools = "0.5.2"
+EpiAwarePackageTools = "0.5.3"
