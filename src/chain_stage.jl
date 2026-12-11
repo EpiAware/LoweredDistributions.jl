@@ -64,14 +64,43 @@ function _leaf_stage(d)
         "use `phase_type` for an over-dispersed (c² > 1) delay."))
 end
 
+# `mean`/`var` have no distribution-agnostic fallback to rely on: Statistics
+# also defines a fully generic `mean(itr)`/`var(itr)` for *any* argument, so
+# `applicable(mean, d)` is always true and cannot tell a distribution with a
+# real `mean` method from one without. Without a distribution-specific method,
+# that generic fallback tries to `iterate(d)`, which a `Distribution` does not
+# support, and dies with a `MethodError` naming `iterate` — a symptom, not a
+# reason. Catching the `MethodError` here and naming the actual reason keeps
+# that internal detail out of the caller's error.
+function _read_mean(d, caller::String)
+    try
+        return mean(d)
+    catch e
+        e isa MethodError || rethrow()
+        throw(ArgumentError(
+            "$caller needs a distribution with a defined mean; " *
+            "$(typeof(d)) does not define one."))
+    end
+end
+
+function _read_moments(d, caller::String)
+    try
+        return mean(d), var(d)
+    catch e
+        e isa MethodError || rethrow()
+        throw(ArgumentError(
+            "$caller needs a distribution with a defined mean and " *
+            "variance; $(typeof(d)) does not define both."))
+    end
+end
+
 # Lower any leaf to its nearest Erlang `(rate, stages)` by matching the first
 # two moments. `phase_type` is the single adaptive-fit entry point that calls
 # here for the under/exactly-dispersed (c² ≤ 1) branch; it throws for
 # over-dispersed delays (c² > 1, no Erlang chain matches both moments) rather
 # than duplicating that fit — see [`phase_type`](@ref) for the c² > 1 case.
 function _moment_stage(d)
-    m = mean(d)
-    v = var(d)
+    m, v = _read_moments(d, "moment matching")
     (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(ArgumentError(
         "moment matching needs a finite positive mean and variance; got " *
         "mean = $m, var = $v for $(typeof(d))."))

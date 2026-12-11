@@ -34,6 +34,39 @@ end
     @test m.S == p.S
 end
 
+@testitem "lower(::Truncated) refuses rather than dying inside mean" begin
+    using LoweredDistributions, Distributions
+
+    # Lower used to die inside Statistics.mean's generic iterable fallback with
+    # a MethodError naming `iterate`, which told a caller nothing. Truncation
+    # has no dynamical-systems image (it conditions on the event, a change of
+    # measure over the whole path), so both adaptive and canonical lower refuse
+    # explicitly instead — including families where Truncated defines moments.
+    @test_throws ArgumentError lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
+    @test_throws ArgumentError lower(
+        truncated(Exponential(2.0); lower = 0.5, upper = 5.0))
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType)
+    @test_throws ArgumentError lower(
+        truncated(Normal(5.0, 1.0); lower = 0.0, upper = 10.0), PhaseType)
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3)
+end
+
+@testitem "lower guards against a distribution with no mean method" begin
+    using LoweredDistributions, Distributions
+
+    # A minimal Distribution with no `mean`/`var` method: without the guard,
+    # moment fitting falls through to Statistics' generic iterable `mean`/`var`,
+    # which fails inside `iterate` rather than naming the real reason.
+    struct _NoMomentsDist <: ContinuousUnivariateDistribution end
+    @test_throws ArgumentError lower(_NoMomentsDist())
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType)
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType; phases = 3)
+    @test_throws ArgumentError compartment_stages(
+        _NoMomentsDist(); moment_match = true)
+end
+
 @testitem "lower falls back to phase_type for a general Distribution" begin
     using LoweredDistributions, Distributions
     import LoweredDistributions: AbstractChainTrick

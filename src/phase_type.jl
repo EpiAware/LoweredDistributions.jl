@@ -42,8 +42,7 @@ end
 # The `(mean, c²)` pair every two-moment fit reads, with the shared finite,
 # positive guard. `caller` names the entry point in the error message.
 function _two_moments(d::Distribution, caller::String)
-    m = mean(d)
-    v = var(d)
+    m, v = _read_moments(d, caller)
     (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(ArgumentError(
         "$caller needs a finite positive mean and variance; got " *
         "mean = $m, var = $v for $(typeof(d))."))
