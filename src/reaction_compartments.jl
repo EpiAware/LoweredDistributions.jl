@@ -8,7 +8,7 @@
 
 """
     linear_chain_reactions(chain::AbstractChainTrick, from, to; prefix = :stage)
-    linear_chain_reactions(dist::Distribution, from, to; kwargs...)
+    linear_chain_reactions(dist, from, to; kwargs...)
 
 Build the Catalyst reactions threading `from`, through one species per phase of
 `chain` (or `lower(dist)`), to `to`.
@@ -68,7 +68,7 @@ end
 
 """
     reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
-    reaction_system(dist::Distribution, from, to; kwargs...)
+    reaction_system(dist, from, to; kwargs...)
 
 Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the
 `from` and `to` species — [`linear_chain_reactions`](@ref) wrapped into a
