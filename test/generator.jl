@@ -17,7 +17,7 @@ end
     @test gen.Q[1:3, 1:3] == pt.S
     # Every row sums to zero: a full generator, not a bare sub-generator.
     for i in 1:4
-        @test sum(gen.Q[i, :]) ≈ 0 atol = 1e-10
+        @test sum(gen.Q[i, :]) ≈ 0 atol = 1.0e-10
     end
     @test gen.u0 == [1.0, 0.0, 0.0, 0.0]
 end

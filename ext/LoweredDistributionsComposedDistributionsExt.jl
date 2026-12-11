@@ -42,10 +42,10 @@ scalar composer raises a clear error rather than a silent misrepresentation.
 module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
-                             Shared, NoEvent, component_names
+    Shared, NoEvent, component_names
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
-                            CTMC
+    CTMC
 
 # --- Canonical (α, S) view of a lowered component ---------------------------
 
@@ -78,10 +78,13 @@ _phasetype(c::AbstractChainTrick) = PhaseType(c)
 # the time to the joint absorbing state.
 function _phasetype(m::CTMC)
     n = length(m.states)
-    n == 2 || throw(ArgumentError(
-        "only the two-state Exponential CTMC folds into a phase-type; a " *
-        "$(n)-state CTMC from Parallel or Choose has no scalar phase-type " *
-        "form, so it cannot nest inside a scalar composition"))
+    n == 2 || throw(
+        ArgumentError(
+            "only the two-state Exponential CTMC folds into a phase-type; a " *
+                "$(n)-state CTMC from Parallel or Choose has no scalar phase-type " *
+                "form, so it cannot nest inside a scalar composition"
+        )
+    )
     q = m.Q[1, 1]
     T = _promoted(typeof(q))
     return PhaseType([one(T)], fill(convert(T, q), 1, 1))
@@ -89,7 +92,7 @@ end
 
 function _pair(p::PhaseType)
     T = _eltypes(p.α, p.S)
-    return (collect(T.(p.α)), Matrix{T}(p.S))
+    return (Vector{T}(p.α), Matrix{T}(p.S))
 end
 
 # The per-phase exit rate to absorption is the row shortfall of the
@@ -117,7 +120,7 @@ function _series((αa, Sa), (αb, Sb))
     ka, kb = length(αa), length(αb)
     T = _eltypes(αa, Sa, αb, Sb)
     sa = _exit(Sa)
-    α = vcat(T.(αa), zeros(T, kb))
+    α = vcat(Vector{T}(αa), zeros(T, kb))
     S = zeros(T, ka + kb, ka + kb)
     S[1:ka, 1:ka] .= Sa
     # a's exit feeds the start of b (the outer product of the exit rates and αb).
@@ -136,18 +139,23 @@ outcome lowerings, weighting each outcome's initial distribution by its branch
 probability.
 """
 function lower(d::Resolve)
-    any(x -> x isa NoEvent, d.delays) && throw(ArgumentError(
-        "a Resolve with a no-event branch is defective (it places mass at no " *
-        "event) and has no phase-type lowering; its initial distribution " *
-        "cannot sum to one"))
+    any(x -> x isa NoEvent, d.delays) && throw(
+        ArgumentError(
+            "a Resolve with a no-event branch is defective (it places mass at no " *
+                "event) and has no phase-type lowering; its initial distribution " *
+                "cannot sum to one"
+        )
+    )
     weights = collect(float.(d.branch_probs))
     pairs = map(_canonical, d.delays)
     return PhaseType(_mixture(weights, pairs)...)
 end
 
 function _mixture(weights, pairs)
-    T = reduce(promote_type, map(_pair_eltype, pairs);
-        init = _eltypes(weights))
+    T = reduce(
+        promote_type, map(_pair_eltype, pairs);
+        init = _eltypes(weights)
+    )
     α = T[]
     for (w, (αi, _)) in zip(weights, pairs)
         append!(α, w .* αi)
@@ -175,7 +183,7 @@ end
 function _min((αa, Sa), (αb, Sb))
     ka, kb = length(αa), length(αb)
     T = _eltypes(αa, Sa, αb, Sb)
-    α = T.(_kron(αa, αb))
+    α = Vector{T}(_kron(αa, αb))
     S = zeros(T, ka * kb, ka * kb)
     # (i, j) -> row (i - 1) * kb + j; exit when either sub-chain exits.
     for i in 1:ka

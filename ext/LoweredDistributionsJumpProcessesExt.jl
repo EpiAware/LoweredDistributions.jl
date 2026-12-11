@@ -19,18 +19,24 @@ using JumpProcesses: DiscreteProblem, Direct, JumpProblem, MassActionJump
 function jump_problem(m::AbstractLowering, tspan; u0 = nothing)
     gen = _generator(m)
     Q = gen.Q
-    eltype(Q) <: Real || throw(ArgumentError(
-        "jump_problem needs constant transition rates (a Real element " *
-        "type); got $(eltype(Q))."))
+    eltype(Q) <: Real || throw(
+        ArgumentError(
+            "jump_problem needs constant transition rates (a Real element " *
+                "type); got $(eltype(Q))."
+        )
+    )
     n = size(Q, 1)
     u0v = if u0 !== nothing
         u0
     else
-        all(x -> isapprox(x, round(x); atol = 1e-8), gen.u0) ||
-            throw(ArgumentError(
+        all(x -> isapprox(x, round(x); atol = 1.0e-8), gen.u0) ||
+            throw(
+            ArgumentError(
                 "the lowering has no single deterministic starting state " *
-                "(a mixture initial distribution α); pass an explicit " *
-                "`u0` (a Vector{<:Integer} of per-state population counts)."))
+                    "(a mixture initial distribution α); pass an explicit " *
+                    "`u0` (a Vector{<:Integer} of per-state population counts)."
+            )
+        )
         round.(Int, gen.u0)
     end
     rates = eltype(Q)[]
@@ -44,9 +50,12 @@ function jump_problem(m::AbstractLowering, tspan; u0 = nothing)
         push!(reactant_stoch, [i => 1])
         push!(net_stoch, [i => -1, j => 1])
     end
-    isempty(rates) && throw(ArgumentError(
-        "the lowering has no positive-rate transitions to build a jump " *
-        "process from"))
+    isempty(rates) && throw(
+        ArgumentError(
+            "the lowering has no positive-rate transitions to build a jump " *
+                "process from"
+        )
+    )
     maj = MassActionJump(rates, reactant_stoch, net_stoch; scale_rates = false)
     dprob = DiscreteProblem(u0v, tspan)
     return JumpProblem(dprob, Direct(), maj)

@@ -45,7 +45,7 @@ end
     b = jump_problem(lower(d), (0.0, 1.0))
     @test a.prob.u0 == b.prob.u0
     @test JumpProcesses.get_num_majumps(a.massaction_jump) ==
-          JumpProcesses.get_num_majumps(b.massaction_jump)
+        JumpProcesses.get_num_majumps(b.massaction_jump)
 end
 
 @testitem "jump_problem rejects a lowering with no positive-rate transitions" begin
@@ -63,7 +63,7 @@ end
     d = Gamma(0.5, 1.0)                     # over-dispersed -> PhaseType
     chain = lower(d)
     @test chain isa PhaseType
-    @test !isapprox(maximum(chain.α), 1; atol = 1e-8)  # genuinely a mixture
+    @test !isapprox(maximum(chain.α), 1; atol = 1.0e-8)  # genuinely a mixture
     @test_throws ArgumentError jump_problem(chain, (0.0, 1.0))
 end
 
@@ -110,7 +110,7 @@ end
     d = Gamma(0.5, 1.0)                     # over-dispersed -> PhaseType
     chain = lower(d)
     @test chain isa PhaseType
-    @test !isapprox(maximum(chain.α), 1; atol = 1e-8)  # genuinely a mixture
+    @test !isapprox(maximum(chain.α), 1; atol = 1.0e-8)  # genuinely a mixture
     prob = jump_problem(chain, (0.0, 500.0); u0 = [1, 0, 0])
     n = 3000
     absorbed_idx = length(chain.α) + 1

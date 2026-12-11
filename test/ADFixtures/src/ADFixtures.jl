@@ -70,7 +70,7 @@
 module ADFixtures
 
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
-               AutoMooncakeForward, AutoEnzyme
+    AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
@@ -82,7 +82,7 @@ using LoweredDistributions
 using LoweredDistributions: update, parameters  # public, not exported
 
 export scenarios, backends, broken_scenario_names,
-       backend_broken_scenarios, backend_skip_scenarios
+    backend_broken_scenarios, backend_skip_scenarios
 
 const CTMC_BUILDER = "ctmc(specs...) builder + transition_probability gradient"
 const MATRIX_EXP_DIRECT = "matrix_exp/transition_probability direct gradient"
@@ -105,7 +105,8 @@ const UPDATE_CTMC = "update(CTMC, rates) transition gradient"
 # ForwardDiff reference gradient for a scenario function.
 function _reference(f, θ, contexts)
     return DifferentiationInterface.gradient(
-        f, AutoForwardDiff(), θ, contexts...)
+        f, AutoForwardDiff(), θ, contexts...
+    )
 end
 
 # Rebuilds Q via `ctmc(specs...)` on every call, so the heterogeneous
@@ -118,9 +119,11 @@ end
 # The same kernel, with Q assembled directly (no `ctmc(specs...)` builder) so
 # only `_matrix_exp`/`transition_probability` is exercised.
 function _matrix_exp_direct(θ)
-    Q = [-θ[1] θ[1] zero(θ[1])
-         θ[2] -(θ[2]+θ[3]) θ[3]
-         zero(θ[1]) zero(θ[1]) zero(θ[1])]
+    Q = [
+        -θ[1] θ[1] zero(θ[1])
+        θ[2] -(θ[2] + θ[3]) θ[3]
+        zero(θ[1]) zero(θ[1]) zero(θ[1])
+    ]
     m = CTMC((:well, :ill, :dead), Q)
     return transition_probability(m, 5.0)[1, 2]
 end
@@ -233,7 +236,8 @@ end
 # on every backend, Enzyme included. This is the AD-stable fitting path.
 function _fixed_k_survival(θ)
     return _pt_survival(
-        lower(Gamma(exp(θ[1]), 1.0), PhaseType; phases = 5), 5.0)
+        lower(Gamma(exp(θ[1]), 1.0), PhaseType; phases = 5), 5.0
+    )
 end
 
 # The composer methods of `lower` (the ComposedDistributions extension), which
@@ -252,9 +256,12 @@ end
 # Enzyme/Mooncake/ReverseDiff rule preparation evaluates the closure at.
 function _composed_scalar_survival(θ)
     d = sequential(
-        resolve(:a => (Exponential(exp(θ[1])), 0.3),
-            :b => (Exponential(5.0), 0.7)),
-        compete(:c => Exponential(2.0), :d => Exponential(exp(θ[1]))))
+        resolve(
+            :a => (Exponential(exp(θ[1])), 0.3),
+            :b => (Exponential(5.0), 0.7)
+        ),
+        compete(:c => Exponential(2.0), :d => Exponential(exp(θ[1])))
+    )
     return _pt_survival(lower(d), 5.0)
 end
 
@@ -268,7 +275,7 @@ function _composed_joint_transition(θ)
     p = lower(parallel(:a => Exponential(exp(θ[1])), :b => Exponential(3.0)))
     c = lower(choose(:a => Exponential(exp(θ[1])), :b => Exponential(3.0)))
     return transition_probability(p, 5.0)[1, end] +
-           transition_probability(c, 5.0)[1, 2]
+        transition_probability(c, 5.0)[1, 2]
 end
 
 # The `update` verb (#75): a fitting loop lowers once to fix the structure,
@@ -287,7 +294,8 @@ end
 function _update_coxian_survival(θ)
     c = Coxian([1.0, 2.0], [0.4, 0.0])
     return _pt_survival(
-        PhaseType(update(c, [exp(θ[1]), exp(θ[2])])), 5.0)
+        PhaseType(update(c, [exp(θ[1]), exp(θ[2])])), 5.0
+    )
 end
 
 # `PhaseType`: raw `[α; vec(S)]`. `update` reshapes S column-major, so the
@@ -297,7 +305,8 @@ function _update_phase_type_survival(θ)
     p = PhaseType([1.0, 0.0], [-2.0 2.0; 0.0 -3.0])
     r1, r2 = exp(θ[1]), exp(θ[2])
     return _pt_survival(
-        update(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0)
+        update(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0
+    )
 end
 
 # `CTMC`: existing off-diagonals, row-major. `update` rebuilds Q directly, so
@@ -305,12 +314,15 @@ end
 # `CTMC(states, Q)` constructor here, since `ctmc(specs...)` would put the
 # very construct this bypasses back on the differentiated path.
 function _update_ctmc_transition(θ)
-    Q = [-0.5 0.5 0.0
-         0.2 -0.3 0.1
-         0.0 0.0 0.0]
+    Q = [
+        -0.5 0.5 0.0
+        0.2 -0.3 0.1
+        0.0 0.0 0.0
+    ]
     m = CTMC((:well, :ill, :dead), Q)
     return transition_probability(
-        update(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0)[1, 2]
+        update(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
+    )[1, 2]
 end
 
 """
@@ -324,119 +336,187 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     out = DIT.Scenario{:gradient, :out}[]
 
     θ1 = [0.2, 0.3, 0.1]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_ctmc_builder_nll, θ1;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _ctmc_builder_nll, θ1;
             name = CTMC_BUILDER,
-            res1 = with_reference ? _reference(_ctmc_builder_nll, θ1, ()) : nothing))
+            res1 = with_reference ? _reference(_ctmc_builder_nll, θ1, ()) : nothing
+        )
+    )
 
     θ2 = [0.2, 0.3, 0.1]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_matrix_exp_direct, θ2;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _matrix_exp_direct, θ2;
             name = MATRIX_EXP_DIRECT,
-            res1 = with_reference ? _reference(_matrix_exp_direct, θ2, ()) : nothing))
+            res1 = with_reference ? _reference(_matrix_exp_direct, θ2, ()) : nothing
+        )
+    )
 
     θ3 = [0.5]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_phase_type_h2, θ3;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _phase_type_h2, θ3;
             name = PHASE_TYPE_H2,
-            res1 = with_reference ? _reference(_phase_type_h2, θ3, ()) : nothing))
+            res1 = with_reference ? _reference(_phase_type_h2, θ3, ()) : nothing
+        )
+    )
 
     θ4 = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_ode_survival, θ4;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _ode_survival, θ4;
             name = ODE_SURVIVAL,
-            res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing))
+            res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
+        )
+    )
 
     θ5 = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_ode_survival_direct, θ5;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _ode_survival_direct, θ5;
             name = ODE_SURVIVAL_DIRECT,
             res1 = with_reference ? _reference(_ode_survival_direct, θ5, ()) :
-                   nothing))
+                nothing
+        )
+    )
 
     θ6 = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_adaptive_survival, θ6;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _adaptive_survival, θ6;
             name = ADAPTIVE_SURVIVAL,
             res1 = with_reference ? _reference(_adaptive_survival, θ6, ()) :
-                   nothing))
+                nothing
+        )
+    )
 
     θ6e = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_adaptive_erlang_int, θ6e;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _adaptive_erlang_int, θ6e;
             name = ADAPTIVE_ERLANG_INT,
             res1 = with_reference ? _reference(_adaptive_erlang_int, θ6e, ()) :
-                   nothing))
+                nothing
+        )
+    )
 
     θ6n = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_adaptive_erlang_noninteger, θ6n;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _adaptive_erlang_noninteger, θ6n;
             name = ADAPTIVE_ERLANG_NONINT,
             res1 = with_reference ?
-                   _reference(_adaptive_erlang_noninteger, θ6n, ()) : nothing))
+                _reference(_adaptive_erlang_noninteger, θ6n, ()) : nothing
+        )
+    )
 
     θ7 = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_canonical_erlang_survival, θ7;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _canonical_erlang_survival, θ7;
             name = CANONICAL_ERLANG,
             res1 = with_reference ?
-                   _reference(_canonical_erlang_survival, θ7, ()) : nothing))
+                _reference(_canonical_erlang_survival, θ7, ()) : nothing
+        )
+    )
 
     θ8 = [log(1.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_canonical_h2_survival, θ8;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _canonical_h2_survival, θ8;
             name = CANONICAL_H2,
             res1 = with_reference ?
-                   _reference(_canonical_h2_survival, θ8, ()) : nothing))
+                _reference(_canonical_h2_survival, θ8, ()) : nothing
+        )
+    )
 
     θ9 = [log(3.0)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_fixed_k_survival, θ9;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _fixed_k_survival, θ9;
             name = FIXED_K_ERLANG,
             res1 = with_reference ?
-                   _reference(_fixed_k_survival, θ9, ()) : nothing))
+                _reference(_fixed_k_survival, θ9, ()) : nothing
+        )
+    )
 
     θ10 = [log(2.0)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_composed_scalar_survival, θ10;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_scalar_survival, θ10;
             name = COMPOSED_SCALAR,
             res1 = with_reference ?
-                   _reference(_composed_scalar_survival, θ10, ()) : nothing))
+                _reference(_composed_scalar_survival, θ10, ()) : nothing
+        )
+    )
 
     θ11 = [log(2.0)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_composed_joint_transition, θ11;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_joint_transition, θ11;
             name = COMPOSED_JOINT,
             res1 = with_reference ?
-                   _reference(_composed_joint_transition, θ11, ()) : nothing))
+                _reference(_composed_joint_transition, θ11, ()) : nothing
+        )
+    )
 
     θ12 = [log(2.0)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_update_erlang_survival, θ12;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _update_erlang_survival, θ12;
             name = UPDATE_ERLANG,
             res1 = with_reference ?
-                   _reference(_update_erlang_survival, θ12, ()) : nothing))
+                _reference(_update_erlang_survival, θ12, ()) : nothing
+        )
+    )
 
     θ13 = [log(1.5), log(2.5)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_update_coxian_survival, θ13;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _update_coxian_survival, θ13;
             name = UPDATE_COXIAN,
             res1 = with_reference ?
-                   _reference(_update_coxian_survival, θ13, ()) : nothing))
+                _reference(_update_coxian_survival, θ13, ()) : nothing
+        )
+    )
 
     θ14 = [log(2.0), log(3.0)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_update_phase_type_survival, θ14;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _update_phase_type_survival, θ14;
             name = UPDATE_PHASE_TYPE,
             res1 = with_reference ?
-                   _reference(_update_phase_type_survival, θ14, ()) : nothing))
+                _reference(_update_phase_type_survival, θ14, ()) : nothing
+        )
+    )
 
     θ15 = [log(0.5), log(0.2), log(0.1)]
-    push!(out,
-        DIT.Scenario{:gradient, :out}(_update_ctmc_transition, θ15;
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _update_ctmc_transition, θ15;
             name = UPDATE_CTMC,
             res1 = with_reference ?
-                   _reference(_update_ctmc_transition, θ15, ()) : nothing))
+                _reference(_update_ctmc_transition, θ15, ()) : nothing
+        )
+    )
 
     return out
 end
@@ -449,17 +529,27 @@ The AD backends to test, as `(; name, backend)` named tuples.
 function backends()
     return [
         (name = "ForwardDiff", backend = AutoForwardDiff()),
-        (name = "ReverseDiff (tape)",
-            backend = AutoReverseDiff(compile = false)),
-        (name = "Mooncake reverse",
-            backend = AutoMooncake(config = nothing)),
+        (
+            name = "ReverseDiff (tape)",
+            backend = AutoReverseDiff(compile = false),
+        ),
+        (
+            name = "Mooncake reverse",
+            backend = AutoMooncake(config = nothing),
+        ),
         (name = "Mooncake forward", backend = AutoMooncakeForward()),
-        (name = "Enzyme reverse",
+        (
+            name = "Enzyme reverse",
             backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Reverse))),
-        (name = "Enzyme forward",
+                mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
+            ),
+        ),
+        (
+            name = "Enzyme forward",
             backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Forward)))
+                mode = Enzyme.set_runtime_activity(Enzyme.Forward)
+            ),
+        ),
     ]
 end
 
@@ -532,8 +622,10 @@ function backend_broken_scenarios()
         "Mooncake reverse" => copy(ode_broken),
         "Mooncake forward" => copy(ode_broken),
         "Enzyme reverse" => union(ctmc_builder_broken, ode_broken),
-        "Enzyme forward" => union(ctmc_builder_broken,
-            Set{String}([ODE_SURVIVAL]))
+        "Enzyme forward" => union(
+            ctmc_builder_broken,
+            Set{String}([ODE_SURVIVAL])
+        )
     )
 end
 

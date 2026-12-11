@@ -36,8 +36,10 @@ jsol.u[end]        # the individual has ended in the absorbed compartment
 function absorption_time(s)
     i = findfirst(u -> u[end] == 1, s.u)
     i === nothing &&
-        error("the individual had not absorbed by the end of tspan; " *
-              "extend it and simulate again")
+        error(
+        "the individual had not absorbed by the end of tspan; " *
+            "extend it and simulate again"
+    )
     return s.t[i]
 end
 
@@ -54,8 +56,8 @@ end
 paths_df = reduce(vcat, path_df(p) for p in 1:6)
 draw(
     data(paths_df) *
-    mapping(:t, :state, color = :path) *
-    visual(Stairs; step = :post);
+        mapping(:t, :state, color = :path) *
+        visual(Stairs; step = :post);
     axis = (xlabel = "Time", ylabel = "State index (chain phases, then absorbed)")
 )
 
@@ -63,21 +65,29 @@ draw(
 # This is a stochastic check, so it agrees to Monte Carlo error rather than to solver tolerance.
 
 Random.seed!(20_260_714)
-draws = [absorption_time(solve(jump_problem(chain, (0.0, 100.0)), SSAStepper()))
-         for _ in 1:2000]
+draws = [
+    absorption_time(solve(jump_problem(chain, (0.0, 100.0)), SSAStepper()))
+        for _ in 1:2000
+]
 
-println("simulated mean = ", round(mean(draws); digits = 3),
-    "   Gamma mean = ", round(mean(d); digits = 3))
-println("simulated sd   = ", round(std(draws); digits = 3),
-    "   Gamma sd   = ", round(std(d); digits = 3))
+println(
+    "simulated mean = ", round(mean(draws); digits = 3),
+    "   Gamma mean = ", round(mean(d); digits = 3)
+)
+println(
+    "simulated sd   = ", round(std(draws); digits = 3),
+    "   Gamma sd   = ", round(std(d); digits = 3)
+)
 
 # Plotting the 2000 draws as a normalised histogram against the exact density is the direct visual check: the simulated absorption times land on the delay we lowered.
 
 ts_grid = 0.0:0.05:15.0
 density_df = DataFrame(t = collect(ts_grid), density = pdf.(d, ts_grid))
 draw(
-    (data((t = draws,)) * mapping(:t) *
-     AlgebraOfGraphics.density(datalimits = (0.0, 15.0))) +
-    (data(density_df) * mapping(:t, :density) * visual(Lines, linewidth = 2));
+    (
+        data((t = draws,)) * mapping(:t) *
+            AlgebraOfGraphics.density(datalimits = (0.0, 15.0))
+    ) +
+        (data(density_df) * mapping(:t, :density) * visual(Lines, linewidth = 2));
     axis = (xlabel = "Absorption time", ylabel = "Density")
 )

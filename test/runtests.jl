@@ -26,15 +26,15 @@ not_isolated_env(ti) = !(:ad in ti.tags) && !(:algebraic_petri in ti.tags)
 
 if "skip_quality" in ARGS
     @run_package_tests filter = ti -> in_this_package(ti) &&
-                                      !(:quality in ti.tags) &&
-                                      not_isolated_env(ti)
+        !(:quality in ti.tags) &&
+        not_isolated_env(ti)
 elseif "quality_only" in ARGS
     @run_package_tests filter = ti -> in_this_package(ti) &&
-                                      :quality in ti.tags
+        :quality in ti.tags
 elseif "readme_only" in ARGS
     @run_package_tests filter = ti -> in_this_package(ti) &&
-                                      :readme in ti.tags
+        :readme in ti.tags
 else
     @run_package_tests filter = ti -> in_this_package(ti) &&
-                                      not_isolated_env(ti)
+        not_isolated_env(ti)
 end

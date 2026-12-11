@@ -29,9 +29,11 @@ struct ChainStage{T <: Real}
 end
 
 function Base.show(io::IO, s::ChainStage)
-    print(io, "ChainStage(", s.name, ": ", s.stages,
+    print(
+        io, "ChainStage(", s.name, ": ", s.stages,
         s.stages == 1 ? " stage @ rate " : " stages @ rate ",
-        round(s.rate; digits = 4), ")")
+        round(s.rate; digits = 4), ")"
+    )
     return nothing
 end
 
@@ -39,10 +41,13 @@ end
 # Erlang shape must be a whole number for an exact linear chain.
 function _erlang_shape(shape::Real)
     k = round(Int, shape)
-    isapprox(shape, k; atol = 1e-8) || throw(ArgumentError(
-        "the linear chain trick is exact only for Exponential or Erlang " *
-        "(integer-shape Gamma) delays; got shape = $shape (non-integer). " *
-        "Use `moment_match = true`, or `phase_type`, for general delays."))
+    isapprox(shape, k; atol = 1.0e-8) || throw(
+        ArgumentError(
+            "the linear chain trick is exact only for Exponential or Erlang " *
+                "(integer-shape Gamma) delays; got shape = $shape (non-integer). " *
+                "Use `moment_match = true`, or `phase_type`, for general delays."
+        )
+    )
     k >= 1 || throw(ArgumentError("Erlang shape must be ≥ 1, got $shape"))
     return k
 end
@@ -57,11 +62,14 @@ function _leaf_stage(d::Gamma)
 end
 
 function _leaf_stage(d)
-    throw(ArgumentError(
-        "the linear chain trick needs an Exponential or Erlang " *
-        "(integer-shape Gamma) leaf; got $(typeof(d)). Pass " *
-        "`moment_match = true` to lower it to the nearest Erlang chain, or " *
-        "use `phase_type` for an over-dispersed (c² > 1) delay."))
+    throw(
+        ArgumentError(
+            "the linear chain trick needs an Exponential or Erlang " *
+                "(integer-shape Gamma) leaf; got $(typeof(d)). Pass " *
+                "`moment_match = true` to lower it to the nearest Erlang chain, or " *
+                "use `phase_type` for an over-dispersed (c² > 1) delay."
+        )
+    )
 end
 
 # Lower any leaf to its nearest Erlang `(rate, stages)` by matching the first
@@ -72,20 +80,26 @@ end
 function _moment_stage(d)
     m = mean(d)
     v = var(d)
-    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(ArgumentError(
-        "moment matching needs a finite positive mean and variance; got " *
-        "mean = $m, var = $v for $(typeof(d))."))
+    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
+        ArgumentError(
+            "moment matching needs a finite positive mean and variance; got " *
+                "mean = $m, var = $v for $(typeof(d))."
+        )
+    )
     scv = v / m^2
-    scv <= 1 || throw(ArgumentError(
-        "moment matching to an Erlang chain needs squared coefficient of " *
-        "variation ≤ 1 (under-dispersed); got $(round(scv; digits = 3)) for " *
-        "$(typeof(d)). Use `phase_type` for an over-dispersed delay."))
+    scv <= 1 || throw(
+        ArgumentError(
+            "moment matching to an Erlang chain needs squared coefficient of " *
+                "variation ≤ 1 (under-dispersed); got $(round(scv; digits = 3)) for " *
+                "$(typeof(d)). Use `phase_type` for an over-dispersed delay."
+        )
+    )
     k = max(round(Int, inv(scv)), 1)
     return (rate = k / m, stages = k)
 end
 
 _is_erlang_shape(::Exponential) = true
-_is_erlang_shape(d::Gamma) = isapprox(shape(d), round(shape(d)); atol = 1e-8)
+_is_erlang_shape(d::Gamma) = isapprox(shape(d), round(shape(d)); atol = 1.0e-8)
 _is_erlang_shape(_) = false
 
 # Pick the `(rate, stages)` for one leaf. The exact Exp/Erlang fast path is
@@ -121,10 +135,15 @@ still throws — see [`phase_type`](@ref) for that case.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
 compartment_stages(Gamma(3.0, 1.5))
+
+# output
+
+1-element Vector{ChainStage{Float64}}:
+ ChainStage(delay: 3 stages @ rate 0.6667)
 ```
 
 # See also
@@ -135,7 +154,8 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`phase_type`](@ref): the adaptive fit that also covers `c² > 1`.
 """
 function compartment_stages(
-        d::Distribution; name::Symbol = :delay, moment_match::Bool = false)
+        d::Distribution; name::Symbol = :delay, moment_match::Bool = false
+    )
     s = _stage(d, moment_match)
     return [ChainStage(name, s.rate, s.stages)]
 end
