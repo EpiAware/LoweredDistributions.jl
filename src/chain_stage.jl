@@ -116,11 +116,17 @@ end
 # `mean`/`var` (arrays and numbers implement `iterate` and `Statistics.mean`,
 # so without this check they would silently enter moment matching).
 function _check_distribution_input(d, caller::String)
-    d isa AbstractLowering && throw(ArgumentError(
-        "$(typeof(d)) is already an AbstractLowering; $caller expects a " *
-        "distribution-shaped object."))
-    (d isa Number || d isa AbstractArray) && throw(ArgumentError(
-        "$caller expects a distribution-shaped object, not $(typeof(d))."))
+    d isa AbstractLowering && throw(
+        ArgumentError(
+            "$(typeof(d)) is already an AbstractLowering; $caller expects a " *
+                "distribution-shaped object."
+        )
+    )
+    (d isa Number || d isa AbstractArray) && throw(
+        ArgumentError(
+            "$caller expects a distribution-shaped object, not $(typeof(d))."
+        )
+    )
     return nothing
 end
 

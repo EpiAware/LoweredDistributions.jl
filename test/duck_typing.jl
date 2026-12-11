@@ -18,9 +18,9 @@
     @test lower(under) == lower(ref_under)
     @test phase_type(under) == phase_type(ref_under)
     @test compartment_stages(under; moment_match = true) ==
-          compartment_stages(ref_under; moment_match = true)
+        compartment_stages(ref_under; moment_match = true)
     @test ErlangChain(under; moment_match = true) ==
-          ErlangChain(ref_under; moment_match = true)
+        ErlangChain(ref_under; moment_match = true)
     @test_throws ArgumentError compartment_stages(under)
 
     pt_under = @inferred lower(under, PhaseType)
@@ -56,11 +56,13 @@
     survival(pt, t) = sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
     g_duck = ForwardDiff.derivative(
         θ -> survival(lower(_DuckDelay(3.0 * exp(θ), 3.0 * exp(2θ)), PhaseType), 5.0),
-        0.2)
+        0.2
+    )
     g_ref = ForwardDiff.derivative(
         θ -> survival(lower(Gamma(3.0, exp(θ)), PhaseType), 5.0),
-        0.2)
-    @test g_duck ≈ g_ref rtol = 1e-10
+        0.2
+    )
+    @test g_duck ≈ g_ref rtol = 1.0e-10
 end
 
 @testitem "duck-typed wrappers reject scalars, arrays, lowerings, and invalid moments" begin
@@ -83,8 +85,10 @@ end
         @test_throws ArgumentError ErlangChain(bad; moment_match = true)
     end
 
-    for lowered in (lower(Exponential(2.0)), lower(Gamma(3.0, 1.5)),
-        Coxian([1.0], [0.0]), lower(Gamma(0.5, 1.0)))
+    for lowered in (
+            lower(Exponential(2.0)), lower(Gamma(3.0, 1.5)),
+            Coxian([1.0], [0.0]), lower(Gamma(0.5, 1.0)),
+        )
         @test_throws ArgumentError lower(lowered)
         @test_throws ArgumentError lower(lowered, PhaseType)
         @test_throws ArgumentError phase_type(lowered)
@@ -95,8 +99,10 @@ end
     stages = [ChainStage(:delay, 0.5, 3)]
     @test ErlangChain(stages).stages === stages
 
-    for bad_moments in (_DuckInvalid(0.0, 1.0), _DuckInvalid(-1.0, 1.0),
-        _DuckInvalid(1.0, 0.0), _DuckInvalid(Inf, 1.0), _DuckInvalid(1.0, NaN))
+    for bad_moments in (
+            _DuckInvalid(0.0, 1.0), _DuckInvalid(-1.0, 1.0),
+            _DuckInvalid(1.0, 0.0), _DuckInvalid(Inf, 1.0), _DuckInvalid(1.0, NaN),
+        )
         @test_throws ArgumentError lower(bad_moments)
         @test_throws ArgumentError lower(bad_moments, PhaseType)
     end
@@ -138,5 +144,5 @@ end
     jp_ref = jump_problem(ref, (0.0, 1.0))
     @test jp.prob.u0 == jp_ref.prob.u0
     @test JumpProcesses.get_num_majumps(jp.massaction_jump) ==
-          JumpProcesses.get_num_majumps(jp_ref.massaction_jump)
+        JumpProcesses.get_num_majumps(jp_ref.massaction_jump)
 end

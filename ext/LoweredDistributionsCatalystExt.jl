@@ -11,7 +11,7 @@ module LoweredDistributionsCatalystExt
 
 import LoweredDistributions: linear_chain_reactions, reaction_system
 using LoweredDistributions: AbstractChainTrick, AbstractLowering, PhaseType,
-                            lower
+    lower
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
 
 function _phase_species(k::Int, prefix::Symbol)
@@ -74,11 +74,14 @@ function linear_chain_reactions(
 end
 
 function linear_chain_reactions(m::AbstractLowering, from, to; kwargs...)
-    throw(ArgumentError(
-        "`linear_chain_reactions` requires an AbstractChainTrick, got " *
-        "$(typeof(m)). A bare CTMC (such as `lower(::Exponential)`) is not " *
-        "a `from -> to` compartment pipe; pass `ErlangChain(dist)` or " *
-        "`phase_type(dist)` instead."))
+    throw(
+        ArgumentError(
+            "`linear_chain_reactions` requires an AbstractChainTrick, got " *
+                "$(typeof(m)). A bare CTMC (such as `lower(::Exponential)`) is not " *
+                "a `from -> to` compartment pipe; pass `ErlangChain(dist)` or " *
+                "`phase_type(dist)` instead."
+        )
+    )
 end
 
 function linear_chain_reactions(dist, from, to; prefix::Symbol = :stage)
@@ -94,11 +97,14 @@ function reaction_system(
 end
 
 function reaction_system(m::AbstractLowering, from, to; kwargs...)
-    throw(ArgumentError(
-        "`reaction_system` requires an AbstractChainTrick, got " *
-        "$(typeof(m)). A bare CTMC (such as `lower(::Exponential)`) is not " *
-        "a `from -> to` compartment pipe; pass `ErlangChain(dist)` or " *
-        "`phase_type(dist)` instead."))
+    throw(
+        ArgumentError(
+            "`reaction_system` requires an AbstractChainTrick, got " *
+                "$(typeof(m)). A bare CTMC (such as `lower(::Exponential)`) is not " *
+                "a `from -> to` compartment pipe; pass `ErlangChain(dist)` or " *
+                "`phase_type(dist)` instead."
+        )
+    )
 end
 
 function reaction_system(dist, from, to; kwargs...)

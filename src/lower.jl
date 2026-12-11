@@ -67,9 +67,12 @@ function lower(d::Gamma)
 end
 
 function lower(m::AbstractLowering)
-    throw(ArgumentError(
-        "$(typeof(m)) is already an AbstractLowering; `lower` expects a " *
-        "distribution-shaped object."))
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; `lower` expects a " *
+                "distribution-shaped object."
+        )
+    )
 end
 
 lower(d) = phase_type(d)
@@ -162,9 +165,12 @@ PhaseType(1 phases)
     modes this method's `Union`-avoidance and `max_phases` guard against.
 """
 function lower(m::AbstractLowering, ::Type{PhaseType}; kwargs...)
-    throw(ArgumentError(
-        "$(typeof(m)) is already an AbstractLowering; use `PhaseType(m)` " *
-        "to convert it to the canonical PhaseType form."))
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; use `PhaseType(m)` " *
+                "to convert it to the canonical PhaseType form."
+        )
+    )
 end
 
 function lower(

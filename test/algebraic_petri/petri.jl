@@ -84,7 +84,7 @@ end
     @test_throws ArgumentError petri_net(m)
 end
 
-@testitem "petri_net accepts a duck-typed delay through lower" tags=[:algebraic_petri] begin
+@testitem "petri_net accepts a duck-typed delay through lower" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri, Statistics
 
     struct _DuckPetriDelay
