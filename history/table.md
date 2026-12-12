@@ -1,113 +1,113 @@
-|                                                                                                   | v0.1.0             | e8ef68959af0d1...  | v0.1.0 / e8ef68959af0d1... |
+|                                                                                                   | v0.1.0             | 0ff8382c1eaf16...  | v0.1.0 / 0ff8382c1eaf16... |
 |:--------------------------------------------------------------------------------------------------|:------------------:|:------------------:|:--------------------------:|
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme forward              | 23.8 ± 6.8 μs      | 15.9 ± 6.7 μs      | 1.5 ± 0.77                 |
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme reverse              | 0.0573 ± 0.012 ms  | 0.0377 ± 0.012 ms  | 1.52 ± 0.57                |
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/ForwardDiff                 | 14 ± 5.5 μs        | 9.53 ± 4.7 μs      | 1.47 ± 0.92                |
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/Mooncake forward            | 0.229 ± 0.014 ms   | 0.151 ± 0.015 ms   | 1.52 ± 0.18                |
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/Mooncake reverse            | 0.525 ± 0.049 ms   | 0.307 ± 0.047 ms   | 1.71 ± 0.31                |
-| AD gradients/ctmc(specs...) builder + transition_probability gradient/ReverseDiff (tape)          | 0.0668 ± 0.02 ms   | 0.0633 ± 0.019 ms  | 1.05 ± 0.44                |
-| AD gradients/lower(composer) joint-CTMC transition gradient/Enzyme forward                        | 0.0477 ± 0.0062 ms | 29.8 ± 4.9 μs      | 1.6 ± 0.34                 |
-| AD gradients/lower(composer) joint-CTMC transition gradient/Enzyme reverse                        | 0.168 ± 0.039 ms   | 0.164 ± 0.014 ms   | 1.02 ± 0.25                |
-| AD gradients/lower(composer) joint-CTMC transition gradient/ForwardDiff                           | 26.4 ± 7.3 μs      | 20.9 ± 5.8 μs      | 1.26 ± 0.49                |
-| AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake forward                      | 0.393 ± 0.021 ms   | 0.274 ± 0.021 ms   | 1.43 ± 0.13                |
-| AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake reverse                      | 1.01 ± 0.12 ms     | 0.643 ± 0.074 ms   | 1.57 ± 0.25                |
-| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme forward                     | 25.3 ± 3.4 μs      | 9.85 ± 2.6 μs      | 2.57 ± 0.76                |
-| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme reverse                     | 0.103 ± 0.011 ms   | 0.0662 ± 0.0067 ms | 1.56 ± 0.23                |
-| AD gradients/lower(composer) scalar-composer survival gradient/ForwardDiff                        | 11.8 ± 3 μs        | 6.5 ± 2.8 μs       | 1.82 ± 0.91                |
-| AD gradients/lower(composer) scalar-composer survival gradient/Mooncake forward                   | 0.31 ± 0.017 ms    | 0.18 ± 0.015 ms    | 1.72 ± 0.17                |
-| AD gradients/lower(composer) scalar-composer survival gradient/Mooncake reverse                   | 0.779 ± 0.081 ms   | 0.373 ± 0.043 ms   | 2.09 ± 0.32                |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Enzyme forward         | 5.5 ± 2.2 μs       | 5.61 ± 2.5 μs      | 0.98 ± 0.58                |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Enzyme reverse         | 0.0348 ± 0.0053 ms | 0.0434 ± 0.0039 ms | 0.801 ± 0.14               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/ForwardDiff            | 3.08 ± 2.6 μs      | 3.27 ± 2.6 μs      | 0.942 ± 1.1                |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Mooncake forward       | 0.0498 ± 0.0094 ms | 0.051 ± 0.0084 ms  | 0.976 ± 0.25               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Mooncake reverse       | 0.118 ± 0.017 ms   | 0.119 ± 0.016 ms   | 0.989 ± 0.19               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/ReverseDiff (tape)     | 0.0619 ± 0.018 ms  | 0.0624 ± 0.019 ms  | 0.993 ± 0.42               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Enzyme forward     | 5.51 ± 2.2 μs      | 5.84 ± 2.9 μs      | 0.943 ± 0.59               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Enzyme reverse     | 0.0376 ± 0.012 ms  | 0.0443 ± 0.0058 ms | 0.849 ± 0.3                |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/ForwardDiff        | 1.88 ± 0.46 μs     | 1.86 ± 0.5 μs      | 1.01 ± 0.37                |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Mooncake forward   | 0.0431 ± 0.0073 ms | 0.0467 ± 0.0085 ms | 0.922 ± 0.23               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Mooncake reverse   | 0.0935 ± 0.014 ms  | 0.0987 ± 0.014 ms  | 0.947 ± 0.19               |
-| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/ReverseDiff (tape) | 29.9 ± 10 μs       | 28.4 ± 10 μs       | 1.05 ± 0.52                |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/Enzyme forward                       | 6.74 ± 3.6 μs      | 6.53 ± 2.6 μs      | 1.03 ± 0.69                |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/Enzyme reverse                       | 0.038 ± 0.0055 ms  | 0.0437 ± 0.0063 ms | 0.87 ± 0.18                |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/ForwardDiff                          | 1.99 ± 0.54 μs     | 2.21 ± 0.6 μs      | 0.901 ± 0.35               |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/Mooncake forward                     | 0.0365 ± 0.0067 ms | 0.04 ± 0.0066 ms   | 0.914 ± 0.23               |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/Mooncake reverse                     | 0.0816 ± 0.012 ms  | 0.0838 ± 0.01 ms   | 0.974 ± 0.18               |
-| AD gradients/lower(dist) adaptive-dispatch survival gradient/ReverseDiff (tape)                   | 30.1 ± 10 μs       | 31.3 ± 12 μs       | 0.96 ± 0.5                 |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Enzyme forward                     | 6.34 ± 2.7 μs      | 6.07 ± 2.4 μs      | 1.04 ± 0.61                |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Enzyme reverse                     | 0.0442 ± 0.0094 ms | 0.0407 ± 0.0066 ms | 1.09 ± 0.29                |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/ForwardDiff                        | 2.05 ± 0.6 μs      | 2.08 ± 0.55 μs     | 0.986 ± 0.39               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Mooncake forward                   | 0.0421 ± 0.0085 ms | 0.0434 ± 0.0083 ms | 0.971 ± 0.27               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Mooncake reverse                   | 0.0969 ± 0.015 ms  | 0.084 ± 0.012 ms   | 1.15 ± 0.25                |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/ReverseDiff (tape)                 | 0.0368 ± 0.013 ms  | 0.0338 ± 0.012 ms  | 1.09 ± 0.54                |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Enzyme forward                     | 5.13 ± 2.2 μs      | 5.54 ± 2.4 μs      | 0.926 ± 0.56               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Enzyme reverse                     | 25.8 ± 3.9 μs      | 0.0343 ± 0.0045 ms | 0.754 ± 0.15               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/ForwardDiff                        | 2.85 ± 2.5 μs      | 3.14 ± 2.8 μs      | 0.907 ± 1.1                |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Mooncake forward                   | 0.0419 ± 0.0077 ms | 0.0476 ± 0.0089 ms | 0.881 ± 0.23               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Mooncake reverse                   | 0.105 ± 0.045 ms   | 0.124 ± 0.047 ms   | 0.846 ± 0.48               |
-| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/ReverseDiff (tape)                 | 0.0585 ± 0.018 ms  | 0.0621 ± 0.019 ms  | 0.942 ± 0.41               |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Enzyme forward          | 14.7 ± 2.9 μs      | 13.3 ± 2.6 μs      | 1.11 ± 0.31                |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Enzyme reverse          | 0.064 ± 0.01 ms    | 0.0724 ± 0.0077 ms | 0.884 ± 0.17               |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/ForwardDiff             | 12.9 ± 6.4 μs      | 12.5 ± 6.7 μs      | 1.03 ± 0.75                |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Mooncake forward        | 0.0633 ± 0.0059 ms | 0.0621 ± 0.0054 ms | 1.02 ± 0.13                |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Mooncake reverse        | 0.165 ± 0.019 ms   | 0.157 ± 0.017 ms   | 1.05 ± 0.17                |
-| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/ReverseDiff (tape)      | 0.154 ± 0.032 ms   | 0.139 ± 0.037 ms   | 1.1 ± 0.38                 |
-| AD gradients/matrix_exp/transition_probability direct gradient/Enzyme forward                     | 15.2 ± 6.7 μs      | 14.9 ± 6.8 μs      | 1.02 ± 0.64                |
-| AD gradients/matrix_exp/transition_probability direct gradient/Enzyme reverse                     | 0.0335 ± 0.0037 ms | 0.0388 ± 0.0048 ms | 0.863 ± 0.14               |
-| AD gradients/matrix_exp/transition_probability direct gradient/ForwardDiff                        | 8.85 ± 5.3 μs      | 8.96 ± 4.8 μs      | 0.988 ± 0.79               |
-| AD gradients/matrix_exp/transition_probability direct gradient/Mooncake forward                   | 0.0639 ± 0.0075 ms | 0.0663 ± 0.0081 ms | 0.963 ± 0.16               |
-| AD gradients/matrix_exp/transition_probability direct gradient/Mooncake reverse                   | 0.101 ± 0.017 ms   | 0.104 ± 0.017 ms   | 0.971 ± 0.23               |
-| AD gradients/matrix_exp/transition_probability direct gradient/ReverseDiff (tape)                 | 0.0623 ± 0.016 ms  | 0.0624 ± 0.016 ms  | 0.999 ± 0.36               |
-| AD gradients/ode_problem solve survival gradient (PhaseType)/ForwardDiff                          | 0.0975 ± 0.0031 ms | 0.0957 ± 0.0046 ms | 1.02 ± 0.058               |
-| AD gradients/ode_problem solve survival gradient (PhaseType)/Mooncake forward                     | 0.129 ± 0.03 s     | 0.13 ± 0.032 s     | 0.986 ± 0.34               |
-| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/ForwardDiff                  | 0.0895 ± 0.004 ms  | 0.0963 ± 0.0045 ms | 0.929 ± 0.06               |
-| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/Mooncake forward             | 0.117 ± 0.025 s    | 0.126 ± 0.03 s     | 0.929 ± 0.29               |
-| AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme forward                           | 2.2 ± 0.079 μs     | 2.17 ± 0.12 μs     | 1.01 ± 0.067               |
-| AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme reverse                           | 0.601 ± 0.02 μs    | 0.571 ± 0.02 μs    | 1.05 ± 0.051               |
-| AD gradients/phase_type hyperexponential (α, S) gradient/ForwardDiff                              | 0.261 ± 0.011 μs   | 0.271 ± 0.011 μs   | 0.963 ± 0.056              |
-| AD gradients/phase_type hyperexponential (α, S) gradient/Mooncake forward                         | 9.95 ± 0.75 μs     | 10.7 ± 1.1 μs      | 0.927 ± 0.12               |
-| AD gradients/phase_type hyperexponential (α, S) gradient/Mooncake reverse                         | 8.34 ± 0.89 μs     | 8.12 ± 0.83 μs     | 1.03 ± 0.15                |
-| AD gradients/phase_type hyperexponential (α, S) gradient/ReverseDiff (tape)                       | 4.56 ± 0.37 μs     | 4.66 ± 0.42 μs     | 0.978 ± 0.12               |
-| AD gradients/update(CTMC, rates) transition gradient/Enzyme forward                               | 14.9 ± 7.6 μs      | 15.3 ± 4.5 μs      | 0.976 ± 0.57               |
-| AD gradients/update(CTMC, rates) transition gradient/Enzyme reverse                               | 29.8 ± 16 μs       | 0.0518 ± 0.0099 ms | 0.575 ± 0.33               |
-| AD gradients/update(CTMC, rates) transition gradient/ForwardDiff                                  | 7.77 ± 4.7 μs      | 7.95 ± 4.5 μs      | 0.977 ± 0.81               |
-| AD gradients/update(CTMC, rates) transition gradient/Mooncake forward                             | 0.0676 ± 0.0077 ms | 0.0725 ± 0.0096 ms | 0.932 ± 0.16               |
-| AD gradients/update(CTMC, rates) transition gradient/Mooncake reverse                             | 0.109 ± 0.026 ms   | 0.107 ± 0.024 ms   | 1.02 ± 0.33                |
-| AD gradients/update(CTMC, rates) transition gradient/ReverseDiff (tape)                           | 0.0589 ± 0.011 ms  | 0.0605 ± 0.011 ms  | 0.974 ± 0.25               |
-| AD gradients/update(Coxian, rates) survival gradient/Enzyme forward                               | 6.99 ± 2.4 μs      | 6.7 ± 2.2 μs       | 1.04 ± 0.5                 |
-| AD gradients/update(Coxian, rates) survival gradient/Enzyme reverse                               | 29.1 ± 7.8 μs      | 0.0465 ± 0.0085 ms | 0.625 ± 0.2                |
-| AD gradients/update(Coxian, rates) survival gradient/ForwardDiff                                  | 2.28 ± 0.72 μs     | 2.3 ± 0.88 μs      | 0.992 ± 0.49               |
-| AD gradients/update(Coxian, rates) survival gradient/Mooncake forward                             | 0.0482 ± 0.011 ms  | 0.0489 ± 0.0097 ms | 0.986 ± 0.3                |
-| AD gradients/update(Coxian, rates) survival gradient/Mooncake reverse                             | 0.0826 ± 0.009 ms  | 0.0862 ± 0.013 ms  | 0.958 ± 0.18               |
-| AD gradients/update(Coxian, rates) survival gradient/ReverseDiff (tape)                           | 26.2 ± 12 μs       | 25.5 ± 12 μs       | 1.03 ± 0.66                |
-| AD gradients/update(ErlangChain, rates) survival gradient/Enzyme forward                          | 6.31 ± 1.8 μs      | 5.68 ± 1.6 μs      | 1.11 ± 0.44                |
-| AD gradients/update(ErlangChain, rates) survival gradient/Enzyme reverse                          | 0.0406 ± 0.0047 ms | 0.0462 ± 0.0038 ms | 0.879 ± 0.12               |
-| AD gradients/update(ErlangChain, rates) survival gradient/ForwardDiff                             | 3.44 ± 2.6 μs      | 3.1 ± 2.4 μs       | 1.11 ± 1.2                 |
-| AD gradients/update(ErlangChain, rates) survival gradient/Mooncake forward                        | 0.0534 ± 0.0097 ms | 0.0513 ± 0.0093 ms | 1.04 ± 0.27                |
-| AD gradients/update(ErlangChain, rates) survival gradient/Mooncake reverse                        | 0.12 ± 0.021 ms    | 0.111 ± 0.017 ms   | 1.08 ± 0.25                |
-| AD gradients/update(ErlangChain, rates) survival gradient/ReverseDiff (tape)                      | 0.0625 ± 0.016 ms  | 0.0593 ± 0.017 ms  | 1.05 ± 0.41                |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Enzyme forward                      | 7.19 ± 2.9 μs      | 6.73 ± 2.4 μs      | 1.07 ± 0.57                |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Enzyme reverse                      | 0.0399 ± 0.0078 ms | 0.0471 ± 0.0092 ms | 0.846 ± 0.23               |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/ForwardDiff                         | 2.21 ± 0.55 μs     | 2.21 ± 0.54 μs     | 1 ± 0.35                   |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Mooncake forward                    | 0.0461 ± 0.01 ms   | 0.0484 ± 0.01 ms   | 0.953 ± 0.29               |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Mooncake reverse                    | 0.0824 ± 0.014 ms  | 0.0863 ± 0.012 ms  | 0.956 ± 0.21               |
-| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/ReverseDiff (tape)                  | 23.9 ± 9.3 μs      | 25 ± 10 μs         | 0.955 ± 0.54               |
-| Bridges/jump_problem (JumpProcesses)                                                              | 1.04 ± 0.091 μs    | 1.06 ± 0.14 μs     | 0.981 ± 0.16               |
-| Bridges/ode_problem (SciMLBase)                                                                   | 18.8 ± 0.31 μs     | 18.7 ± 0.24 μs     | 1.01 ± 0.021               |
-| Bridges/reaction_system (Catalyst)                                                                | 0.085 ± 0.0052 ms  | 0.08 ± 0.0057 ms   | 1.06 ± 0.1                 |
-| Evaluation/ctmc builder + transition_probability                                                  | 2.44 ± 0.67 μs     | 2.33 ± 0.46 μs     | 1.05 ± 0.35                |
-| Evaluation/phase-type matrix_exp                                                                  | 2.8 ± 3 μs         | 2.33 ± 3.2 μs      | 1.2 ± 2.1                  |
-| Lowering/canonical(Erlang branch)                                                                 | 0.095 ± 0.004 μs   | 0.094 ± 0.003 μs   | 1.01 ± 0.053               |
-| Lowering/canonical(PhaseType branch)                                                              | 0.085 ± 0.002 μs   | 0.085 ± 0.005 μs   | 1 ± 0.063                  |
-| Lowering/canonical(fixed phases)                                                                  | 0.108 ± 0.003 μs   | 0.108 ± 0.005 μs   | 1 ± 0.054                  |
-| Lowering/lower(Exponential)                                                                       | 1.06 ± 0.064 μs    | 0.071 ± 0.003 μs   | 15 ± 1.1                   |
-| Lowering/lower(Gamma, Erlang branch)                                                              | 0.043 ± 0.002 μs   | 0.044 ± 0.001 μs   | 0.977 ± 0.051              |
-| Lowering/lower(Gamma, PhaseType branch)                                                           | 0.081 ± 0.001 μs   | 0.08 ± 0.001 μs    | 1.01 ± 0.018               |
-| AD gradients/lower(composer) joint-CTMC transition gradient/ReverseDiff (tape)                    |                    | 0.196 ± 0.029 ms   |                            |
-| AD gradients/lower(composer) scalar-composer survival gradient/ReverseDiff (tape)                 |                    | 0.0718 ± 0.018 ms  |                            |
-| time_to_load                                                                                      | 0.363 ± 0.0025 s   | 0.358 ± 0.0038 s   | 1.01 ± 0.013               |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme forward              | 24.9 ± 5.2 μs      | 15.5 ± 5.5 μs      | 1.61 ± 0.66                |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme reverse              | 0.065 ± 0.0089 ms  | 0.0425 ± 0.0092 ms | 1.53 ± 0.39                |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/ForwardDiff                 | 14.2 ± 4.3 μs      | 9.27 ± 4.5 μs      | 1.53 ± 0.88                |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/Mooncake forward            | 0.266 ± 0.03 ms    | 0.162 ± 0.015 ms   | 1.64 ± 0.24                |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/Mooncake reverse            | 0.875 ± 0.073 ms   | 0.397 ± 0.057 ms   | 2.2 ± 0.37                 |
+| AD gradients/ctmc(specs...) builder + transition_probability gradient/ReverseDiff (tape)          | 0.0765 ± 0.013 ms  | 0.071 ± 0.014 ms   | 1.08 ± 0.28                |
+| AD gradients/lower(composer) joint-CTMC transition gradient/Enzyme forward                        | 0.0498 ± 0.0038 ms | 30.7 ± 3 μs        | 1.62 ± 0.2                 |
+| AD gradients/lower(composer) joint-CTMC transition gradient/Enzyme reverse                        | 0.181 ± 0.019 ms   | 0.146 ± 0.014 ms   | 1.24 ± 0.18                |
+| AD gradients/lower(composer) joint-CTMC transition gradient/ForwardDiff                           | 24.7 ± 4.8 μs      | 20.3 ± 4.7 μs      | 1.22 ± 0.37                |
+| AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake forward                      | 0.545 ± 0.052 ms   | 0.304 ± 0.029 ms   | 1.79 ± 0.24                |
+| AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake reverse                      | 1.52 ± 0.13 ms     | 0.95 ± 0.075 ms    | 1.6 ± 0.18                 |
+| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme forward                     | 27.8 ± 2.5 μs      | 10.6 ± 2 μs        | 2.63 ± 0.54                |
+| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme reverse                     | 0.102 ± 0.0063 ms  | 0.0586 ± 0.0038 ms | 1.75 ± 0.16                |
+| AD gradients/lower(composer) scalar-composer survival gradient/ForwardDiff                        | 10.3 ± 2.5 μs      | 6.33 ± 2.5 μs      | 1.62 ± 0.74                |
+| AD gradients/lower(composer) scalar-composer survival gradient/Mooncake forward                   | 0.402 ± 0.044 ms   | 0.196 ± 0.017 ms   | 2.05 ± 0.28                |
+| AD gradients/lower(composer) scalar-composer survival gradient/Mooncake reverse                   | 1.13 ± 0.078 ms    | 0.503 ± 0.05 ms    | 2.25 ± 0.27                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Enzyme forward         | 5.94 ± 1.7 μs      | 5.86 ± 1.5 μs      | 1.01 ± 0.39                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Enzyme reverse         | 0.0403 ± 0.0034 ms | 0.0417 ± 0.0031 ms | 0.965 ± 0.11               |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/ForwardDiff            | 2.98 ± 2 μs        | 3.08 ± 2.1 μs      | 0.969 ± 0.93               |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Mooncake forward       | 0.0549 ± 0.0076 ms | 0.0543 ± 0.0076 ms | 1.01 ± 0.2                 |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/Mooncake reverse       | 0.132 ± 0.015 ms   | 0.13 ± 0.016 ms    | 1.02 ± 0.17                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (integer shape)/ReverseDiff (tape)     | 0.0688 ± 0.012 ms  | 0.0679 ± 0.012 ms  | 1.01 ± 0.25                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Enzyme forward     | 6.21 ± 1.9 μs      | 5.89 ± 1.4 μs      | 1.05 ± 0.41                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Enzyme reverse     | 0.0378 ± 0.0033 ms | 0.0379 ± 0.0029 ms | 0.998 ± 0.11               |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/ForwardDiff        | 1.97 ± 0.3 μs      | 1.93 ± 0.29 μs     | 1.02 ± 0.22                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Mooncake forward   | 0.0512 ± 0.0068 ms | 0.0487 ± 0.007 ms  | 1.05 ± 0.21                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/Mooncake reverse   | 0.105 ± 0.012 ms   | 0.101 ± 0.013 ms   | 1.04 ± 0.18                |
+| AD gradients/lower(dist) adaptive Erlang survival gradient (non-integer shape)/ReverseDiff (tape) | 0.0338 ± 0.0066 ms | 0.0329 ± 0.0063 ms | 1.02 ± 0.28                |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/Enzyme forward                       | 6.18 ± 1.9 μs      | 6.44 ± 1.7 μs      | 0.96 ± 0.39                |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/Enzyme reverse                       | 0.0386 ± 0.0039 ms | 0.0395 ± 0.0037 ms | 0.979 ± 0.13               |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/ForwardDiff                          | 2.1 ± 0.33 μs      | 2 ± 0.3 μs         | 1.05 ± 0.23                |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/Mooncake forward                     | 0.0403 ± 0.0059 ms | 0.0389 ± 0.0053 ms | 1.03 ± 0.21                |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/Mooncake reverse                     | 0.0878 ± 0.01 ms   | 0.0858 ± 0.0096 ms | 1.02 ± 0.17                |
+| AD gradients/lower(dist) adaptive-dispatch survival gradient/ReverseDiff (tape)                   | 0.0345 ± 0.0082 ms | 0.0342 ± 0.0074 ms | 1.01 ± 0.32                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Enzyme forward                     | 6.33 ± 1.9 μs      | 6.03 ± 1.5 μs      | 1.05 ± 0.41                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Enzyme reverse                     | 0.0389 ± 0.0032 ms | 0.039 ± 0.004 ms   | 0.998 ± 0.13               |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/ForwardDiff                        | 2.06 ± 0.31 μs     | 2 ± 0.3 μs         | 1.03 ± 0.22                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Mooncake forward                   | 0.044 ± 0.006 ms   | 0.0418 ± 0.0063 ms | 1.05 ± 0.22                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/Mooncake reverse                   | 0.0918 ± 0.0099 ms | 0.0905 ± 0.011 ms  | 1.02 ± 0.16                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² > 1)/ReverseDiff (tape)                 | 0.0393 ± 0.0077 ms | 0.0385 ± 0.008 ms  | 1.02 ± 0.29                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Enzyme forward                     | 5.75 ± 1.7 μs      | 5.67 ± 1.3 μs      | 1.01 ± 0.38                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Enzyme reverse                     | 0.0351 ± 0.0032 ms | 0.0354 ± 0.0035 ms | 0.991 ± 0.13               |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/ForwardDiff                        | 3.08 ± 2 μs        | 2.95 ± 2.1 μs      | 1.04 ± 0.99                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Mooncake forward                   | 0.0495 ± 0.0073 ms | 0.0483 ± 0.0073 ms | 1.03 ± 0.22                |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/Mooncake reverse                   | 0.126 ± 0.039 ms   | 0.14 ± 0.04 ms     | 0.901 ± 0.38               |
+| AD gradients/lower(dist, PhaseType) survival gradient (c² ≤ 1)/ReverseDiff (tape)                 | 0.0681 ± 0.012 ms  | 0.0677 ± 0.012 ms  | 1.01 ± 0.26                |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Enzyme forward          | 13.4 ± 2 μs        | 13.6 ± 2.3 μs      | 0.985 ± 0.22               |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Enzyme reverse          | 0.0558 ± 0.0044 ms | 0.0621 ± 0.0043 ms | 0.898 ± 0.094              |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/ForwardDiff             | 11.1 ± 4.1 μs      | 11.3 ± 6.1 μs      | 0.979 ± 0.64               |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Mooncake forward        | 0.0614 ± 0.0038 ms | 0.0603 ± 0.0036 ms | 1.02 ± 0.088               |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/Mooncake reverse        | 0.174 ± 0.014 ms   | 0.174 ± 0.017 ms   | 0.995 ± 0.12               |
+| AD gradients/lower(dist, PhaseType; phases) fixed-count survival gradient/ReverseDiff (tape)      | 0.161 ± 0.018 ms   | 0.162 ± 0.018 ms   | 0.989 ± 0.16               |
+| AD gradients/matrix_exp/transition_probability direct gradient/Enzyme forward                     | 15 ± 5.8 μs        | 15.3 ± 5.4 μs      | 0.981 ± 0.52               |
+| AD gradients/matrix_exp/transition_probability direct gradient/Enzyme reverse                     | 0.0366 ± 0.0032 ms | 0.0387 ± 0.0042 ms | 0.946 ± 0.13               |
+| AD gradients/matrix_exp/transition_probability direct gradient/ForwardDiff                        | 7.64 ± 4.2 μs      | 8.13 ± 4.4 μs      | 0.94 ± 0.73                |
+| AD gradients/matrix_exp/transition_probability direct gradient/Mooncake forward                   | 0.0657 ± 0.0059 ms | 0.0661 ± 0.0075 ms | 0.994 ± 0.14               |
+| AD gradients/matrix_exp/transition_probability direct gradient/Mooncake reverse                   | 0.116 ± 0.014 ms   | 0.116 ± 0.013 ms   | 0.994 ± 0.16               |
+| AD gradients/matrix_exp/transition_probability direct gradient/ReverseDiff (tape)                 | 0.0688 ± 0.012 ms  | 0.0681 ± 0.011 ms  | 1.01 ± 0.24                |
+| AD gradients/ode_problem solve survival gradient (PhaseType)/ForwardDiff                          | 0.104 ± 0.0021 ms  | 0.106 ± 0.004 ms   | 0.986 ± 0.042              |
+| AD gradients/ode_problem solve survival gradient (PhaseType)/Mooncake forward                     | 0.112 ± 0.014 s    | 0.108 ± 0.017 s    | 1.04 ± 0.21                |
+| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/ForwardDiff                  | 0.105 ± 0.0044 ms  | 0.104 ± 0.0023 ms  | 1.01 ± 0.048               |
+| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/Mooncake forward             | 0.112 ± 0.016 s    | 0.106 ± 0.018 s    | 1.06 ± 0.23                |
+| AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme forward                           | 2.7 ± 0.29 μs      | 2.67 ± 0.3 μs      | 1.01 ± 0.16                |
+| AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme reverse                           | 0.731 ± 0.057 μs   | 0.7 ± 0.036 μs     | 1.04 ± 0.098               |
+| AD gradients/phase_type hyperexponential (α, S) gradient/ForwardDiff                              | 0.35 ± 0.022 μs    | 0.329 ± 0.005 μs   | 1.06 ± 0.069               |
+| AD gradients/phase_type hyperexponential (α, S) gradient/Mooncake forward                         | 10.8 ± 0.5 μs      | 10.8 ± 0.43 μs     | 1 ± 0.061                  |
+| AD gradients/phase_type hyperexponential (α, S) gradient/Mooncake reverse                         | 9.37 ± 0.57 μs     | 9.43 ± 0.56 μs     | 0.993 ± 0.084              |
+| AD gradients/phase_type hyperexponential (α, S) gradient/ReverseDiff (tape)                       | 5.78 ± 0.23 μs     | 5.77 ± 0.23 μs     | 1 ± 0.056                  |
+| AD gradients/update(CTMC, rates) transition gradient/Enzyme forward                               | 13.8 ± 3.5 μs      | 13.6 ± 6.3 μs      | 1.01 ± 0.53                |
+| AD gradients/update(CTMC, rates) transition gradient/Enzyme reverse                               | 0.0422 ± 0.013 ms  | 0.0487 ± 0.0036 ms | 0.865 ± 0.27               |
+| AD gradients/update(CTMC, rates) transition gradient/ForwardDiff                                  | 7.13 ± 4 μs        | 7.07 ± 4 μs        | 1.01 ± 0.81                |
+| AD gradients/update(CTMC, rates) transition gradient/Mooncake forward                             | 0.0728 ± 0.0078 ms | 0.073 ± 0.0072 ms  | 0.996 ± 0.15               |
+| AD gradients/update(CTMC, rates) transition gradient/Mooncake reverse                             | 0.124 ± 0.019 ms   | 0.121 ± 0.018 ms   | 1.03 ± 0.22                |
+| AD gradients/update(CTMC, rates) transition gradient/ReverseDiff (tape)                           | 0.0651 ± 0.0075 ms | 0.0638 ± 0.0077 ms | 1.02 ± 0.17                |
+| AD gradients/update(Coxian, rates) survival gradient/Enzyme forward                               | 7.67 ± 2.2 μs      | 7.64 ± 1.9 μs      | 1 ± 0.38                   |
+| AD gradients/update(Coxian, rates) survival gradient/Enzyme reverse                               | 0.0454 ± 0.0068 ms | 0.0417 ± 0.008 ms  | 1.09 ± 0.27                |
+| AD gradients/update(Coxian, rates) survival gradient/ForwardDiff                                  | 2.38 ± 0.64 μs     | 2.35 ± 0.61 μs     | 1.01 ± 0.38                |
+| AD gradients/update(Coxian, rates) survival gradient/Mooncake forward                             | 0.0543 ± 0.0093 ms | 0.0524 ± 0.0093 ms | 1.04 ± 0.26                |
+| AD gradients/update(Coxian, rates) survival gradient/Mooncake reverse                             | 0.0983 ± 0.014 ms  | 0.0942 ± 0.012 ms  | 1.04 ± 0.2                 |
+| AD gradients/update(Coxian, rates) survival gradient/ReverseDiff (tape)                           | 0.0326 ± 0.0076 ms | 31.4 ± 6.5 μs      | 1.04 ± 0.32                |
+| AD gradients/update(ErlangChain, rates) survival gradient/Enzyme forward                          | 6.03 ± 1.1 μs      | 5.96 ± 1.1 μs      | 1.01 ± 0.26                |
+| AD gradients/update(ErlangChain, rates) survival gradient/Enzyme reverse                          | 0.041 ± 0.0031 ms  | 0.0446 ± 0.0036 ms | 0.919 ± 0.1                |
+| AD gradients/update(ErlangChain, rates) survival gradient/ForwardDiff                             | 2.96 ± 2 μs        | 2.94 ± 2 μs        | 1.01 ± 0.96                |
+| AD gradients/update(ErlangChain, rates) survival gradient/Mooncake forward                        | 0.0581 ± 0.008 ms  | 0.0557 ± 0.0085 ms | 1.04 ± 0.21                |
+| AD gradients/update(ErlangChain, rates) survival gradient/Mooncake reverse                        | 0.126 ± 0.017 ms   | 0.121 ± 0.014 ms   | 1.04 ± 0.18                |
+| AD gradients/update(ErlangChain, rates) survival gradient/ReverseDiff (tape)                      | 0.0661 ± 0.012 ms  | 0.0658 ± 0.013 ms  | 1.01 ± 0.27                |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Enzyme forward                      | 7.52 ± 2.1 μs      | 7.29 ± 1.8 μs      | 1.03 ± 0.38                |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Enzyme reverse                      | 0.0409 ± 0.0085 ms | 0.0406 ± 0.0076 ms | 1.01 ± 0.28                |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/ForwardDiff                         | 2.26 ± 0.42 μs     | 2.22 ± 0.44 μs     | 1.02 ± 0.28                |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Mooncake forward                    | 0.0516 ± 0.0085 ms | 0.0501 ± 0.0081 ms | 1.03 ± 0.24                |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/Mooncake reverse                    | 0.093 ± 0.013 ms   | 0.0899 ± 0.013 ms  | 1.03 ± 0.2                 |
+| AD gradients/update(PhaseType, [α; vec(S)]) survival gradient/ReverseDiff (tape)                  | 28.8 ± 5.7 μs      | 27.9 ± 3.9 μs      | 1.03 ± 0.25                |
+| Bridges/jump_problem (JumpProcesses)                                                              | 0.811 ± 0.13 μs    | 0.852 ± 0.21 μs    | 0.952 ± 0.28               |
+| Bridges/ode_problem (SciMLBase)                                                                   | 14.3 ± 0.32 μs     | 14.2 ± 0.36 μs     | 1 ± 0.034                  |
+| Bridges/reaction_system (Catalyst)                                                                | 0.0587 ± 0.0049 ms | 0.0542 ± 0.003 ms  | 1.08 ± 0.11                |
+| Evaluation/ctmc builder + transition_probability                                                  | 2.44 ± 0.67 μs     | 2.45 ± 0.68 μs     | 0.996 ± 0.39               |
+| Evaluation/phase-type matrix_exp                                                                  | 2.8 ± 3 μs         | 2.83 ± 2.5 μs      | 0.986 ± 1.4                |
+| Lowering/canonical(Erlang branch)                                                                 | 0.095 ± 0.004 μs   | 0.09 ± 0.011 μs    | 1.06 ± 0.14                |
+| Lowering/canonical(PhaseType branch)                                                              | 0.085 ± 0.002 μs   | 0.08 ± 0.01 μs     | 1.06 ± 0.14                |
+| Lowering/canonical(fixed phases)                                                                  | 0.108 ± 0.003 μs   | 0.11 ± 0.01 μs     | 0.982 ± 0.093              |
+| Lowering/lower(Exponential)                                                                       | 1.06 ± 0.064 μs    | 0.06 ± 0.01 μs     | 17.7 ± 3.1                 |
+| Lowering/lower(Gamma, Erlang branch)                                                              | 0.043 ± 0.002 μs   | 0.04 ± 0.01 μs     | 1.07 ± 0.27                |
+| Lowering/lower(Gamma, PhaseType branch)                                                           | 0.081 ± 0.001 μs   | 0.07 ± 0.001 μs    | 1.16 ± 0.022               |
+| AD gradients/lower(composer) joint-CTMC transition gradient/ReverseDiff (tape)                    |                    | 0.219 ± 0.021 ms   |                            |
+| AD gradients/lower(composer) scalar-composer survival gradient/ReverseDiff (tape)                 |                    | 0.0806 ± 0.012 ms  |                            |
+| time_to_load                                                                                      | 0.363 ± 0.0025 s   | 0.36 ± 0.0014 s    | 1.01 ± 0.0078              |
 
-|                                                                                                   | v0.1.0                    | e8ef68959af0d1...         | v0.1.0 / e8ef68959af0d1... |
+|                                                                                                   | v0.1.0                    | 0ff8382c1eaf16...         | v0.1.0 / 0ff8382c1eaf16... |
 |:--------------------------------------------------------------------------------------------------|:-------------------------:|:-------------------------:|:--------------------------:|
 | AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme forward              | 0.601 k allocs: 0.0358 MB | 0.494 k allocs: 0.0323 MB | 1.11                       |
 | AD gradients/ctmc(specs...) builder + transition_probability gradient/Enzyme reverse              | 0.6 k allocs: 0.0657 MB   | 0.358 k allocs: 0.0565 MB | 1.16                       |
@@ -121,7 +121,7 @@
 | AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake forward                      | 3.4 k allocs: 0.206 MB    | 2.42 k allocs: 0.154 MB   | 1.33                       |
 | AD gradients/lower(composer) joint-CTMC transition gradient/Mooncake reverse                      | 11 k allocs: 0.99 MB      | 6.78 k allocs: 0.777 MB   | 1.27                       |
 | AD gradients/lower(composer) scalar-composer survival gradient/Enzyme forward                     | 0.576 k allocs: 28.1 kB   | 0.416 k allocs: 22.7 kB   | 1.24                       |
-| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme reverse                     | 0.913 k allocs: 0.082 MB  | 0.673 k allocs: 0.0738 MB | 1.11                       |
+| AD gradients/lower(composer) scalar-composer survival gradient/Enzyme reverse                     | 0.914 k allocs: 0.082 MB  | 0.674 k allocs: 0.0739 MB | 1.11                       |
 | AD gradients/lower(composer) scalar-composer survival gradient/ForwardDiff                        | 0.29 k allocs: 20.2 kB    | 0.23 k allocs: 17 kB      | 1.19                       |
 | AD gradients/lower(composer) scalar-composer survival gradient/Mooncake forward                   | 2.69 k allocs: 0.142 MB   | 1.7 k allocs: 0.0897 MB   | 1.58                       |
 | AD gradients/lower(composer) scalar-composer survival gradient/Mooncake reverse                   | 9.03 k allocs: 0.646 MB   | 4.82 k allocs: 0.427 MB   | 1.51                       |
@@ -167,9 +167,9 @@
 | AD gradients/matrix_exp/transition_probability direct gradient/Mooncake forward                   | 1.17 k allocs: 0.0761 MB  | 1.17 k allocs: 0.0761 MB  | 1                          |
 | AD gradients/matrix_exp/transition_probability direct gradient/Mooncake reverse                   | 1.28 k allocs: 0.234 MB   | 1.28 k allocs: 0.234 MB   | 1                          |
 | AD gradients/matrix_exp/transition_probability direct gradient/ReverseDiff (tape)                 | 2.06 k allocs: 0.0883 MB  | 2.06 k allocs: 0.0883 MB  | 1                          |
-| AD gradients/ode_problem solve survival gradient (PhaseType)/ForwardDiff                          | 0.164 k allocs: 8.45 kB   | 0.164 k allocs: 8.45 kB   | 1                          |
+| AD gradients/ode_problem solve survival gradient (PhaseType)/ForwardDiff                          | 0.165 k allocs: 8.51 kB   | 0.165 k allocs: 8.51 kB   | 1                          |
 | AD gradients/ode_problem solve survival gradient (PhaseType)/Mooncake forward                     | 0.978 M allocs: 0.219 GB  | 0.978 M allocs: 0.219 GB  | 1                          |
-| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/ForwardDiff                  | 0.172 k allocs: 8.79 kB   | 0.172 k allocs: 8.79 kB   | 1                          |
+| AD gradients/ode_problem solve survival gradient (PhaseType, direct)/ForwardDiff                  | 0.173 k allocs: 8.85 kB   | 0.173 k allocs: 8.85 kB   | 1                          |
 | AD gradients/ode_problem solve survival gradient (PhaseType, direct)/Mooncake forward             | 0.978 M allocs: 0.219 GB  | 0.978 M allocs: 0.219 GB  | 1                          |
 | AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme forward                           | 20  allocs: 0.734 kB      | 20  allocs: 0.734 kB      | 1                          |
 | AD gradients/phase_type hyperexponential (α, S) gradient/Enzyme reverse                           | 18  allocs: 0.656 kB      | 18  allocs: 0.656 kB      | 1                          |
