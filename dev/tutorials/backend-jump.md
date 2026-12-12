@@ -57,7 +57,7 @@ absorption_time(jsol)
 ```
 
 ```
-3.1039574199312523
+10.397956907468478
 ```
 
 Each path is a piecewise-constant hop between states, so a handful of them plotted as step trajectories shows the individual, stochastic realisations this backend draws — several individuals jumping through the chain at different times, each absorbing on its own schedule.

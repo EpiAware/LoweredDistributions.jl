@@ -118,33 +118,33 @@ print(join(filter(l -> !startswith(l, "TRAJ,"), demo_lines), '\n'))
 
 ```
 [32m[1m    Updating[22m[39m registry at `~/.julia/registries/General.toml`
-[32m[1m   Installed[22m[39m LightXML ───────────── v0.9.3
-[32m[1m   Installed[22m[39m DataStructures ─────── v0.18.22
+[32m[1m   Installed[22m[39m AlgebraicInterfaces ── v0.1.4
+[32m[1m   Installed[22m[39m CompTime ───────────── v0.1.2
+[32m[1m   Installed[22m[39m LabelledArrays ─────── v1.21.0
+[32m[1m   Installed[22m[39m GATlab ─────────────── v0.2.4
 [32m[1m   Installed[22m[39m OrderedCollections ─── v1.8.2
-[32m[1m   Installed[22m[39m Combinatorics ──────── v1.1.0
 [32m[1m   Installed[22m[39m Measures ───────────── v0.3.3
+[32m[1m   Installed[22m[39m Combinatorics ──────── v1.1.0
+[32m[1m   Installed[22m[39m PEG ────────────────── v1.0.4
+[32m[1m   Installed[22m[39m JSON3 ──────────────── v1.14.4
+[32m[1m   Installed[22m[39m DataStructures ─────── v0.18.22
+[32m[1m   Installed[22m[39m LightXML ───────────── v0.9.3
+[32m[1m   Installed[22m[39m JSON ───────────────── v0.21.4
+[32m[1m   Installed[22m[39m AlgebraicPetri ─────── v0.10.0
 [32m[1m   Installed[22m[39m JuliaVariables ─────── v0.2.4
 [32m[1m   Installed[22m[39m NameResolution ─────── v0.1.5
-[32m[1m   Installed[22m[39m LabelledArrays ─────── v1.21.0
-[32m[1m   Installed[22m[39m CompTime ───────────── v0.1.2
-[32m[1m   Installed[22m[39m JSON3 ──────────────── v1.14.4
-[32m[1m   Installed[22m[39m GATlab ─────────────── v0.2.4
-[32m[1m   Installed[22m[39m AlgebraicInterfaces ── v0.1.4
 [32m[1m   Installed[22m[39m Parsers ────────────── v2.8.11
-[32m[1m   Installed[22m[39m XML2_jll ───────────── v2.15.6
-[32m[1m   Installed[22m[39m PrettyPrint ────────── v0.2.0
-[32m[1m   Installed[22m[39m JSON ───────────────── v0.21.4
-[32m[1m   Installed[22m[39m FixedPointNumbers ──── v0.9.4
-[32m[1m   Installed[22m[39m MLStyle ────────────── v0.4.17
-[32m[1m   Installed[22m[39m PEG ────────────────── v1.0.4
-[32m[1m   Installed[22m[39m AlgebraicPetri ─────── v0.10.0
-[32m[1m   Installed[22m[39m DocStringExtensions ── v0.10.2
 [32m[1m   Installed[22m[39m GeneralizedGenerated ─ v0.3.3
-[32m[1m   Installed[22m[39m Permutations ───────── v0.4.23
-[32m[1m   Installed[22m[39m StructTypes ────────── v1.11.1
 [32m[1m   Installed[22m[39m StructEquality ─────── v2.1.0
+[32m[1m   Installed[22m[39m XML2_jll ───────────── v2.15.6
+[32m[1m   Installed[22m[39m FixedPointNumbers ──── v0.9.4
+[32m[1m   Installed[22m[39m PrettyPrint ────────── v0.2.0
+[32m[1m   Installed[22m[39m DocStringExtensions ── v0.10.2
 [32m[1m   Installed[22m[39m Catlab ─────────────── v0.17.7
+[32m[1m   Installed[22m[39m StructTypes ────────── v1.11.1
+[32m[1m   Installed[22m[39m MLStyle ────────────── v0.4.17
 [32m[1m   Installed[22m[39m Compose ────────────── v0.9.7
+[32m[1m   Installed[22m[39m Permutations ───────── v0.4.23
 [33m[1m┌ [22m[39m[33m[1mWarning: [22m[39mtarball content of url https://api.github.com/repos/AlgebraicJulia/ACSets.jl/tarball/068cdacaaf8f252596322521cc4808ab1f94ff8f does not match git-tree-sha1, expected 068cdacaaf8f252596322521cc4808ab1f94ff8f, got UInt8[0x35, 0xf0, 0x9d, 0xac, 0xfb, 0x7c, 0x7e, 0x56, 0x82, 0x35, 0x98, 0xfb, 0x0d, 0x1a, 0x39, 0xa5, 0x90, 0x33, 0x2c, 0xa5]
 [33m[1m└ [22m[39m[90m@ Pkg.Operations /opt/hostedtoolcache/julia/1.13.5/x64/share/julia/stdlib/v1.13/Pkg/src/Operations.jl:1258[39m
 [32m[1m     Cloning[22m[39m [227ef7b5-1206-438b-ac65-934d6da304b8] ACSets from https://github.com/AlgebraicJulia/ACSets.jl.git
@@ -305,69 +305,69 @@ print(join(filter(l -> !startswith(l, "TRAJ,"), demo_lines), '\n'))
 [36m[1m        Info[22m[39m Packages marked with [33m⌅[39m have new versions available but compatibility constraints restrict them from upgrading. To see why use `status --outdated -m`
 [36m[1m        Info[22m[39m Packages marked with [33m[deprecated][39m are no longer maintained. Use `status --deprecated -m` to see more information.
 [32m[1mPrecompiling[22m[39m packages...
-   0.4 s[32m  ✓ [39m[90mMeasures[39m
    0.4 s[32m  ✓ [39m[90mAlgebraicInterfaces[39m
-   0.5 s[32m  ✓ [39m[90mPrettyPrint[39m
-   0.3 s[32m  ✓ [39m[90mPEG[39m
-   0.7 s[32m  ✓ [39m[90mOrderedCollections[39m
-   1.3 s[32m  ✓ [39m[90mCombinatorics[39m
-   0.5 s[32m  ✓ [39m[90mStructEquality[39m
-   1.4 s[32m  ✓ [39m[90mDocStringExtensions[39m
+   0.5 s[32m  ✓ [39m[90mMeasures[39m
+   0.7 s[32m  ✓ [39m[90mPrettyPrint[39m
+   0.7 s[32m  ✓ [39m[90mPEG[39m
+   0.9 s[32m  ✓ [39m[90mOrderedCollections[39m
+   1.9 s[32m  ✓ [39m[90mCombinatorics[39m
+   0.6 s[32m  ✓ [39m[90mStructEquality[39m
    1.4 s[32m  ✓ [39m[90mStructTypes[39m
-   2.4 s[32m  ✓ [39m[90mXML2_jll[39m
-   0.8 s[32m  ✓ [39m[90mNameResolution[39m
-   5.8 s[32m  ✓ [39m[90mFixedPointNumbers[39m
+   3.2 s[32m  ✓ [39m[90mDocStringExtensions[39m
+   3.7 s[32m  ✓ [39m[90mXML2_jll[39m
+   8.4 s[32m  ✓ [39m[90mFixedPointNumbers[39m
+   0.7 s[32m  ✓ [39m[90mNameResolution[39m
    1.8 s[32m  ✓ [39m[90mTables[39m
-   0.9 s[32m  ✓ [39m[90mPermutations[39m
-   2.7 s[32m  ✓ [39m[90mDataStructures[39m
-   0.6 s[32m  ✓ [39m[90mLightXML[39m
-   0.8 s[32m  ✓ [39m[90mLogExpFunctions[39m
-   0.6 s[32m  ✓ [39m[90mFixedPointNumbers → FixedPointNumbersStatisticsExt[39m
-   1.9 s[32m  ✓ [39m[90mColorTypes[39m
-   1.2 s[32m  ✓ [39m[90mRecursiveArrayTools → RecursiveArrayToolsTablesExt[39m
-   0.8 s[32m  ✓ [39m[90mSortingAlgorithms[39m
-  13.2 s[32m  ✓ [39m[90mParsers[39m
-   1.8 s[32m  ✓ [39m[90mQuadGK[39m
-   0.6 s[32m  ✓ [39m[90mLogExpFunctions → LogExpFunctionsInverseFunctionsExt[39m
-   2.1 s[32m  ✓ [39m[90mLogExpFunctions → LogExpFunctionsChainRulesCoreExt[39m
-   1.4 s[32m  ✓ [39m[90mGamma[39m
-   1.0 s[32m  ✓ [39m[90mColorTypes → StyledStringsExt[39m
-   4.3 s[32m  ✓ [39m[90mSpecialFunctions[39m
-   5.1 s[32m  ✓ [39m[90mStatsBase[39m
-   9.4 s[32m  ✓ [39m[90mColors[39m
-  30.0 s[32m  ✓ [39mTestItemRunner
-   3.9 s[32m  ✓ [39m[90mJSON[39m
-   2.4 s[32m  ✓ [39m[90mHypergeometricFunctions[39m
-   2.4 s[32m  ✓ [39m[90mSpecialFunctions → SpecialFunctionsChainRulesCoreExt[39m
-  35.2 s[32m  ✓ [39m[90mMLStyle[39m
-   1.0 s[32m  ✓ [39m[90mPDMats → StatsBaseExt[39m
-   2.2 s[32m  ✓ [39m[90mStatsFuns[39m
-   3.6 s[32m  ✓ [39m[90mCompose[39m
-  14.7 s[32m  ✓ [39m[90mJSON3[39m
-   6.1 s[32m  ✓ [39m[90mForwardDiff[39m
-   3.2 s[32m  ✓ [39m[90mCompTime[39m
-   1.2 s[32m  ✓ [39m[90mStatsFuns → InverseFunctionsExt[39m
-   3.8 s[32m  ✓ [39m[90mJuliaVariables[39m
-   1.2 s[32m  ✓ [39m[90mForwardDiff → ForwardDiffStaticArraysExt[39m
-   1.8 s[32m  ✓ [39m[90mStatsFuns → ChainRulesCoreExt[39m
-   0.9 s[32m  ✓ [39m[90mArrayInterface → ArrayInterfaceForwardDiffExt[39m
-   0.9 s[32m  ✓ [39m[90mRoots → RootsForwardDiffExt[39m
-   1.7 s[32m  ✓ [39m[90mPreallocationTools → PreallocationToolsForwardDiffExt[39m
-   1.4 s[32m  ✓ [39m[90mRecursiveArrayTools → RecursiveArrayToolsForwardDiffExt[39m
-   4.4 s[32m  ✓ [39m[90mGeneralizedGenerated[39m
-   4.6 s[32m  ✓ [39m[90mLabelledArrays[39m
-   7.3 s[32m  ✓ [39mDistributions
-   1.9 s[32m  ✓ [39mDistributions → DistributionsChainRulesCoreExt
-   2.3 s[32m  ✓ [39mDistributions → DistributionsTestExt
-   2.5 s[32m  ✓ [39mLoweredDistributions
-  45.5 s[32m  ✓ [39m[90mPrettyTables[39m
-   0.8 s[32m  ✓ [39m[90mSymbolicIndexingInterface → SymbolicIndexingInterfacePrettyTablesExt[39m
-   8.1 s[32m  ✓ [39m[90mACSets[39m
-  36.3 s[32m  ✓ [39m[90mGATlab[39m
-  40.2 s[32m  ✓ [39m[90mCatlab[39m
-  11.7 s[32m  ✓ [39mAlgebraicPetri
-   2.4 s[32m  ✓ [39mLoweredDistributions → LoweredDistributionsAlgebraicPetriExt
-  62 dependencies successfully precompiled in 130 seconds. 118 already precompiled.
+   0.6 s[32m  ✓ [39m[90mPermutations[39m
+   0.6 s[32m  ✓ [39m[90mLogExpFunctions[39m
+   2.9 s[32m  ✓ [39m[90mDataStructures[39m
+   0.8 s[32m  ✓ [39m[90mLightXML[39m
+   0.9 s[32m  ✓ [39m[90mFixedPointNumbers → FixedPointNumbersStatisticsExt[39m
+   2.7 s[32m  ✓ [39m[90mColorTypes[39m
+   1.4 s[32m  ✓ [39m[90mRecursiveArrayTools → RecursiveArrayToolsTablesExt[39m
+   2.4 s[32m  ✓ [39m[90mLogExpFunctions → LogExpFunctionsChainRulesCoreExt[39m
+   0.8 s[32m  ✓ [39m[90mLogExpFunctions → LogExpFunctionsInverseFunctionsExt[39m
+  20.0 s[32m  ✓ [39m[90mParsers[39m
+   1.7 s[32m  ✓ [39m[90mGamma[39m
+   1.6 s[32m  ✓ [39m[90mSortingAlgorithms[39m
+   6.9 s[32m  ✓ [39m[90mSpecialFunctions[39m
+   1.1 s[32m  ✓ [39m[90mColorTypes → StyledStringsExt[39m
+   3.0 s[32m  ✓ [39m[90mQuadGK[39m
+  11.3 s[32m  ✓ [39m[90mColors[39m
+  39.4 s[32m  ✓ [39mTestItemRunner
+   2.3 s[32m  ✓ [39m[90mHypergeometricFunctions[39m
+   6.0 s[32m  ✓ [39m[90mJSON[39m
+   3.6 s[32m  ✓ [39m[90mSpecialFunctions → SpecialFunctionsChainRulesCoreExt[39m
+  20.9 s[32m  ✓ [39m[90mJSON3[39m
+   6.9 s[32m  ✓ [39m[90mStatsBase[39m
+   2.7 s[32m  ✓ [39m[90mStatsFuns[39m
+   1.9 s[32m  ✓ [39m[90mPDMats → StatsBaseExt[39m
+   1.0 s[32m  ✓ [39m[90mStatsFuns → InverseFunctionsExt[39m
+  55.7 s[32m  ✓ [39m[90mMLStyle[39m
+   7.8 s[32m  ✓ [39m[90mForwardDiff[39m
+   5.4 s[32m  ✓ [39m[90mCompose[39m
+   3.5 s[32m  ✓ [39m[90mStatsFuns → ChainRulesCoreExt[39m
+   4.2 s[32m  ✓ [39m[90mCompTime[39m
+   4.9 s[32m  ✓ [39m[90mJuliaVariables[39m
+   1.8 s[32m  ✓ [39m[90mForwardDiff → ForwardDiffStaticArraysExt[39m
+   1.1 s[32m  ✓ [39m[90mArrayInterface → ArrayInterfaceForwardDiffExt[39m
+   1.5 s[32m  ✓ [39m[90mRoots → RootsForwardDiffExt[39m
+   2.1 s[32m  ✓ [39m[90mPreallocationTools → PreallocationToolsForwardDiffExt[39m
+   1.9 s[32m  ✓ [39m[90mRecursiveArrayTools → RecursiveArrayToolsForwardDiffExt[39m
+  11.7 s[32m  ✓ [39mDistributions
+   2.7 s[32m  ✓ [39mDistributions → DistributionsTestExt
+   7.3 s[32m  ✓ [39m[90mGeneralizedGenerated[39m
+   5.8 s[32m  ✓ [39m[90mLabelledArrays[39m
+   3.2 s[32m  ✓ [39mLoweredDistributions
+   2.4 s[32m  ✓ [39mDistributions → DistributionsChainRulesCoreExt
+  63.6 s[32m  ✓ [39m[90mPrettyTables[39m
+   0.6 s[32m  ✓ [39m[90mSymbolicIndexingInterface → SymbolicIndexingInterfacePrettyTablesExt[39m
+  11.4 s[32m  ✓ [39m[90mACSets[39m
+  47.9 s[32m  ✓ [39m[90mGATlab[39m
+  54.2 s[32m  ✓ [39m[90mCatlab[39m
+  14.9 s[32m  ✓ [39mAlgebraicPetri
+   3.0 s[32m  ✓ [39mLoweredDistributions → LoweredDistributionsAlgebraicPetriExt
+  62 dependencies successfully precompiled in 179 seconds. 118 already precompiled.
 places:      [:state1, :state2, :state3, :state4]
 transitions: [:state1_state2, :state2_state3, :state3_state4]
 rates:       [:state1_state2 => 0.6666666666666666, :state2_state3 => 0.6666666666666666, :state3_state4 => 0.6666666666666666]

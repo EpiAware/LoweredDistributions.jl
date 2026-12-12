@@ -113,7 +113,7 @@ draw(
 )
 ```
 
-![](waktdgb.png){width=600px height=450px}
+![](lwbualy.png){width=600px height=450px}
 
 `Gamma(0.5, 1.0)` is over-dispersed (`c² = 2`), so it fits a branching `PhaseType` by matching only the first two moments, not the whole density. The exact density is singular at zero, which no finite phase-type can reproduce; away from that edge the moment-matched curve tracks the exact one reasonably, and the two share the same mean and variance by construction.
 
@@ -138,7 +138,7 @@ draw(
 )
 ```
 
-![](yupefpu.png){width=600px height=450px}
+![](tvyqcui.png){width=600px height=450px}
 
 The two means agree exactly by construction; only an over-dispersed delay's shape is approximated.
 

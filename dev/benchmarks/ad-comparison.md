@@ -221,134 +221,6 @@ status_note = published === nothing ? "" :
 no_data_text = "No measurements are available for this build.";
 ```
 
-```
-Test Summary:               | Total     Time
-Testing benchmarks          |     0  1m17.4s
-  ADTypes.AutoForwardDiff() |     0  1m17.4s
-Test Summary:               | Total   Time
-Testing benchmarks          |     0  29.5s
-  ADTypes.AutoReverseDiff() |     0  29.5s
-Test Summary:            | Total     Time
-Testing benchmarks       |     0  2m22.6s
-  ADTypes.AutoMooncake() |     0  2m22.6s
-Test Summary:                   | Total     Time
-Testing benchmarks              |     0  1m15.5s
-  ADTypes.AutoMooncakeForward() |     0  1m15.5s
-Test Summary:                                                                                            | Total     Time
-Testing benchmarks                                                                                       |     0  4m09.0s
-  ADTypes.AutoEnzyme(mode=EnzymeCore.ReverseMode{false, true, false, EnzymeCore.FFIABI, false, false}()) |     0  4m09.0s
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-┌ Warning: Using fallback BLAS replacements for (["dgemv_64_", "dgemm_64_"]), performance may be degraded
-└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/5cjcV/src/compiler.jl:6597
-Test Summary:                                                                                     | Total     Time
-Testing benchmarks                                                                                |     0  1m59.4s
-  ADTypes.AutoEnzyme(mode=EnzymeCore.ForwardMode{false, EnzymeCore.FFIABI, false, true, false}()) |     0  1m59.4s
-
-```
-
 ```julia
 MarkdownOutput(status_note)
 ```
@@ -365,11 +237,11 @@ have_data ? markdown_table(summarise(rel, n_total)) :
 | Backend            | Relative time | Relative allocations | Scenarios |
 |:------------------ | -------------:| --------------------:| ---------:|
 | ForwardDiff        |           1.0 |                  1.0 |     17/17 |
-| Enzyme forward     |          1.25 |                 1.43 |     15/17 |
-| Mooncake forward   |          4.59 |                 2.43 |     15/17 |
-| Mooncake reverse   |          5.76 |                 1.37 |     15/17 |
-| Enzyme reverse     |         13.19 |                 4.24 |     15/17 |
-| ReverseDiff (tape) |         17.54 |                 5.94 |     15/17 |
+| Enzyme forward     |           2.3 |                 1.48 |     15/17 |
+| Enzyme reverse     |         13.21 |                 4.12 |     15/17 |
+| ReverseDiff (tape) |         14.06 |                  6.3 |     15/17 |
+| Mooncake forward   |         33.12 |                13.18 |     17/17 |
+| Mooncake reverse   |          37.1 |                15.57 |     15/17 |
 
 ### Spread across scenarios
 
