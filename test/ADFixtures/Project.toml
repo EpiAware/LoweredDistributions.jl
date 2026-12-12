@@ -19,3 +19,16 @@ LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 
 [sources]
 LoweredDistributions = {path = "../.."}
+
+[compat]
+ADTypes = "1.25.0"
+ComposedDistributions = "0.1.1"
+DifferentiationInterface = "0.7.22"
+DifferentiationInterfaceTest = "0.11.0"
+Distributions = "0.25.136"
+Enzyme = "0.13.221"
+ForwardDiff = "1.5.0"
+Mooncake = "0.5.74"
+OrdinaryDiffEqTsit5 = "2.1.5"
+ReverseDiff = "1.18.11"
+SciMLBase = "3.59.0"
