@@ -52,4 +52,8 @@ TestItemRunner = "1"
 TestItems = "1"
 
 [sources]
+# Drop the next two pins when ConvolvedDistributions 0.5.0 and
+# ComposedDistributions 0.2.0 are registered.
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "e63df6807c66517a582602d2bd1946946ec10701"}
+ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "bb4057d3c81873279cda4ce32fcc37d3fce0ff13"}
 LoweredDistributions = {path = ".."}
