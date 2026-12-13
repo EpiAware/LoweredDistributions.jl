@@ -130,7 +130,7 @@ tree_lowered = lower(tree)
 length(tree_lowered.α)
 
 # `observed_distribution` is ComposedDistributions' own reading of what a `Sequential` chain observes: the convolution of its steps.
-# It is built independently of `lower` (through `ConvolvedDistributions.convolved` under the hood, not through this package), so comparing the two is a real check that the LD-hosted bridge agrees with ComposedDistributions' own semantics, not a tautology.
+# It is built independently of `lower` (through `ConvolvedDistributions.convolved` under the hood, not through this package), so comparing the two is a real check that this package's lowering bridge agrees with ComposedDistributions' own semantics, not a tautology.
 
 tree_observed = observed_distribution(tree)
 typeof(tree_observed)

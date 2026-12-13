@@ -20,7 +20,10 @@
 # a tutorial heavy, matching ModifiedDistributions.jl's `composed-chains.jl`
 # precedent. The per-backend pages that load a heavy backend are
 # `HEAVY_TUTORIALS` below.
-const LIGHT_TUTORIALS = ["lowering-backends.jl", "fitting-ad-stable.jl"]
+const LIGHT_TUTORIALS = [
+    "lowering-forms.jl", "lowering-backends.jl",
+    "fitting-ad-stable.jl",
+]
 
 # `ad-comparison.jl` under `docs/src/benchmarks/` renders the AD backend cost
 # comparison (and carries the `@id ad-backends` anchor).
