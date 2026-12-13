@@ -15,7 +15,7 @@ const QA_CONFIG = (
 
     # Per-check Aqua relaxations, e.g. (; ambiguities = false). Empty = all on.
     # `LinearAlgebra` (`_matrix_exp`'s BLAS `*`/identity) and `Statistics`
-    # (`phase_type`'s `mean`/`var`) are both genuinely used now the wave-1
+    # (`phase_type`'s `mean`/`var`) are both genuinely used now the
     # concrete lowering representations have landed, so `stale_deps` is on.
     aqua = (;),
 

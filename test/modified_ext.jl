@@ -56,7 +56,7 @@ end
     using Distributions
 
     # thin would lower as a competing-risk split, but that needs a NoEvent
-    # sink LoweredDistributions' wave-1 API does not expose, so it is refused
+    # sink LoweredDistributions does not yet expose, so it is refused
     # (with an informative message) rather than dropping the competing risk.
     err = try
         lower(thin(Exponential(2.0), 0.3))
@@ -103,5 +103,42 @@ end
     @test_throws ArgumentError lower(modify(Gamma(2.0, 1.0), 0.3; link = log))
     @test_throws ArgumentError lower(
         modify(Gamma(2.0, 1.0), 0.3; link = identity)
+    )
+end
+
+@testitem "Modified extension: PhaseType follows the same rules" begin
+    using LoweredDistributions
+    using ModifiedDistributions: affine, weight, thin, modify
+    using Distributions
+
+    # A shift or a weight is refused under PhaseType too, rather than fitted
+    # from the modifier's moments.
+    @test_throws ArgumentError lower(
+        affine(Exponential(2.0); shift = 1.0), PhaseType
+    )
+    @test_throws ArgumentError lower(weight(Exponential(2.0), 3.0), PhaseType)
+    @test_throws ArgumentError lower(thin(Exponential(2.0), 0.3), PhaseType)
+
+    # What lowers, lowers to the same phase-type either way.
+    pt = lower(affine(Exponential(2.0); scale = 3.0), PhaseType)
+    @test pt isa PhaseType
+    @test pt.S ≈ lower(Exponential(6.0), PhaseType).S
+    ml = modify(Exponential(2.0), log(2.0); link = log)
+    @test lower(ml, PhaseType).S ≈ lower(Exponential(1.0), PhaseType).S
+end
+
+@testitem "Modified extension: rescaling keeps each lowering's type" begin
+    using LoweredDistributions
+    using ModifiedDistributions: affine, modify, LogitLink
+    using Distributions
+
+    # A general phase-type is rescaled through its sub-generator.
+    pt = lower(Gamma(0.5, 1.0), PhaseType)
+    scaled = lower(affine(Gamma(0.5, 1.0); scale = 2.0), PhaseType)
+    @test scaled.S ≈ pt.S ./ 2.0
+
+    # A link that is neither log nor identity has no rate-structure image.
+    @test_throws ArgumentError lower(
+        modify(Exponential(2.0), 0.3; link = LogitLink)
     )
 end

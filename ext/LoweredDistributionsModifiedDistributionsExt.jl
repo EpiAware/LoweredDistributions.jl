@@ -1,48 +1,20 @@
-# ModifiedDistributions × LoweredDistributions
+# ModifiedDistributions x LoweredDistributions
 #
-# Hosted here per the hub-owned decision (#23, re-homed from
-# ModifiedDistributions#68): `lower(dist)::AbstractLowering` maps a
-# distribution onto a backend-agnostic dynamical-systems representation (a
-# `CTMC` or an `AbstractChainTrick` phase-type), and the Spec/generator
-# knowledge that mapping needs is LoweredDistributions' domain, so this
-# extension reads ModifiedDistributions' public modifier-leaf accessors and
-# defines `lower` for them here rather than the other way round.
+# `lower` for ModifiedDistributions' modifier leaves, hosted here because the
+# generator knowledge belongs to LoweredDistributions.
+# A modifier bears either dynamics (it lowers) or observation (it is refused
+# with an `ArgumentError` rather than silently approximated).
 #
-# The bridge is PARTIAL by mathematical necessity: a modifier bears either
-# *dynamics* (it lowers) or *observation* (it must be refused, never silently
-# approximated). The contract mirrors LoweredDistributions' own throw-on-
-# non-integer-Erlang pattern: an explicit `ArgumentError` rather than a wrong
-# lowering.
+#   - Lowers: `Affine` with `shift = 0`, and `Modified` on an `Exponential`
+#     leaf under a log or identity link.
+#   - Refused: `Affine` with a shift, `Weighted`, `Transformed`, `Modified` on a
+#     non-Exponential leaf or under another link.
 #
-#   ✅ Lowers
-#     - `Affine` with `shift = 0`: a phase-type is closed under positive
-#       rescaling, so `Y = scale · X` divides every transition rate by `scale`.
-#     - (`Modified` on an Exponential leaf, below — a constant hazard stays
-#       constant under a hazard modification, so the modified leaf is again an
-#       Exponential and lowers exactly.)
-#
-#   ❌ Refused (explicit throw)
-#     - `Affine` with `shift ≠ 0`: a deterministic added delay is not
-#       phase-type (no finite Markov chain has a deterministic holding time).
-#     - `Weighted`: a likelihood weight is pure observation, zero dynamics.
-#     - `Transformed` (`thin`/`cumulative`/`series_transform`): a forward series
-#       op. `thin` *would* lower as a competing-risk split, but that needs a
-#       NoEvent absorbing sink LoweredDistributions' wave-1 API does not expose
-#       (see the `thin` branch). `cumulative` and a general series map have no
-#       rate-structure image at all.
-#     - `Modified` on a non-Exponential leaf: proportional/additive hazards are
-#       exact rate-scaling only when the base hazard is constant; on an Erlang
-#       (or any non-Exponential) the modified object is not phase-type.
-#     - `Modified` under a non-analytic link (logit): discrete-time / needs
-#       numeric integration, no CTMC image.
-#
-# Function owner: LoweredDistributions (`lower`). Type owner:
-# ModifiedDistributions (`Affine` / `Weighted` / `Transformed` / `Modified`).
-# The extension depends on both, so there is no type piracy.
+# Function owner: LoweredDistributions. Type owner: ModifiedDistributions.
 module LoweredDistributionsModifiedDistributionsExt
 
 import LoweredDistributions: lower
-using LoweredDistributions: AbstractLowering, CTMC, ErlangChain, Coxian,
+using LoweredDistributions: CTMC, ErlangChain, Coxian,
     PhaseType, ChainStage
 using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
     ThinOp, CumulativeOp, LogLink, IdentityLink,
@@ -88,14 +60,15 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
-function _rescale_rates(l::AbstractLowering, s::Real)
-    throw(
-        ArgumentError(
-            "no rate-rescaling rule is defined for a $(typeof(l)) lowering; this " *
-                "is a gap in the ModifiedDistributions → LoweredDistributions bridge. " *
-                "Please report it."
-        )
+# --- The canonical PhaseType form follows the same rules --------------------
+
+# Without these the generic moment fit would read `mean`/`var` off a modifier
+# and bypass every refusal above.
+function lower(
+        d::Union{Affine, Weighted, Transformed, Modified}, ::Type{PhaseType};
+        kwargs...
     )
+    return PhaseType(lower(d))
 end
 
 # --- Weighted: a likelihood weight has no dynamics --------------------------
@@ -118,7 +91,7 @@ end
 #
 #   - `thin(d, p)` *does* have a dynamical reading — a competing-risk split,
 #     probability `p` into the event chain and `1 - p` into a NoEvent absorbing
-#     sink — but LoweredDistributions' wave-1 API exposes no NoEvent /
+#     sink — but LoweredDistributions exposes no NoEvent /
 #     competing-risk (MAPH) sink type: `PhaseType(α, S)` requires `α` to place
 #     all mass on event-reaching phases (`sum(α) = 1`), so it cannot carry the
 #     `1 - p` mass that never events. So `thin` is refused until that sink
@@ -134,7 +107,7 @@ function lower(d::Transformed)
                     "needs a NoEvent competing-risk sink in LoweredDistributions. The " *
                     "dynamical reading of thinning is a competing-risk split — " *
                     "probability p into the event chain, 1 - p into a NoEvent " *
-                    "absorbing sink — but LoweredDistributions' wave-1 API has no " *
+                    "absorbing sink — but LoweredDistributions has no " *
                     "NoEvent / competing-risk (MAPH) sink type (PhaseType requires " *
                     "the initial distribution to place all mass on event-reaching " *
                     "phases). Refusing rather than dropping the 1 - p competing risk."

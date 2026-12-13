@@ -113,7 +113,7 @@ md"""
 ## A composed tree, with a modified leaf
 
 [ComposedDistributions.jl](https://github.com/EpiAware/ComposedDistributions.jl) builds trees of named steps rather than a flat tuple of components, and [ModifiedDistributions.jl](https://github.com/EpiAware/ModifiedDistributions.jl) wraps individual leaves (a rescale, a weight, a hazard modifier).
-LoweredDistributions hosts the lowering bridge for both directly (`LoweredDistributionsComposedDistributionsExt` and `LoweredDistributionsModifiedDistributionsExt`, LD#51), so `lower` reaches into a composed tree and folds a modified leaf into the same phase-type shape, no different from lowering a bare `Distributions.Distribution`.
+LoweredDistributions hosts the lowering bridge for both directly (`LoweredDistributionsComposedDistributionsExt` and `LoweredDistributionsModifiedDistributionsExt`), so `lower` reaches into a composed tree and folds a modified leaf into the same phase-type shape, no different from lowering a bare `Distributions.Distribution`.
 
 A `Sequential` chain of two named steps is again a convolution of its steps, so it is a natural second route to the same kind of object `convolved` builds above.
 Here the second step is `affine`-rescaled rather than bare: an affine transform with no shift is an exact rescale of a phase-type (see `LoweredDistributionsModifiedDistributionsExt`), so the whole tree still lowers exactly.
