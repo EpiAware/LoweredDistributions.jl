@@ -142,3 +142,26 @@ end
         modify(Exponential(2.0), 0.3; link = LogitLink)
     )
 end
+
+@testitem "Modified extension: PhaseType keywords reach the fit" begin
+    using LoweredDistributions
+    using ModifiedDistributions: affine, modify
+    using Distributions
+
+    # `phases` fixes the Erlang size and is not dropped by the bridge.
+    a = lower(affine(Gamma(3.0, 1.5); scale = 2.0), PhaseType; phases = 5)
+    @test size(a.S, 1) == 5
+    m = lower(modify(Exponential(2.0), log(2.0); link = log), PhaseType; phases = 3)
+    @test size(m.S, 1) == 3
+    @test_throws ArgumentError lower(
+        affine(Gamma(3.0, 1.5); scale = 2.0), PhaseType; phases = -1
+    )
+
+    # The refusals hold under PhaseType for every link and leaf.
+    @test_throws ArgumentError lower(
+        modify(Gamma(2.0, 1.0), 0.3; link = log), PhaseType
+    )
+    @test_throws ArgumentError lower(
+        modify(Gamma(2.0, 1.0), 0.3; link = identity), PhaseType
+    )
+end

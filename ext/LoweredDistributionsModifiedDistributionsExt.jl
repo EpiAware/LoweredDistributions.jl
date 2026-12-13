@@ -29,7 +29,7 @@ using Distributions: Exponential, scale
 # multiplying the holding times by `scale` divides every transition rate by
 # `scale`. A non-zero `shift` adds a deterministic delay, which no finite
 # Markov chain reproduces, so it is refused rather than mis-lowered.
-function lower(d::Affine)
+function _check_unshifted(d::Affine)
     iszero(get_shift(d)) || throw(
         ArgumentError(
             "lowering an affine transform is exact only for a pure positive " *
@@ -39,7 +39,17 @@ function lower(d::Affine)
                 "shift explicitly if an approximation is acceptable."
         )
     )
+    return d
+end
+
+function lower(d::Affine)
+    _check_unshifted(d)
     return _rescale_rates(lower(get_dist(d)), get_scale(d))
+end
+
+function lower(d::Affine, ::Type{PhaseType}; kwargs...)
+    _check_unshifted(d)
+    return _rescale_rates(lower(get_dist(d), PhaseType; kwargs...), get_scale(d))
 end
 
 # Divide every transition rate of a lowering by `s > 0` (stretch holding times
@@ -60,18 +70,11 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
-# --- The canonical PhaseType form follows the same rules --------------------
-
-# Without these the generic moment fit would read `mean`/`var` off a modifier
-# and bypass every refusal above.
-function lower(
-        d::Union{Affine, Weighted, Transformed, Modified}, ::Type{PhaseType};
-        kwargs...
-    )
-    return PhaseType(lower(d))
-end
-
 # --- Weighted: a likelihood weight has no dynamics --------------------------
+
+function lower(d::Union{Weighted, Transformed}, ::Type{PhaseType}; kwargs...)
+    return lower(d)
+end
 
 function lower(d::Weighted)
     throw(
@@ -149,6 +152,14 @@ end
 # A logit (or any non-log/identity) link is discrete-time / needs numeric
 # integration and has no CTMC image.
 function lower(d::Modified)
+    return lower(_hazard_modified_exponential(d))
+end
+
+function lower(d::Modified, ::Type{PhaseType}; kwargs...)
+    return lower(_hazard_modified_exponential(d), PhaseType; kwargs...)
+end
+
+function _hazard_modified_exponential(d::Modified)
     inner = get_dist(d)
     inner isa Exponential || throw(
         ArgumentError(
@@ -164,9 +175,9 @@ function lower(d::Modified)
     link = get_link(d)
     θ = scale(inner)
     if link === LogLink
-        return lower(Exponential(θ * exp(-effect)))
+        return Exponential(θ * exp(-effect))
     elseif link === IdentityLink
-        return lower(Exponential(inv(inv(θ) + effect)))
+        return Exponential(inv(inv(θ) + effect))
     else
         throw(
             ArgumentError(
