@@ -30,13 +30,13 @@ ADTypes = "1"
 Aqua = "0.8"
 BenchmarkTools = "1"
 Catalyst = "16, 17"
-ComposedDistributions = "0.1, 0.2"
-ConvolvedDistributions = "0.2, 0.3, 0.4, 0.5, 1"
+ComposedDistributions = "0.2"
+ConvolvedDistributions = "0.5"
 DifferentiationInterface = "0.6, 0.7"
 DifferentiationInterfaceTest = "0.9, 0.10, 0.11"
 Distributions = "0.25"
 Documenter = "1"
-EpiAwareADTools = "0.1, 0.2.4"
+EpiAwareADTools = "0.2.5"
 EpiAwarePackageTools = "0.5.3"
 ExplicitImports = "1"
 ForwardDiff = "0.10, 1"
@@ -55,6 +55,6 @@ TestItems = "1"
 # Drop these pins when EpiAwareADTools 0.2.5, ConvolvedDistributions 0.5.0 and
 # ComposedDistributions 0.2.0 are registered.
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "3f655ad56adce15c43d64288c28725676dc8746c"}
-ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "b14dc088700b0df3a009defdfd06656b84fa03c7"}
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "65268a7a5aed46f7dff037a23ea4bca64d5897bf"}
+ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "c9fa31401e4a646fb986bf2947c6d830a1a968a7"}
 LoweredDistributions = {path = ".."}
