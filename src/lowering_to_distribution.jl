@@ -121,7 +121,7 @@ the same chain and the family cannot be read back from it.
   - `l`: the lowering to read back.
   - `F`: a distribution family to project onto. `Exponential`, `Gamma`,
     `LogNormal` and `Normal` invert their moments in closed form; another
-    family needs a `_from_moments` method.
+    family throws an `ArgumentError`.
 
 # Examples
 
@@ -182,15 +182,13 @@ end
 
 Return the member of family `F` with mean `m` and variance `v`.
 
-Closed form for the families whose two moments identify them uniquely. Add a
-method here to make a further family reachable from
-[`lowering_to_distribution`](@ref).
+Closed form for the families whose two moments identify them uniquely.
 """
 function _from_moments(::Type{F}, m, v) where {F <: Distribution}
     throw(
         ArgumentError(
-            "no closed-form moment inversion for $F; add a " *
-                "`_from_moments(::Type{$F}, m, v)` method to project onto it"
+            "no closed-form moment inversion for $F; use Exponential, Gamma, " *
+                "LogNormal or Normal"
         )
     )
 end

@@ -28,8 +28,8 @@ lower(Exponential(2.0))
 
 lower(Gamma(3.0, 1.5))
 
-# A non-integer shape still lowers to an `ErlangChain`, but now by matching
-# the first two moments rather than exactly.
+# A delay with no exact chain, such as a LogNormal, still lowers to an
+# `ErlangChain`, but by matching the first two moments rather than exactly.
 
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1
 
