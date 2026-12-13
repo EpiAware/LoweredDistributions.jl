@@ -38,31 +38,41 @@ length(serial.α), mean(delay)
 
 ts = 0.0:0.05:20.0
 components_df = vcat(
-    DataFrame(t = collect(ts), density = pdf.(Gamma(2.0, 1.5), ts),
-        kind = "Gamma(2, 1.5)"),
-    DataFrame(t = collect(ts), density = pdf.(Exponential(3.0), ts),
-        kind = "Exponential(3)"),
-    DataFrame(t = collect(ts), density = pdf(delay, collect(ts)),
-        kind = "Convolved sum")
+    DataFrame(
+        t = collect(ts), density = pdf.(Gamma(2.0, 1.5), ts),
+        kind = "Gamma(2, 1.5)"
+    ),
+    DataFrame(
+        t = collect(ts), density = pdf.(Exponential(3.0), ts),
+        kind = "Exponential(3)"
+    ),
+    DataFrame(
+        t = collect(ts), density = pdf(delay, collect(ts)),
+        kind = "Convolved sum"
+    )
 )
 draw(
     data(components_df) *
-    mapping(:t, :density, color = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :density, color = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Delay", ylabel = "Density")
 )
 
 pt = PhaseType(serial)
 faithful_df = vcat(
-    DataFrame(t = collect(ts), density = pdf(delay, collect(ts)),
-        kind = "Convolved sum (exact)"),
-    DataFrame(t = collect(ts), density = phasetype_density(pt, ts),
-        kind = "Lowered (series phase-type)")
+    DataFrame(
+        t = collect(ts), density = pdf(delay, collect(ts)),
+        kind = "Convolved sum (exact)"
+    ),
+    DataFrame(
+        t = collect(ts), density = phasetype_density(pt, ts),
+        kind = "Lowered (series phase-type)"
+    )
 )
 draw(
     data(faithful_df) *
-    mapping(:t, :density, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :density, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Delay", ylabel = "Density")
 )
 
@@ -83,15 +93,19 @@ round(sol(6.0)[end]; digits = 6), round(cdf(delay, 6.0); digits = 6)
 # The same agreement holds across the whole time axis, not just at one checkpoint.
 
 ode_df = vcat(
-    DataFrame(t = collect(ts), value = [sol(t)[end] for t in ts],
-        kind = "Absorbed mass (ODE)"),
-    DataFrame(t = collect(ts), value = cdf(delay, collect(ts)),
-        kind = "Exact convolution CDF")
+    DataFrame(
+        t = collect(ts), value = [sol(t)[end] for t in ts],
+        kind = "Absorbed mass (ODE)"
+    ),
+    DataFrame(
+        t = collect(ts), value = cdf(delay, collect(ts)),
+        kind = "Exact convolution CDF"
+    )
 )
 draw(
     data(ode_df) *
-    mapping(:t, :value, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :value, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Probability")
 )
 
@@ -123,15 +137,19 @@ typeof(tree_observed)
 
 pt_tree = PhaseType(tree_lowered)
 tree_df = vcat(
-    DataFrame(t = collect(ts), density = pdf(tree_observed, collect(ts)),
-        kind = "Tree's observed_distribution"),
-    DataFrame(t = collect(ts), density = phasetype_density(pt_tree, ts),
-        kind = "Lowered (ComposedDistributions bridge)")
+    DataFrame(
+        t = collect(ts), density = pdf(tree_observed, collect(ts)),
+        kind = "Tree's observed_distribution"
+    ),
+    DataFrame(
+        t = collect(ts), density = phasetype_density(pt_tree, ts),
+        kind = "Lowered (ComposedDistributions bridge)"
+    )
 )
 draw(
     data(tree_df) *
-    mapping(:t, :density, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :density, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Delay", ylabel = "Density")
 )
 

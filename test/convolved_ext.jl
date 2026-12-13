@@ -16,13 +16,13 @@
     p = lower(c)
     @test p isa PhaseType
     @test length(p.α) == 3
-    @test ptmean(p)≈mean(Gamma(2.0, 1.5)) + mean(Exponential(3.0)) rtol=1e-6
+    @test ptmean(p) ≈ mean(Gamma(2.0, 1.5)) + mean(Exponential(3.0)) rtol = 1.0e-6
 
     # Three components fold in series too.
     c3 = convolved(Exponential(1.0), Exponential(2.0), Gamma(3.0, 1.0))
     p3 = lower(c3)
     @test length(p3.α) == 1 + 1 + 3
-    @test ptmean(p3)≈1.0 + 2.0 + mean(Gamma(3.0, 1.0)) rtol=1e-6
+    @test ptmean(p3) ≈ 1.0 + 2.0 + mean(Gamma(3.0, 1.0)) rtol = 1.0e-6
 
     # The type-stable entry point returns the same structural convolution.
     @test lower(c, PhaseType).S == p.S
@@ -34,9 +34,11 @@ end
     # A modifier bears either a convolution (lowers) or something that is not a
     # sum of delays (refuses) — never a silent moment-matched approximation.
     @test_throws ArgumentError lower(
-        difference(Gamma(2.0, 1.0), Exponential(1.0)))
+        difference(Gamma(2.0, 1.0), Exponential(1.0))
+    )
     @test_throws ArgumentError lower(
-        product(Gamma(2.0, 1.0), Exponential(1.0)))
+        product(Gamma(2.0, 1.0), Exponential(1.0))
+    )
 end
 
 @testitem "lowered Convolved is backend-ready and differentiable" begin
@@ -54,5 +56,5 @@ end
         pp = lower(convolved(Gamma(2.0, θ), Exponential(1.5)))
         -sum(transpose(pp.α) * inv(Matrix(pp.S)))
     end
-    @test ForwardDiff.derivative(θmean, 1.0)≈2.0 rtol=1e-5
+    @test ForwardDiff.derivative(θmean, 1.0) ≈ 2.0 rtol = 1.0e-5
 end

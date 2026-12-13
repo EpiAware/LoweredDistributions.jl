@@ -21,8 +21,10 @@ using Catalyst
 t = Catalyst.default_t()
 @species Infectious(t) Recovered(t)
 
-rs = reaction_system(d, Infectious, Recovered;
-    prefix = :Iphase, name = :infectious_period)
+rs = reaction_system(
+    d, Infectious, Recovered;
+    prefix = :Iphase, name = :infectious_period
+)
 Catalyst.reactions(rs)
 
 # Three phases give three phase species and, with the entry reaction from `Infectious`, four reactions: `Infectious -> Iphase1`, two interior hops, and the exit into `Recovered`.
@@ -58,27 +60,33 @@ sol = solve(oprob, Tsit5())
 
 ts = 0.0:0.1:15.0
 cdf_df = vcat(
-    DataFrame(t = collect(ts), value = [sol(t)[end] for t in ts],
-        kind = "Recovered(t) (reaction network)"),
+    DataFrame(
+        t = collect(ts), value = [sol(t)[end] for t in ts],
+        kind = "Recovered(t) (reaction network)"
+    ),
     DataFrame(t = collect(ts), value = cdf.(d, ts), kind = "Exact Gamma CDF")
 )
 draw(
     data(cdf_df) *
-    mapping(:t, :value, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :value, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Probability")
 )
 
 # The species trajectories underneath that curve are the reaction network's own view of mass draining forward through the phases into `Recovered` — the same generator the ODE and jump backends read, in reaction-network clothing.
 
 species_names = string.(species)
-trajectory_df = reduce(vcat,
-    DataFrame(t = collect(ts), value = [sol(t)[i] for t in ts],
-        species = species_names[i])
-    for i in eachindex(species))
+trajectory_df = reduce(
+    vcat,
+    DataFrame(
+        t = collect(ts), value = [sol(t)[i] for t in ts],
+        species = species_names[i]
+    )
+        for i in eachindex(species)
+)
 draw(
     data(trajectory_df) *
-    mapping(:t, :value, color = :species) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :value, color = :species) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Occupancy probability")
 )

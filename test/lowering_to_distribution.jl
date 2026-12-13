@@ -3,7 +3,7 @@
 
     # The three shapes `lower` emits exactly keep their Distributions.jl name.
     @test lowering_to_distribution(lower(Exponential(2.0))) ==
-          Exponential(2.0)
+        Exponential(2.0)
 
     back = lowering_to_distribution(lower(Gamma(3.0, 1.5)))
     @test back isa Gamma
@@ -51,7 +51,7 @@ end
     rng = MersenneTwister(42)
     draws = [rand(rng, pd) for _ in 1:50_000]
     @test all(>=(0), draws)
-    @test sum(draws) / length(draws)≈mean(pd) rtol=0.05
+    @test sum(draws) / length(draws) ≈ mean(pd) rtol = 0.05
 end
 
 @testitem "projecting onto a named family is idempotent under lower" begin
@@ -64,7 +64,7 @@ end
         l = lower(d)
         projected = lowering_to_distribution(l, Gamma)
         again = lower(projected)
-        @test [s.rate for s in again.stages]≈[s.rate for s in l.stages] rtol=1e-8
+        @test [s.rate for s in again.stages] ≈ [s.rate for s in l.stages] rtol = 1.0e-8
         @test [s.stages for s in again.stages] == [s.stages for s in l.stages]
     end
 
@@ -72,7 +72,7 @@ end
     d = Gamma(2.5, 1.0)
     back = lowering_to_distribution(lower(d), Gamma)
     @test mean(back) ≈ mean(d)
-    @test !isapprox(var(back), var(d); rtol = 1e-3)
+    @test !isapprox(var(back), var(d); rtol = 1.0e-3)
 end
 
 @testitem "a target family recovers the source when both moments survive" begin
@@ -141,7 +141,7 @@ end
     rng = MersenneTwister(1)
     draws = [rand(rng, pd) for _ in 1:20_000]
     @test all(>=(0), draws)
-    @test sum(draws) / length(draws) ≈ mean(pd) rtol=0.05
+    @test sum(draws) / length(draws) ≈ mean(pd) rtol = 0.05
 end
 
 @testitem "_from_moments projects onto Exponential, Normal and LogNormal" begin
@@ -184,7 +184,7 @@ end
     # A single-stage ErlangChain reads back as Exponential; a heterogeneous
     # ErlangChain has no named family and reads back as PhaseTypeDist.
     @test lowering_to_distribution(ErlangChain([ChainStage(:a, 0.5, 1)])) ==
-          Exponential(2.0)
+        Exponential(2.0)
     het = ErlangChain([ChainStage(:a, 2.0, 1), ChainStage(:b, 1.0, 2)])
     het_dist = lowering_to_distribution(het)
     @test het_dist isa PhaseTypeDist

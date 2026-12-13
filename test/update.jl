@@ -113,17 +113,20 @@ end
 
     e = lower(Gamma(3.0, 1.0))
     g_erlang = ForwardDiff.derivative(
-        θ -> surv(PhaseType(update(e, [exp(θ)])), 5.0), log(0.7))
+        θ -> surv(PhaseType(update(e, [exp(θ)])), 5.0), log(0.7)
+    )
     @test isfinite(g_erlang) && g_erlang != 0
 
     ct = ctmc(:a => (:b => 1.0), :b => (:a => 1.0, :c => 1.0))
     g_ctmc = ForwardDiff.gradient(
         θ -> transition_probability(update(ct, exp.(θ)), 2.0)[1, 3],
-        log.([1.0, 1.0, 1.0]))
+        log.([1.0, 1.0, 1.0])
+    )
     @test all(isfinite, g_ctmc) && any(!=(0), g_ctmc)
 
     pt = lower(Gamma(0.5, 1.0), PhaseType)
     g_pt = ForwardDiff.derivative(
-        θ -> surv(update(pt, vcat(pt.α, vec(pt.S) .* exp(θ))), 5.0), 0.0)
+        θ -> surv(update(pt, vcat(pt.α, vec(pt.S) .* exp(θ))), 5.0), 0.0
+    )
     @test isfinite(g_pt) && g_pt != 0
 end

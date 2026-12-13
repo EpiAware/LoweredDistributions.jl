@@ -61,14 +61,18 @@ end
 # `Gamma(3, 1.5)` has an integer shape, so its `ErlangChain` lowering is exact: the two curves sit on top of each other.
 
 ts = 0.0:0.05:12.0
-exact_df = DataFrame(t = collect(ts), density = pdf.(Gamma(3.0, 1.5), ts),
-    kind = "Exact Gamma(3, 1.5)")
-lowered_df = DataFrame(t = collect(ts), density = phasetype_density(pt, ts),
-    kind = "Lowered (ErlangChain)")
+exact_df = DataFrame(
+    t = collect(ts), density = pdf.(Gamma(3.0, 1.5), ts),
+    kind = "Exact Gamma(3, 1.5)"
+)
+lowered_df = DataFrame(
+    t = collect(ts), density = phasetype_density(pt, ts),
+    kind = "Lowered (ErlangChain)"
+)
 draw(
     data(vcat(exact_df, lowered_df)) *
-    mapping(:t, :density, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :density, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Delay", ylabel = "Density")
 )
 
@@ -78,15 +82,19 @@ draw(
 d_over = Gamma(0.5, 1.0)
 pt_over = PhaseType(lower(d_over))
 ts_over = 0.02:0.02:6.0
-exact_over_df = DataFrame(t = collect(ts_over), density = pdf.(d_over, ts_over),
-    kind = "Exact Gamma(0.5, 1.0)")
-lowered_over_df = DataFrame(t = collect(ts_over),
+exact_over_df = DataFrame(
+    t = collect(ts_over), density = pdf.(d_over, ts_over),
+    kind = "Exact Gamma(0.5, 1.0)"
+)
+lowered_over_df = DataFrame(
+    t = collect(ts_over),
     density = phasetype_density(pt_over, ts_over),
-    kind = "Lowered (moment-matched PhaseType)")
+    kind = "Lowered (moment-matched PhaseType)"
+)
 draw(
     data(vcat(exact_over_df, lowered_over_df)) *
-    mapping(:t, :density, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :density, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Delay", ylabel = "Density")
 )
 

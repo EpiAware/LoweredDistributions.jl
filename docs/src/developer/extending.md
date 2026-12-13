@@ -57,5 +57,5 @@ The in-tree checklist is then:
 1. Add the target package as a `[weakdeps]` entry and register the extension in `[extensions]` in this package's `Project.toml`.
 2. Declare and export a stub function with a docstring in `src/`.
 3. Write `ext/LoweredDistributions<Backend>Ext.jl`, building on `_generator`, or on [`PhaseType`](@ref)/[`CTMC`](@ref) directly if the backend needs the phase-type view rather than the full generator.
-4. Add a tutorial under `docs/src/getting-started/tutorials/`, mirroring the existing four backend tutorials, and register it in `docs/pages.jl`.
+4. Add a tutorial under `docs/src/tutorials/`, mirroring the existing four backend tutorials, and register it in `docs/pages.jl`.
 5. Check the new backend's output against the source distribution on the same delay every other backend tutorial uses.

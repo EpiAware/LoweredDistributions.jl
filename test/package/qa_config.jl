@@ -57,13 +57,20 @@ const QA_CONFIG = (
     # env this ambiguity check runs in. Checked manually in that isolated env
     # instead (see the wave-2 AlgebraicPetri ext PR description).
     extensions = (
-        (; name = :LoweredDistributionsCatalystExt,
+        (;
+            name = :LoweredDistributionsCatalystExt,
             triggers = ("Catalyst",),
-            prefixes = ("LoweredDistributions", "Catalyst")),
-        (; name = :LoweredDistributionsSciMLBaseExt,
+            prefixes = ("LoweredDistributions", "Catalyst"),
+        ),
+        (;
+            name = :LoweredDistributionsSciMLBaseExt,
             triggers = ("SciMLBase",),
-            prefixes = ("LoweredDistributions", "SciMLBase")),
-        (; name = :LoweredDistributionsJumpProcessesExt,
+            prefixes = ("LoweredDistributions", "SciMLBase"),
+        ),
+        (;
+            name = :LoweredDistributionsJumpProcessesExt,
             triggers = ("JumpProcesses",),
-            prefixes = ("LoweredDistributions", "JumpProcesses")))
+            prefixes = ("LoweredDistributions", "JumpProcesses"),
+        ),
+    ),
 )

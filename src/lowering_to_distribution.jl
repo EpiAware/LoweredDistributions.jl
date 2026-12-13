@@ -90,6 +90,7 @@ function Base.rand(rng::AbstractRNG, d::PhaseTypeDist)
         rand(rng) * rate >= moved && return total
         phase = rand(rng, Distributions.Categorical(weights ./ moved))
     end
+    return
 end
 
 @doc """
@@ -147,7 +148,7 @@ function lowering_to_distribution(e::ErlangChain)
     k = sum(s.stages for s in e.stages)
     allequal(rates) || return PhaseTypeDist(PhaseType(e))
     return k == 1 ? Exponential(inv(first(rates))) :
-           Gamma(k, inv(first(rates)))
+        Gamma(k, inv(first(rates)))
 end
 
 function lowering_to_distribution(c::Coxian)
@@ -178,9 +179,12 @@ method here to make a further family reachable from
 [`lowering_to_distribution`](@ref).
 """
 function _from_moments(::Type{F}, m, v) where {F <: Distribution}
-    throw(ArgumentError(
-        "no closed-form moment inversion for $F; add a " *
-        "`_from_moments(::Type{$F}, m, v)` method to project onto it"))
+    throw(
+        ArgumentError(
+            "no closed-form moment inversion for $F; add a " *
+                "`_from_moments(::Type{$F}, m, v)` method to project onto it"
+        )
+    )
 end
 
 _from_moments(::Type{Exponential}, m, _) = Exponential(m)

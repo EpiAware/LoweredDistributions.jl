@@ -17,8 +17,12 @@ using ConvolvedDistributions: Convolved, Difference, Product
 using Distributions: components
 
 function _lower_components(c::Convolved; max_phases::Int = 1_000)
-    _convolve_phase_types(map(d -> lower(d, PhaseType; max_phases),
-        components(c)))
+    return _convolve_phase_types(
+        map(
+            d -> lower(d, PhaseType; max_phases),
+            components(c)
+        )
+    )
 end
 
 """
@@ -35,19 +39,25 @@ lower(c::Convolved) = _lower_components(c)
 # keeps the exact structural convolution rather than moment-fitting the whole
 # `Convolved` as one opaque distribution.
 function lower(c::Convolved, ::Type{PhaseType}; max_phases::Int = 1_000)
-    _lower_components(c; max_phases)
+    return _lower_components(c; max_phases)
 end
 
 function lower(::Difference)
-    throw(ArgumentError(
-        "a Difference of delays has signed support and is not a phase-type; " *
-        "LoweredDistributions cannot lower it"))
+    throw(
+        ArgumentError(
+            "a Difference of delays has signed support and is not a phase-type; " *
+                "LoweredDistributions cannot lower it"
+        )
+    )
 end
 
 function lower(::Product)
-    throw(ArgumentError(
-        "a Product of delays is not a convolution and is not a phase-type; " *
-        "LoweredDistributions cannot lower it"))
+    throw(
+        ArgumentError(
+            "a Product of delays is not a convolution and is not a phase-type; " *
+                "LoweredDistributions cannot lower it"
+        )
+    )
 end
 
 end

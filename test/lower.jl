@@ -49,10 +49,12 @@ end
     # (the AD hazard this canonical form exists to sidestep); the canonical
     # one is a single concrete type for every branch and every family.
     @test !isconcretetype(Base.promote_op(lower, Gamma{Float64}))
-    for d in (Gamma(3.0, 1.5), Gamma(0.5, 1.0), Exponential(2.0),
-        LogNormal(0.0, 0.5))
+    for d in (
+            Gamma(3.0, 1.5), Gamma(0.5, 1.0), Exponential(2.0),
+            LogNormal(0.0, 0.5),
+        )
         @test (@inferred lower(d, PhaseType)) isa
-              PhaseType{Vector{Float64}, Matrix{Float64}}
+            PhaseType{Vector{Float64}, Matrix{Float64}}
     end
 end
 
@@ -114,7 +116,7 @@ end
     for shape in (3.0, 2.5)
         g = ForwardDiff.derivative(adaptive(shape), log(1.5))
         gref = ForwardDiff.derivative(canonical(shape), log(1.5))
-        @test g≈gref rtol=1e-8
+        @test g ≈ gref rtol = 1.0e-8
     end
 end
 
@@ -167,11 +169,11 @@ end
     # absorbed mass is the CDF of the distribution it came from.
     d = Gamma(3.0, 1.5)
     prob = ode_problem(lower(d, PhaseType), (0.0, 10.0))
-    sol = solve(prob, Tsit5(); abstol = 1e-10, reltol = 1e-10)
+    sol = solve(prob, Tsit5(); abstol = 1.0e-10, reltol = 1.0e-10)
     for t in (1.0, 4.0, 9.0)
-        @test sol(t)[end]≈cdf(d, t) atol=1e-6
+        @test sol(t)[end] ≈ cdf(d, t) atol = 1.0e-6
     end
-    @test sum(sol(6.0))≈1.0 atol=1e-8
+    @test sum(sol(6.0)) ≈ 1.0 atol = 1.0e-8
 end
 
 @testitem "lower(dist, PhaseType; phases) fixes the compartment count" begin
@@ -197,5 +199,5 @@ end
     # A positive integer is required, and the fixed-count path is type-stable.
     @test_throws ArgumentError lower(Gamma(3.0, 1.5), PhaseType; phases = 0)
     @test (@inferred lower(Gamma(3.0, 1.5), PhaseType; phases = 4)) isa
-          PhaseType{Vector{Float64}, Matrix{Float64}}
+        PhaseType{Vector{Float64}, Matrix{Float64}}
 end

@@ -24,11 +24,17 @@ into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 (a `LabelledPetriNet` via [`petri_net`](@ref)), and JumpProcesses.jl
 (an exact-simulation `JumpProblem` via [`jump_problem`](@ref)).
 
-```@example
+# Examples
+
+```jldoctest
 using LoweredDistributions, Distributions
 
 lower(Exponential(2.0))
 lower(Gamma(3.0, 1.5))
+
+# output
+
+ErlangChain(3 compartments)
 ```
 """
 module LoweredDistributions
@@ -38,10 +44,10 @@ module LoweredDistributions
 import Distributions
 import Statistics
 using Distributions: Distribution, ContinuousUnivariateDistribution,
-                     Exponential, Gamma, LogNormal, Normal, scale, shape,
-                     pdf, ccdf
+    Exponential, Gamma, LogNormal, Normal, scale, shape,
+    pdf, ccdf
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
-                           TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
+    TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using LinearAlgebra: I
 using Random: AbstractRNG, randexp
 using Statistics: mean, var

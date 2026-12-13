@@ -1,10 +1,10 @@
-@testitem "petri_net needs AlgebraicPetri" tags=[:algebraic_petri] begin
+@testitem "petri_net needs AlgebraicPetri" tags = [:algebraic_petri] begin
     using LoweredDistributions
 
     @test_throws ArgumentError petri_net(1)
 end
 
-@testitem "petri_net builds a LabelledPetriNet for a CTMC" tags=[:algebraic_petri] begin
+@testitem "petri_net builds a LabelledPetriNet for a CTMC" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
@@ -17,7 +17,7 @@ end
     @test built.u0[Symbol(:state, 1)] == 1.0 # point mass on the first state
 end
 
-@testitem "petri_net's vectorfield matches the CTMC generator at t = 0" tags=[:algebraic_petri] begin
+@testitem "petri_net's vectorfield matches the CTMC generator at t = 0" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
@@ -32,7 +32,7 @@ end
     @test du[Symbol(:state, 3)] ≈ 0.0
 end
 
-@testitem "petri_net builds a LabelledPetriNet for an ErlangChain" tags=[:algebraic_petri] begin
+@testitem "petri_net builds a LabelledPetriNet for an ErlangChain" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
 
     chain = lower(Gamma(3.0, 1.5))          # ErlangChain, 3 compartments
@@ -43,7 +43,7 @@ end
     @test all(v -> v ≈ rate, values(built.rates))
 end
 
-@testitem "petri_net dispatches a Distribution through lower" tags=[:algebraic_petri] begin
+@testitem "petri_net dispatches a Distribution through lower" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
 
     d = Gamma(3.0, 1.5)
@@ -53,7 +53,7 @@ end
     @test nt(a.petri_net) == nt(b.petri_net)
 end
 
-@testitem "petri_net docstring example: default prefix through vectorfield" tags=[:algebraic_petri] begin
+@testitem "petri_net docstring example: default prefix through vectorfield" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
 
     # The exact sequence in src/petri.jl's docstring example (default
@@ -75,7 +75,7 @@ end
     @test du[Symbol(:state, 4)] ≈ 0.0  # the absorbed compartment
 end
 
-@testitem "petri_net rejects a lowering with no positive-rate transitions" tags=[:algebraic_petri] begin
+@testitem "petri_net rejects a lowering with no positive-rate transitions" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
 
     # A degenerate single-state CTMC (an isolated, never-exiting state) has
