@@ -52,9 +52,8 @@ TestItemRunner = "1"
 TestItems = "1"
 
 [sources]
-# Drop these pins when EpiAwareADTools 0.2.6, ConvolvedDistributions 0.5.0
-# and ComposedDistributions 0.2.0 are registered.
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "7794336849103190786cdc4cadb8905ac30f44aa"}
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "e63df6807c66517a582602d2bd1946946ec10701"}
-ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "bb4057d3c81873279cda4ce32fcc37d3fce0ff13"}
+# Drop these pins when ConvolvedDistributions 0.5.0 and ComposedDistributions
+# 0.2.0 are registered.
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "ff77d5d615f6832ecc08d5d670910ed517c0d35b"}
+ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "80e392c18df12f21bdccba4cd44798a5d5a1cc95"}
 LoweredDistributions = {path = ".."}
