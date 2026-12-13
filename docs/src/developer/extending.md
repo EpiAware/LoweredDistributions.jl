@@ -53,7 +53,7 @@ To add a fifth backend:
    above, building on `_generator` (or on [`PhaseType`](@ref)/[`CTMC`](@ref)
    directly, if the backend needs the phase-type view rather than the full
    generator).
-4. Add a tutorial under `docs/src/getting-started/tutorials/`, mirroring the
+4. Add a tutorial under `docs/src/tutorials/`, mirroring the
    existing four backend tutorials, and register it in `docs/pages.jl`.
 5. Check the new backend's output against the source distribution on the
    same delay every other backend tutorial uses.

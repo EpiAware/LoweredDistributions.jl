@@ -29,9 +29,12 @@ struct CTMC{St <: Tuple, M <: AbstractMatrix} <: AbstractLowering
 
     function CTMC(states::St, Q::M) where {St <: Tuple, M <: AbstractMatrix}
         n = length(states)
-        size(Q) == (n, n) || throw(ArgumentError(
-            "the generator matrix must be $(n)x$(n) for $(n) states; got " *
-            "$(size(Q))"))
+        size(Q) == (n, n) || throw(
+            ArgumentError(
+                "the generator matrix must be $(n)x$(n) for $(n) states; got " *
+                    "$(size(Q))"
+            )
+        )
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
         _validate_generator(Q)
@@ -46,35 +49,34 @@ function _validate_generator(Q::AbstractMatrix)
         rowsum = zero(eltype(Q))
         for j in 1:n
             if i != j
-                Q[i, j] >= -1e-9 || throw(ArgumentError(
-                    "off-diagonal generator rates must be non-negative; " *
-                    "Q[$i, $j] = $(Q[i, j])"))
+                Q[i, j] >= -1.0e-9 || throw(
+                    ArgumentError(
+                        "off-diagonal generator rates must be non-negative; " *
+                            "Q[$i, $j] = $(Q[i, j])"
+                    )
+                )
                 rowsum += Q[i, j]
             end
         end
-        isapprox(Q[i, i], -rowsum; atol = 1e-6) || throw(ArgumentError(
-            "generator row $i must sum to zero (diagonal = -sum of " *
-            "off-diagonals); got Q[$i, $i] = $(Q[i, i]), -rowsum = $(-rowsum)"))
+        isapprox(Q[i, i], -rowsum; atol = 1.0e-6) || throw(
+            ArgumentError(
+                "generator row $i must sum to zero (diagonal = -sum of " *
+                    "off-diagonals); got Q[$i, $i] = $(Q[i, i]), -rowsum = $(-rowsum)"
+            )
+        )
     end
     return nothing
 end
 
 """
+    ctmc(specs::Pair...)
+
 Build a [`CTMC`](@ref) from `from => (to => rate, ...)` transition-rate specs.
 
 Each argument is `from => transitions`, where `transitions` lists the outgoing
 `to => rate` edges of state `from` (a single edge or a tuple / NamedTuple of
 them). The state order is the order of first appearance (each `from`, then any
 `to`-only absorbing states).
-
-!!! warning "Enzyme"
-    `ctmc(specs...)` does not differentiate under Enzyme (forward or reverse):
-    the heterogeneous `Pair` vararg spec parsing hits an upstream Enzyme
-    compiler limitation. ForwardDiff, ReverseDiff, and Mooncake (both modes)
-    differentiate it correctly; the plain `_matrix_exp` / `transition_probability`
-    kernel differentiates cleanly under every backend including Enzyme (see the
-    ADFixtures `:recurrent` scenarios), which isolates the break to this
-    builder's spec parsing rather than the matrix exponential.
 
 # Arguments
 
@@ -83,13 +85,20 @@ them). The state order is the order of first appearance (each `from`, then any
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 model = ctmc(
     :well => (:ill => 0.2),
     :ill => (:well => 0.3, :dead => 0.1))
-transition_probability(model, 5.0)
+round.(transition_probability(model, 5.0); digits = 4)
+
+# output
+
+3×3 Matrix{Float64}:
+ 0.5956  0.2941  0.1102
+ 0.4412  0.3015  0.2573
+ 0.0     0.0     1.0
 ```
 
 # See also
@@ -99,45 +108,81 @@ transition_probability(model, 5.0)
 """
 function ctmc(specs::Pair...)
     isempty(specs) && throw(ArgumentError("ctmc needs at least one state spec"))
-    order = Symbol[]
-    for (from, transitions) in specs
-        from isa Symbol ||
-            throw(ArgumentError("each state name must be a Symbol; got $from"))
-        from in order || push!(order, from)
-        for (to, _rate) in _ctmc_edges(transitions)
-            to isa Symbol ||
-                throw(ArgumentError("each edge destination must be a Symbol"))
-            to in order || push!(order, to)
-        end
-    end
-    states = Tuple(order)
-    idx = Dict(s => i for (i, s) in enumerate(states))
+    states = _collect_states((), specs...)
     n = length(states)
     T = _ctmc_rate_type(Float64, specs...)
     Q = zeros(T, n, n)::Matrix{T}
-    for (from, transitions) in specs
-        i = idx[from]
-        for (to, rate) in _ctmc_edges(transitions)
-            rate >= 0 || throw(ArgumentError(
-                "transition rate $(from) -> $(to) must be non-negative; " *
-                "got $rate"))
-            Q[i, idx[to]] += rate
-        end
-    end
+    _fill_specs!(Q, states, specs...)
     for i in 1:n
-        Q[i, i] = -sum(Q[i, j] for j in 1:n if j != i; init = zero(T))
+        rowsum = zero(T)
+        for j in 1:n
+            i == j && continue
+            rowsum += Q[i, j]
+        end
+        Q[i, i] = -rowsum
     end
     return CTMC(states, Q)
 end
 
+_push_state(states::Tuple, s::Symbol) = s in states ? states : (states..., s)
+function _push_state(::Tuple, s)
+    return throw(ArgumentError("each state name must be a Symbol; got $s"))
+end
+
+_collect_edge_states(states::Tuple) = states
+function _collect_edge_states(states::Tuple, edge::Pair, rest::Pair...)
+    to = edge.first
+    to isa Symbol ||
+        throw(ArgumentError("each edge destination must be a Symbol"))
+    return _collect_edge_states(_push_state(states, to), rest...)
+end
+
+_collect_states(states::Tuple) = states
+function _collect_states(states::Tuple, spec::Pair, rest::Pair...)
+    from = spec.first
+    from isa Symbol ||
+        throw(ArgumentError("each state name must be a Symbol; got $from"))
+    s1 = _push_state(states, from)
+    s2 = _collect_edge_states(s1, _ctmc_edges(spec.second)...)
+    return _collect_states(s2, rest...)
+end
+
 # Promote the generator element type from the edge rate types, so a
 # Dual/tracked rate widens `T` without ever entering an untyped container.
+_ctmc_edges_rate_type(T::Type) = T
+function _ctmc_edges_rate_type(T::Type, edge::Pair, rest::Pair...)
+    return _ctmc_edges_rate_type(promote_type(T, typeof(edge.second)), rest...)
+end
+
 _ctmc_rate_type(T::Type) = T
 function _ctmc_rate_type(T::Type, spec::Pair, rest::Pair...)
-    for (_to, rate) in _ctmc_edges(spec.second)
-        T = promote_type(T, typeof(rate))
-    end
-    return _ctmc_rate_type(T, rest...)
+    T1 = _ctmc_edges_rate_type(T, _ctmc_edges(spec.second)...)
+    return _ctmc_rate_type(T1, rest...)
+end
+
+_fill_edges!(::AbstractMatrix, ::Tuple, ::Int) = nothing
+function _fill_edges!(
+        Q::AbstractMatrix, states::Tuple, i::Int, edge::Pair, rest::Pair...
+    )
+    to, rate = edge
+    rate >= 0 || throw(
+        ArgumentError(
+            "transition rate $(states[i]) -> $(to) must be non-negative; " *
+                "got $rate"
+        )
+    )
+    j = findfirst(==(to), states)::Int
+    Q[i, j] += rate
+    return _fill_edges!(Q, states, i, rest...)
+end
+
+_fill_specs!(::AbstractMatrix, ::Tuple) = nothing
+function _fill_specs!(
+        Q::AbstractMatrix, states::Tuple, spec::Pair, rest::Pair...
+    )
+    i = findfirst(==(spec.first), states)::Int
+    _fill_edges!(Q, states, i, _ctmc_edges(spec.second)...)
+    return _fill_specs!(Q, states, rest...)
 end
 
 # Normalise a state's transition spec to an iterable of `to => rate` edges.
@@ -157,11 +202,15 @@ The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 state_index(m, :ill)
+
+# output
+
+2
 ```
 """
 state_index(m::CTMC, s::Symbol) = findfirst(==(s), m.states)
@@ -175,12 +224,16 @@ state `i`, marginalising over every intermediate jump.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 P = transition_probability(model, 2.0)
-sum(P; dims = 2)  # each row sums to one
+all(isapprox.(sum(P; dims = 2), 1.0))  # each row sums to one
+
+# output
+
+true
 ```
 
 # See also
@@ -211,7 +264,7 @@ function _matrix_exp(A::AbstractMatrix)
     for k in 1:30
         term = (term * B) ./ k
         E = E .+ term
-        maximum(abs, term) < 1e-15 && break
+        maximum(abs, term) < 1.0e-15 && break
     end
     for _ in 1:s
         E = E * E
@@ -230,8 +283,10 @@ function Base.show(io::IO, ::MIME"text/plain", m::CTMC)
     for i in 1:length(m.states), j in 1:length(m.states)
 
         i != j && m.Q[i, j] > 0 &&
-            println(io, "  ", m.states[i], " -> ",
-                m.states[j], " @ rate ", round(m.Q[i, j]; digits = 4))
+            println(
+            io, "  ", m.states[i], " -> ",
+            m.states[j], " @ rate ", round(m.Q[i, j]; digits = 4)
+        )
     end
     return nothing
 end

@@ -15,8 +15,10 @@
     using LinearAlgebra
 
     # The extension loads once ComposedDistributions is present.
-    @test Base.get_extension(LoweredDistributions,
-        :LoweredDistributionsComposedDistributionsExt) !== nothing
+    @test Base.get_extension(
+        LoweredDistributions,
+        :LoweredDistributionsComposedDistributionsExt
+    ) !== nothing
 
     # Phase-type absorption-time moments: m = (-S)^{-1} 1 is the expected time
     # in each phase, so the mean is α ⋅ m and the second moment is 2 α (-S)^{-2} 1.
@@ -34,25 +36,25 @@
     p = lower(seq)
     @test p isa PhaseType
     @test length(p.α) == 2
-    @test isapprox(sum(p.α), 1; atol = 1e-8)
+    @test isapprox(sum(p.α), 1; atol = 1.0e-8)
     mseq, vseq = pt_moments(p)
-    @test isapprox(mseq, 2.0 + 3.0; atol = 1e-8)
-    @test isapprox(vseq, 4.0 + 9.0; atol = 1e-8)
+    @test isapprox(mseq, 2.0 + 3.0; atol = 1.0e-8)
+    @test isapprox(vseq, 4.0 + 9.0; atol = 1.0e-8)
 
     # A multi-phase step (Erlang) convolved with an exponential.
     seq2 = sequential(Gamma(3.0, 1.5), Exponential(2.0))
     p2 = lower(seq2)
     @test length(p2.α) == 4
     m2, _ = pt_moments(p2)
-    @test isapprox(m2, mean(Gamma(3.0, 1.5)) + 2.0; atol = 1e-6)
+    @test isapprox(m2, mean(Gamma(3.0, 1.5)) + 2.0; atol = 1.0e-6)
 
     # Resolve mixes the outcomes weighted by the branch probabilities.
     res = resolve(:a => (Exponential(2.0), 0.3), :b => (Exponential(5.0), 0.7))
     pr = lower(res)
     @test pr isa PhaseType
-    @test isapprox(sum(pr.α), 1; atol = 1e-8)
+    @test isapprox(sum(pr.α), 1; atol = 1.0e-8)
     mr, _ = pt_moments(pr)
-    @test isapprox(mr, 0.3 * 2.0 + 0.7 * 5.0; atol = 1e-8)
+    @test isapprox(mr, 0.3 * 2.0 + 0.7 * 5.0; atol = 1.0e-8)
 
     # Compete races the causes: the minimum of two exponentials is exponential
     # with the summed rate, so the mean is 1 / (1/2 + 1/3) = 1.2.
@@ -60,8 +62,8 @@
     pc = lower(cmp)
     @test pc isa PhaseType
     mc, vc = pt_moments(pc)
-    @test isapprox(mc, 1 / (1 / 2 + 1 / 3); atol = 1e-8)
-    @test isapprox(vc, (1 / (1 / 2 + 1 / 3))^2; atol = 1e-8)
+    @test isapprox(mc, 1 / (1 / 2 + 1 / 3); atol = 1.0e-8)
+    @test isapprox(vc, (1 / (1 / 2 + 1 / 3))^2; atol = 1.0e-8)
 end
 
 @testitem "Composed extension: Shared is a transparent tie" begin
@@ -95,7 +97,7 @@ end
     @test mp isa CTMC
     @test length(mp.states) == 4
     P = transition_probability(mp, 1.5)
-    @test all(isapprox.(sum(P; dims = 2), 1; atol = 1e-8))
+    @test all(isapprox.(sum(P; dims = 2), 1; atol = 1.0e-8))
 
     # Choose unions the alternatives block-diagonally: two two-state
     # alternatives give a four-state chain, again a valid generator.
@@ -104,7 +106,7 @@ end
     @test mc isa CTMC
     @test length(mc.states) == 4
     Pc = transition_probability(mc, 2.0)
-    @test all(isapprox.(sum(Pc; dims = 2), 1; atol = 1e-8))
+    @test all(isapprox.(sum(Pc; dims = 2), 1; atol = 1.0e-8))
 end
 
 @testitem "Composed extension: unsupported structures error clearly" begin
@@ -119,7 +121,9 @@ end
 
     # A vector composer nested inside a scalar composition lowers to a
     # multi-absorbing CTMC that cannot fold into a phase-type.
-    nested = sequential(Exponential(2.0),
-        parallel(Exponential(1.0), Exponential(1.0)))
+    nested = sequential(
+        Exponential(2.0),
+        parallel(Exponential(1.0), Exponential(1.0))
+    )
     @test_throws ArgumentError lower(nested)
 end

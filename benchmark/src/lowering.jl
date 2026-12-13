@@ -30,11 +30,14 @@ let
     erlang_g = Gamma(3.0, 1.5)
     h2_g = Gamma(0.5, 1.0)
     SUITE["Lowering"]["canonical(Erlang branch)"] = @benchmarkable lower(
-        $erlang_g, PhaseType)
+        $erlang_g, PhaseType
+    )
     SUITE["Lowering"]["canonical(PhaseType branch)"] = @benchmarkable lower(
-        $h2_g, PhaseType)
+        $h2_g, PhaseType
+    )
     SUITE["Lowering"]["canonical(fixed phases)"] = @benchmarkable lower(
-        $erlang_g, PhaseType; phases = 5)
+        $erlang_g, PhaseType; phases = 5
+    )
 end
 
 # --- Evaluation: the CTMC builder + matrix-exponential transition
@@ -46,10 +49,15 @@ let
     S = pt.S
     SUITE["Evaluation"] = BenchmarkGroup()
     SUITE["Evaluation"]["ctmc builder + transition_probability"] = @benchmarkable transition_probability(
-        m, 5.0) setup=(m = ctmc(
-        :well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1)))
+        m, 5.0
+    ) setup = (
+        m = ctmc(
+            :well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1)
+        )
+    )
     SUITE["Evaluation"]["phase-type matrix_exp"] = @benchmarkable LoweredDistributions._matrix_exp(
-        $S)
+        $S
+    )
 end
 
 # --- Bridges: turn a lowering into a framework-native problem
@@ -62,9 +70,12 @@ let
     Catalyst.@species onset(t) outcome(t)
     SUITE["Bridges"] = BenchmarkGroup()
     SUITE["Bridges"]["reaction_system (Catalyst)"] = @benchmarkable reaction_system(
-        $g, $onset, $outcome)
+        $g, $onset, $outcome
+    )
     SUITE["Bridges"]["jump_problem (JumpProcesses)"] = @benchmarkable jump_problem(
-        $g, $tspan)
+        $g, $tspan
+    )
     SUITE["Bridges"]["ode_problem (SciMLBase)"] = @benchmarkable ode_problem(
-        lower($g), $tspan)
+        lower($g), $tspan
+    )
 end

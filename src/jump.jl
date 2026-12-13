@@ -54,13 +54,17 @@ lives in the `LoweredDistributionsJumpProcessesExt` package extension.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, JumpProcesses
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = jump_problem(model, (0.0, 5.0))
 sol = solve(prob, SSAStepper())
-sol.u[end]
+sum(sol.u[end])
+
+# output
+
+1
 ```
 
 # See also
@@ -73,7 +77,11 @@ sol.u[end]
 function jump_problem end
 
 function jump_problem(args...; kwargs...)
-    throw(ArgumentError("`jump_problem` needs JumpProcesses; run " *
-                        "`using JumpProcesses` to load the jump-process " *
-                        "extension."))
+    throw(
+        ArgumentError(
+            "`jump_problem` needs JumpProcesses; run " *
+                "`using JumpProcesses` to load the jump-process " *
+                "extension."
+        )
+    )
 end

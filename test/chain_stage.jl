@@ -48,7 +48,8 @@ end
     # SCV > 1 has no Erlang chain that matches both moments, even under
     # moment_match; phase_type is the entry point that handles this case.
     @test_throws ArgumentError compartment_stages(
-        LogNormal(0.0, 1.5); moment_match = true)
+        LogNormal(0.0, 1.5); moment_match = true
+    )
 end
 
 @testitem "ChainStage carries the rate element type" begin

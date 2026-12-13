@@ -22,17 +22,12 @@
 # `HEAVY_TUTORIALS` below.
 const LIGHT_TUTORIALS = ["lowering-backends.jl", "fitting-ad-stable.jl"]
 
-# `ad-backends.jl` (the kit-managed AD-backends page, also under
-# `TUTORIALS_SUBDIR`) is deliberately absent from every list below, so it does
-# not render. CairoMakie, AlgebraOfGraphics and DataFramesMeta are now in
-# `docs/Project.toml` (LD#68), but it still needs Enzyme and Mooncake on top,
-# is a material docs-build-time change on its own, and the sibling
-# ComposedDistributions.jl hit an actual resolution failure adding the same
-# page (AlgebraOfGraphics pins DimensionalData incompatibly with the rest of
-# the docs env) — worth re-checking now the other three plotting deps resolve
-# cleanly here, but not re-tested as part of LD#68. Tracked in
-# https://github.com/EpiAware/LoweredDistributions.jl/issues/34; wire it in
-# there, not here.
+# `ad-comparison.jl` under `docs/src/benchmarks/` renders the AD backend cost
+# comparison (and carries the `@id ad-backends` anchor).
+const HEAVY_BENCHMARKS = ["ad-comparison.jl"]
+const BENCHMARK_STUBS = [
+    "ad-comparison.md" => "# [AD backend comparison](@id ad-comparison)\n\n## [Choosing a backend](@id ad-backends)",
+]
 
 # Heavy tutorials (live MCMC fits, multi-backend AD, plotting) are each
 # executed once in a fresh subprocess so native/memory state cannot accumulate.
@@ -47,12 +42,27 @@ const HEAVY_TUTORIALS = [
     "backend-catalyst.jl",
     "backend-jump.jl",
     "backend-petri.jl",
-    "composing-delays.jl"
+    "composing-delays.jl",
 ]
 
 # Where the tutorial `.jl` sources and rendered `.md` pages live, relative to
 # `docs/src`.
-const TUTORIALS_SUBDIR = joinpath("getting-started", "tutorials")
+const TUTORIALS_SUBDIR = "tutorials"
+
+# Managed `docs/pages.jl` Diátaxis navigation entries.
+const TUTORIALS = [
+    "Lowering" => [
+        "Lowering a distribution to a dynamical system" => "lowering-backends.md",
+        "SciMLBase: the ODE view" => "backend-sciml.md",
+        "Catalyst: reaction networks" => "backend-catalyst.md",
+        "JumpProcesses: stochastic simulation" => "backend-jump.md",
+        "AlgebraicPetri: Petri nets" => "backend-petri.md",
+        "Composing delays" => "composing-delays.md",
+    ],
+    "Fitting under AD (Turing)" => "fitting-ad-stable.md",
+]
+
+const DEVELOPMENT_EXTEND_PAGE = "Extending LoweredDistributions" => "developer/extending.md"
 
 # Fast-build stubs (`--skip-notebooks`): `"file.md" => "# Heading"` pairs. The
 # heading should preserve the tutorial's `@id` (e.g.
@@ -64,7 +74,7 @@ const TUTORIAL_STUBS = [
     "backend-catalyst.md" => "# [Catalyst: the reaction-network view](@id backend-catalyst)",
     "backend-jump.md" => "# [JumpProcesses: the exact stochastic view](@id backend-jump)",
     "backend-petri.md" => "# [AlgebraicPetri: the Petri-net view](@id backend-petri)",
-    "composing-delays.md" => "# [Composing delays](@id composing-delays)"
+    "composing-delays.md" => "# [Composing delays](@id composing-delays)",
 ]
 
 # Heavy tutorials that always render from their `TUTORIAL_STUBS` heading and
@@ -85,7 +95,7 @@ const FORCE_STUB_TUTORIALS = String[]
 #   question" link; Discussions is not yet enabled on this repository.
 const LINKCHECK_IGNORE = [
     r"^https://lowereddistributions\.epiaware\.org/stable/?$",
-    r"^https://github\.com/EpiAware/LoweredDistributions\.jl/discussions/?$"
+    r"^https://github\.com/EpiAware/LoweredDistributions\.jl/discussions/?$",
 ]
 
 # README -> index.md link rewrites: `from => to` pairs applied line by line,
@@ -101,7 +111,8 @@ const LINKCHECK_IGNORE = [
 # resolve; the kit now emits the absolute GitHub blob URL itself, so the pair
 # would never match and the workaround is dead.
 const INDEX_REWRITES = [
-    "(https://lowereddistributions.epiaware.org/dev/getting-started/tutorials/lowering-backends)" => "(@ref lowering-backends)"
+    "(https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends)" => "(@ref lowering-backends)",
+    "(https://lowereddistributions.epiaware.org/dev/tutorials/)" => "(@ref getting-started)",
 ]
 
 # Whether README ```julia blocks become runnable `@example readme` blocks on the
