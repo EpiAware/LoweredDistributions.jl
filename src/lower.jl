@@ -86,14 +86,15 @@ observation, is what is wanted.
 
 # Examples
 
-```@example
-using LoweredDistributions, Distributions
+```jldoctest
+julia> using LoweredDistributions, Distributions
 
-try
-    lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
-catch e
-    println(e)
-end
+julia> try
+           lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
+       catch e
+           e isa ArgumentError
+       end
+true
 ```
 
 # See also
