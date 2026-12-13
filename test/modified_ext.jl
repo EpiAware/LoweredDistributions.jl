@@ -4,8 +4,10 @@
     using Distributions
 
     # The extension loads once ModifiedDistributions is present.
-    @test Base.get_extension(LoweredDistributions,
-        :LoweredDistributionsModifiedDistributionsExt) !== nothing
+    @test Base.get_extension(
+        LoweredDistributions,
+        :LoweredDistributionsModifiedDistributionsExt
+    ) !== nothing
 
     # A pure positive rescaling divides every rate by `scale`. An Exponential
     # leaf lowers to a two-state CTMC; scaling `Y = 3X` of `Exponential(2)` is
@@ -21,7 +23,7 @@
     ec = lower(ag)
     @test ec isa ErlangChain
     @test [s.rate for s in ec.stages] ≈
-          [s.rate for s in lower(Gamma(3.0, 3.0)).stages]
+        [s.rate for s in lower(Gamma(3.0, 3.0)).stages]
 
     # shift = 0 is required: the default affine (scale = 1) is an identity
     # rescaling and still lowers.
@@ -67,8 +69,12 @@ end
 
     # cumulative and a general series map have no rate-structure image.
     @test_throws ArgumentError lower(cumulative(Exponential(2.0)))
-    @test_throws ArgumentError lower(series_transform(Exponential(2.0),
-        s -> 2.0 .* s))
+    @test_throws ArgumentError lower(
+        series_transform(
+            Exponential(2.0),
+            s -> 2.0 .* s
+        )
+    )
 end
 
 @testitem "Modified extension: Modified lowers on an Exponential leaf" begin
@@ -96,5 +102,6 @@ end
     # hazard, so a non-Exponential leaf is refused.
     @test_throws ArgumentError lower(modify(Gamma(2.0, 1.0), 0.3; link = log))
     @test_throws ArgumentError lower(
-        modify(Gamma(2.0, 1.0), 0.3; link = identity))
+        modify(Gamma(2.0, 1.0), 0.3; link = identity)
+    )
 end

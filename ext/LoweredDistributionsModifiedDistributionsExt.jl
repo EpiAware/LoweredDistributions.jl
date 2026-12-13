@@ -43,11 +43,11 @@ module LoweredDistributionsModifiedDistributionsExt
 
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, CTMC, ErlangChain, Coxian,
-                            PhaseType, ChainStage
+    PhaseType, ChainStage
 using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
-                             ThinOp, CumulativeOp, LogLink, IdentityLink,
-                             get_dist, get_scale, get_shift, get_effect,
-                             get_link, get_op, get_factor
+    ThinOp, CumulativeOp, LogLink, IdentityLink,
+    get_dist, get_scale, get_shift, get_effect,
+    get_link, get_op, get_factor
 using Distributions: Exponential, scale
 
 # --- Affine: positive rescaling divides every rate --------------------------
@@ -58,12 +58,15 @@ using Distributions: Exponential, scale
 # `scale`. A non-zero `shift` adds a deterministic delay, which no finite
 # Markov chain reproduces, so it is refused rather than mis-lowered.
 function lower(d::Affine)
-    iszero(get_shift(d)) || throw(ArgumentError(
-        "lowering an affine transform is exact only for a pure positive " *
-        "rescaling (shift = 0). A deterministic shift adds a fixed delay, " *
-        "which is not phase-type — no finite Markov chain has a deterministic " *
-        "holding time. Got shift = $(get_shift(d)). Erlang-approximate the " *
-        "shift explicitly if an approximation is acceptable."))
+    iszero(get_shift(d)) || throw(
+        ArgumentError(
+            "lowering an affine transform is exact only for a pure positive " *
+                "rescaling (shift = 0). A deterministic shift adds a fixed delay, " *
+                "which is not phase-type — no finite Markov chain has a deterministic " *
+                "holding time. Got shift = $(get_shift(d)). Erlang-approximate the " *
+                "shift explicitly if an approximation is acceptable."
+        )
+    )
     return _rescale_rates(lower(get_dist(d)), get_scale(d))
 end
 
@@ -73,8 +76,12 @@ end
 _rescale_rates(l::CTMC, s::Real) = CTMC(l.states, l.Q ./ s)
 
 function _rescale_rates(l::ErlangChain, s::Real)
-    return ErlangChain([ChainStage(st.name, st.rate / s, st.stages)
-                        for st in l.stages])
+    return ErlangChain(
+        [
+            ChainStage(st.name, st.rate / s, st.stages)
+                for st in l.stages
+        ]
+    )
 end
 
 _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
@@ -82,20 +89,26 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
 function _rescale_rates(l::AbstractLowering, s::Real)
-    throw(ArgumentError(
-        "no rate-rescaling rule is defined for a $(typeof(l)) lowering; this " *
-        "is a gap in the ModifiedDistributions → LoweredDistributions bridge. " *
-        "Please report it."))
+    throw(
+        ArgumentError(
+            "no rate-rescaling rule is defined for a $(typeof(l)) lowering; this " *
+                "is a gap in the ModifiedDistributions → LoweredDistributions bridge. " *
+                "Please report it."
+        )
+    )
 end
 
 # --- Weighted: a likelihood weight has no dynamics --------------------------
 
 function lower(d::Weighted)
-    throw(ArgumentError(
-        "a Weighted distribution carries a likelihood weight, not dynamics: " *
-        "it rescales logpdf and has no rate-structure image, so it does not " *
-        "lower to a dynamical system. Apply the weight at inference time, " *
-        "outside the lowered model."))
+    throw(
+        ArgumentError(
+            "a Weighted distribution carries a likelihood weight, not dynamics: " *
+                "it rescales logpdf and has no rate-structure image, so it does not " *
+                "lower to a dynamical system. Apply the weight at inference time, " *
+                "outside the lowered model."
+        )
+    )
 end
 
 # --- Transformed: forward series ops ----------------------------------------
@@ -115,25 +128,34 @@ end
 function lower(d::Transformed)
     op = get_op(d)
     if op isa ThinOp
-        throw(ArgumentError(
-            "lowering thin(d, p = $(get_factor(op))) is not yet supported: it " *
-            "needs a NoEvent competing-risk sink in LoweredDistributions. The " *
-            "dynamical reading of thinning is a competing-risk split — " *
-            "probability p into the event chain, 1 - p into a NoEvent " *
-            "absorbing sink — but LoweredDistributions' wave-1 API has no " *
-            "NoEvent / competing-risk (MAPH) sink type (PhaseType requires " *
-            "the initial distribution to place all mass on event-reaching " *
-            "phases). Refusing rather than dropping the 1 - p competing risk."))
+        throw(
+            ArgumentError(
+                "lowering thin(d, p = $(get_factor(op))) is not yet supported: it " *
+                    "needs a NoEvent competing-risk sink in LoweredDistributions. The " *
+                    "dynamical reading of thinning is a competing-risk split — " *
+                    "probability p into the event chain, 1 - p into a NoEvent " *
+                    "absorbing sink — but LoweredDistributions' wave-1 API has no " *
+                    "NoEvent / competing-risk (MAPH) sink type (PhaseType requires " *
+                    "the initial distribution to place all mass on event-reaching " *
+                    "phases). Refusing rather than dropping the 1 - p competing risk."
+            )
+        )
     elseif op isa CumulativeOp
-        throw(ArgumentError(
-            "cumulative() accumulates a downstream count series; a running " *
-            "sum is a series operation with no rate-structure image, so it " *
-            "does not lower to a dynamical system."))
+        throw(
+            ArgumentError(
+                "cumulative() accumulates a downstream count series; a running " *
+                    "sum is a series operation with no rate-structure image, so it " *
+                    "does not lower to a dynamical system."
+            )
+        )
     else
-        throw(ArgumentError(
-            "series_transform carries an arbitrary series map ($(typeof(op))); " *
-            "an arbitrary map of a count series has no rate-structure image, " *
-            "so it does not lower to a dynamical system."))
+        throw(
+            ArgumentError(
+                "series_transform carries an arbitrary series map ($(typeof(op))); " *
+                    "an arbitrary map of a count series has no rate-structure image, " *
+                    "so it does not lower to a dynamical system."
+            )
+        )
     end
 end
 
@@ -155,13 +177,16 @@ end
 # integration and has no CTMC image.
 function lower(d::Modified)
     inner = get_dist(d)
-    inner isa Exponential || throw(ArgumentError(
-        "lowering a Modified (hazard-modified) distribution is exact only on " *
-        "a constant-hazard Exponential leaf: proportional/additive hazards " *
-        "are exact rate-scaling only when the base hazard is constant. Got a " *
-        "$(typeof(inner)) leaf, whose hazard varies with time, so the " *
-        "modified object is not phase-type (it would need time-varying " *
-        "rates). Refusing rather than mis-lowering."))
+    inner isa Exponential || throw(
+        ArgumentError(
+            "lowering a Modified (hazard-modified) distribution is exact only on " *
+                "a constant-hazard Exponential leaf: proportional/additive hazards " *
+                "are exact rate-scaling only when the base hazard is constant. Got a " *
+                "$(typeof(inner)) leaf, whose hazard varies with time, so the " *
+                "modified object is not phase-type (it would need time-varying " *
+                "rates). Refusing rather than mis-lowering."
+        )
+    )
     effect = get_effect(d)
     link = get_link(d)
     θ = scale(inner)
@@ -170,12 +195,15 @@ function lower(d::Modified)
     elseif link === IdentityLink
         return lower(Exponential(inv(inv(θ) + effect)))
     else
-        throw(ArgumentError(
-            "lowering a Modified under a $(link) link is not supported: only " *
-            "the log (proportional-hazards) and identity (additive-hazards) " *
-            "links have a rate-structure image. A logit link is discrete-time " *
-            "and other links need numeric cumulative-hazard integration, so " *
-            "neither lowers to a CTMC."))
+        throw(
+            ArgumentError(
+                "lowering a Modified under a $(link) link is not supported: only " *
+                    "the log (proportional-hazards) and identity (additive-hazards) " *
+                    "links have a rate-structure image. A logit link is discrete-time " *
+                    "and other links need numeric cumulative-hazard integration, so " *
+                    "neither lowers to a CTMC."
+            )
+        )
     end
 end
 
