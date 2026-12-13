@@ -126,13 +126,22 @@ the same chain and the family cannot be read back from it.
 
 # Examples
 
-```@example
-using LoweredDistributions, Distributions
+```jldoctest
+julia> using LoweredDistributions, Distributions
 
-lowering_to_distribution(lower(Gamma(3.0, 1.5)))          # Gamma, exact
-lowering_to_distribution(lower(Exponential(2.0)))         # Exponential, exact
-lowering_to_distribution(lower(Gamma(0.5, 1.0)))          # PhaseTypeDist
-lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal)
+julia> d = lowering_to_distribution(lower(Gamma(3.0, 1.5)));
+
+julia> d isa Gamma
+true
+
+julia> lowering_to_distribution(lower(Exponential(2.0))) isa Exponential
+true
+
+julia> lowering_to_distribution(lower(Gamma(0.5, 1.0))) isa LoweredDistributions.PhaseTypeDist
+true
+
+julia> lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal) isa LogNormal
+true
 ```
 
 # See also
@@ -212,11 +221,14 @@ the other.
 
 # Examples
 
-```@example
-using LoweredDistributions, Distributions
+```jldoctest
+julia> using LoweredDistributions, Distributions
 
-lowering_to_dist(lower(Gamma(3.0, 1.5)))
-lowering_to_dist(lower(LogNormal(0.0, 0.5)), LogNormal)
+julia> lowering_to_dist(lower(Gamma(3.0, 1.5))) isa Gamma
+true
+
+julia> lowering_to_dist(lower(LogNormal(0.0, 0.5)), LogNormal) isa LogNormal
+true
 ```
 
 # See also
