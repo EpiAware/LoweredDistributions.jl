@@ -309,7 +309,7 @@ and it throws here rather than returning a meaningless law.
 """
 function PhaseType(m::CTMC)
     n = length(m.states)
-    absorbing = [i for i in 1:n if all(abs.(m.Q[i, :]) .<= 1.0e-12)]
+    absorbing = [i for i in 1:n if all(j -> abs(m.Q[i, j]) <= 1.0e-12, 1:n)]
     length(absorbing) == 1 || throw(
         ArgumentError(
             "a scalar phase-type needs exactly one absorbing state; this " *

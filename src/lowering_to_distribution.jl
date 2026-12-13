@@ -60,8 +60,7 @@ Distributions.cdf(d::PhaseTypeDist, t::Real) = 1 - ccdf(d, t)
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
 # `m2 = 2 α' (-S)^-2 1`. The dense solve is confined here — the named-family
-# branches of `lowering_to_distribution` never reach it, and `ErlangChain`
-# moments below are closed form.
+# branches of `lowering_to_distribution` never reach it.
 function _phase_moments(pt::PhaseType)
     N = -pt.S
     ones_v = ones(eltype(pt.S), length(pt.α))
@@ -109,13 +108,13 @@ two moments. This is the only way back to the family a delay started as:
 nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
 the same chain and the family cannot be read back from it.
 
-[`lowering_to_dist`](@ref) is an alias.
-
 !!! note "The round trip is not the identity"
     `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
     the recovered variance sits on the `1 / k` grid while the mean stays exact.
-    `lowering_to_distribution(lower(d), F) == d` does not hold in general, and
-    `lower(lowering_to_distribution(lower(d), F)) == lower(d)` does.
+    `lowering_to_distribution(lower(d), F) == d` does not hold in general.
+    For a positive-support two-moment family (`Gamma`, `LogNormal`),
+    `lower(lowering_to_distribution(lower(d), F))` is the same chain as
+    `lower(d)` up to floating point.
 
 # Arguments
 
@@ -204,35 +203,3 @@ function _from_moments(::Type{LogNormal}, m, v)
     σ² = log1p(v / m^2)
     return LogNormal(log(m) - σ² / 2, sqrt(σ²))
 end
-
-@doc """
-    lowering_to_dist(l)
-    lowering_to_dist(l, ::Type{F})
-
-Alias for [`lowering_to_distribution`](@ref).
-
-Both names bind the same function, so a method added to one is visible through
-the other.
-
-# Arguments
-
-  - `l`: the lowering to read back.
-  - `F`: a distribution family to project onto.
-
-# Examples
-
-```jldoctest
-julia> using LoweredDistributions, Distributions
-
-julia> lowering_to_dist(lower(Gamma(3.0, 1.5))) isa Gamma
-true
-
-julia> lowering_to_dist(lower(LogNormal(0.0, 0.5)), LogNormal) isa LogNormal
-true
-```
-
-# See also
-
-  - [`lowering_to_distribution`](@ref): the name this aliases.
-"""
-const lowering_to_dist = lowering_to_distribution

@@ -102,13 +102,6 @@ end
     @test_throws ArgumentError PhaseType(joint)
 end
 
-@testitem "lowering_to_dist is an alias, not a copy" begin
-    using LoweredDistributions, Distributions
-
-    @test lowering_to_dist === lowering_to_distribution
-    @test lowering_to_dist(lower(Exponential(2.0))) == Exponential(2.0)
-end
-
 @testitem "PhaseTypeDist reports its own bounds and a compact show" begin
     using LoweredDistributions, Distributions
 
