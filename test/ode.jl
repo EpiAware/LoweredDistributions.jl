@@ -9,11 +9,11 @@ end
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     prob = ode_problem(m, (0.0, 5.0))
-    sol = solve(prob, Tsit5(); reltol = 1e-10, abstol = 1e-12)
+    sol = solve(prob, Tsit5(); reltol = 1.0e-10, abstol = 1.0e-12)
     P = transition_probability(m, 5.0)
-    @test sol.u[end] ≈ P[1, :] atol = 1e-6
+    @test sol.u[end] ≈ P[1, :] atol = 1.0e-6
     # Probability is conserved throughout.
-    @test all(t -> isapprox(sum(sol(t)), 1; atol = 1e-6), range(0.0, 5.0; length = 10))
+    @test all(t -> isapprox(sum(sol(t)), 1; atol = 1.0e-6), range(0.0, 5.0; length = 10))
 end
 
 @testitem "ode_problem solves an ErlangChain to match the Gamma survival function" begin
@@ -23,10 +23,10 @@ end
     chain = lower(d)
     @test chain isa ErlangChain
     prob = ode_problem(chain, (0.0, 8.0))
-    sol = solve(prob, Tsit5(); reltol = 1e-10, abstol = 1e-12)
+    sol = solve(prob, Tsit5(); reltol = 1.0e-10, abstol = 1.0e-12)
     for t in range(0.5, 8.0; length = 6)
         survival = sum(sol(t)[1:3])   # the 3 transient compartments
-        @test survival ≈ ccdf(d, t) atol = 1e-4
+        @test survival ≈ ccdf(d, t) atol = 1.0e-4
     end
 end
 
@@ -37,7 +37,7 @@ end
     chain = lower(d)
     @test chain isa PhaseType
     prob = ode_problem(chain, (0.0, 8.0))
-    sol = solve(prob, Tsit5(); reltol = 1e-10, abstol = 1e-12)
+    sol = solve(prob, Tsit5(); reltol = 1.0e-10, abstol = 1.0e-12)
     m = mean(d)
     scv = var(d) / m^2
     for t in range(0.1, 8.0; length = 6)
@@ -47,7 +47,7 @@ end
         p = chain.α[1]
         λ1, λ2 = -chain.S[1, 1], -chain.S[2, 2]
         expected = p * exp(-λ1 * t) + (1 - p) * exp(-λ2 * t)
-        @test survival ≈ expected atol = 1e-6
+        @test survival ≈ expected atol = 1.0e-6
     end
 end
 

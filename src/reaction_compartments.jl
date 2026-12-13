@@ -36,13 +36,17 @@ Exponential/Erlang case.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions, Catalyst
 
 t = Catalyst.default_t()
 @species From(t) To(t)
 built = linear_chain_reactions(Gamma(3.0, 1.5), From, To; prefix = :I)
 length(built.species)
+
+# output
+
+3
 ```
 
 # See also
@@ -54,8 +58,12 @@ length(built.species)
 function linear_chain_reactions end
 
 function linear_chain_reactions(args...; kwargs...)
-    throw(ArgumentError("`linear_chain_reactions` needs Catalyst.jl; run " *
-                        "`using Catalyst` to load the reaction-network extension."))
+    throw(
+        ArgumentError(
+            "`linear_chain_reactions` needs Catalyst.jl; run " *
+                "`using Catalyst` to load the reaction-network extension."
+        )
+    )
 end
 
 """
@@ -85,13 +93,17 @@ the `LoweredDistributionsCatalystExt` package extension.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions, Catalyst
 
 t = Catalyst.default_t()
 @species From(t) To(t)
 rs = reaction_system(Gamma(3.0, 1.5), From, To; name = :chain)
-Catalyst.reactions(rs)
+length(Catalyst.reactions(rs))
+
+# output
+
+4
 ```
 
 # See also
@@ -102,6 +114,10 @@ Catalyst.reactions(rs)
 function reaction_system end
 
 function reaction_system(args...; kwargs...)
-    throw(ArgumentError("`reaction_system` needs Catalyst.jl; run " *
-                        "`using Catalyst` to load the reaction-network extension."))
+    throw(
+        ArgumentError(
+            "`reaction_system` needs Catalyst.jl; run " *
+                "`using Catalyst` to load the reaction-network extension."
+        )
+    )
 end

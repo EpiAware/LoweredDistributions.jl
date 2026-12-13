@@ -21,8 +21,10 @@ set_theme!(theme_latexfonts(); fontsize = 14)
 d = Gamma(3.0, 1.5)
 
 petri_env = joinpath(pkgdir(LoweredDistributions), "test", "algebraic_petri")
-petri_script = joinpath(pkgdir(LoweredDistributions), "docs",
-    "algebraic_petri", "demo.jl")
+petri_script = joinpath(
+    pkgdir(LoweredDistributions), "docs",
+    "algebraic_petri", "demo.jl"
+)
 
 # The demo script itself, printed from the file that is about to be run, so the page cannot drift from the code:
 
@@ -48,22 +50,28 @@ The transitions are the chain's interior hops plus its exit, the rates are all t
 The demo script also integrates `vectorfield(built.petri_net)` forward (a plain fixed-step RK4, since the isolated environment carries no ODE solver of its own — see the demo source above) and prints the result as `TRAJ` rows, parsed back here into a `DataFrame` for plotting.
 """
 
-traj_df = reduce(vcat,
+traj_df = reduce(
+    vcat,
     let parts = split(line, ',')
-        DataFrame(t = parse(Float64, parts[2]), place = parts[3],
-            value = parse(Float64, parts[4]))
+        DataFrame(
+            t = parse(Float64, parts[2]), place = parts[3],
+            value = parse(Float64, parts[4])
+        )
     end
-    for line in traj_lines)
+        for line in traj_lines
+)
 
-places_by_order = sort(unique(traj_df.place);
-    by = s -> parse(Int, replace(s, "state" => "")))
+places_by_order = sort(
+    unique(traj_df.place);
+    by = s -> parse(Int, replace(s, "state" => ""))
+)
 absorbed = places_by_order[end]
 traj_df.label = [p == absorbed ? "absorbed" : p for p in traj_df.place]
 
 draw(
     data(traj_df) *
-    mapping(:t, :value, color = :label) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :value, color = :label) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Occupancy probability")
 )
 
@@ -71,14 +79,18 @@ draw(
 
 absorbed_df = @rsubset(traj_df, :place == absorbed)
 cdf_df = vcat(
-    DataFrame(t = absorbed_df.t, value = absorbed_df.value,
-        kind = "Absorbed mass (Petri vectorfield)"),
-    DataFrame(t = absorbed_df.t, value = cdf.(d, absorbed_df.t),
-        kind = "Exact Gamma CDF")
+    DataFrame(
+        t = absorbed_df.t, value = absorbed_df.value,
+        kind = "Absorbed mass (Petri vectorfield)"
+    ),
+    DataFrame(
+        t = absorbed_df.t, value = cdf.(d, absorbed_df.t),
+        kind = "Exact Gamma CDF"
+    )
 )
 draw(
     data(cdf_df) *
-    mapping(:t, :value, color = :kind, linestyle = :kind) *
-    visual(Lines, linewidth = 2);
+        mapping(:t, :value, color = :kind, linestyle = :kind) *
+        visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Probability")
 )

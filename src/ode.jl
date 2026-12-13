@@ -36,13 +36,20 @@ depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = ode_problem(model, (0.0, 5.0))
 sol = solve(prob, Tsit5())
-sol.u[end]
+round.(sol.u[end]; digits = 3)
+
+# output
+
+3-element Vector{Float64}:
+ 0.596
+ 0.294
+ 0.11
 ```
 
 # See also
@@ -55,6 +62,10 @@ sol.u[end]
 function ode_problem end
 
 function ode_problem(args...; kwargs...)
-    throw(ArgumentError("`ode_problem` needs SciMLBase; run `using SciMLBase` " *
-                        "(or `using OrdinaryDiffEq`) to load the ODE extension."))
+    throw(
+        ArgumentError(
+            "`ode_problem` needs SciMLBase; run `using SciMLBase` " *
+                "(or `using OrdinaryDiffEq`) to load the ODE extension."
+        )
+    )
 end

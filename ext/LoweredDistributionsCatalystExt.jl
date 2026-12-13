@@ -45,8 +45,11 @@ function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
         pt.α[j] > 0 &&
             push!(entry, Reaction(pt.α[j] * μ, [from], [species[j]]))
     end
-    isempty(entry) && throw(ArgumentError(
-        "the phase-type has no phase with positive initial probability"))
+    isempty(entry) && throw(
+        ArgumentError(
+            "the phase-type has no phase with positive initial probability"
+        )
+    )
     internal = Reaction[]
     for i in 1:k, j in 1:k
 
@@ -58,23 +61,28 @@ function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
         exit_rate = -sum(pt.S[i, :])
         exit_rate > 0 && push!(internal, Reaction(exit_rate, [species[i]], [to]))
     end
-    return (species = species, reactions = vcat(entry, internal),
-        entry = entry, internal = internal)
+    return (
+        species = species, reactions = vcat(entry, internal),
+        entry = entry, internal = internal,
+    )
 end
 
 function linear_chain_reactions(
-        chain::AbstractChainTrick, from, to; prefix::Symbol = :stage)
+        chain::AbstractChainTrick, from, to; prefix::Symbol = :stage
+    )
     return _phasetype_reactions(PhaseType(chain), from, to, prefix)
 end
 
 function linear_chain_reactions(
-        dist::Distribution, from, to; prefix::Symbol = :stage)
+        dist::Distribution, from, to; prefix::Symbol = :stage
+    )
     return linear_chain_reactions(lower(dist), from, to; prefix)
 end
 
 function reaction_system(
         chain::AbstractChainTrick, from, to;
-        prefix::Symbol = :stage, name::Symbol = :lowered)
+        prefix::Symbol = :stage, name::Symbol = :lowered
+    )
     built = linear_chain_reactions(chain, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
 end

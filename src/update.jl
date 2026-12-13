@@ -33,12 +33,16 @@ The keys are per lowered type:
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
 e = lower(Gamma(3.0, 1.0))      # a 3-stage ErlangChain, structure fixed
-parameters(e)                   # (; rates = [...]) — the per-stage rates
-update(e, parameters(e)) == e   # the round-trip this pairs with
+p = LoweredDistributions.parameters(e)  # (; rates = [...]) — the per-stage rates
+LoweredDistributions.update(e, p) == e  # the round-trip this pairs with
+
+# output
+
+true
 ```
 
 # See also
@@ -76,12 +80,16 @@ summing to zero) still apply — `update` enforces nothing beyond them.
 
 # Examples
 
-```@example
+```jldoctest
 using LoweredDistributions, Distributions
 
-e = lower(Gamma(3.0, 1.0))          # a 3-stage ErlangChain, structure fixed
-update(e, [0.5])                    # same structure, new per-stage rate
-parameters(e)                       # (; rates = [...])
+e = lower(Gamma(3.0, 1.0))              # a 3-stage ErlangChain, structure fixed
+e2 = LoweredDistributions.update(e, [0.5])  # same structure, new per-stage rate
+LoweredDistributions.parameters(e2)     # (; rates = [0.5])
+
+# output
+
+(rates = [0.5],)
 ```
 
 # See also
@@ -97,11 +105,16 @@ parameters(e::ErlangChain) = (; rates = [s.rate for s in e.stages])
 
 function update(e::ErlangChain, rates::AbstractVector)
     n = length(e.stages)
-    length(rates) == n || throw(ArgumentError(
-        "an ErlangChain with $n stage(s) needs $n rate(s); got " *
-        "$(length(rates))"))
-    stages = [ChainStage(s.name, rates[i], s.stages)
-              for (i, s) in enumerate(e.stages)]
+    length(rates) == n || throw(
+        ArgumentError(
+            "an ErlangChain with $n stage(s) needs $n rate(s); got " *
+                "$(length(rates))"
+        )
+    )
+    stages = [
+        ChainStage(s.name, rates[i], s.stages)
+            for (i, s) in enumerate(e.stages)
+    ]
     return ErlangChain(stages)
 end
 
@@ -112,9 +125,12 @@ update(e::ErlangChain, nt::NamedTuple) = update(e, nt.rates)
 parameters(c::Coxian) = (; rates = c.rates)
 
 function update(c::Coxian, rates::AbstractVector)
-    length(rates) == length(c.rates) || throw(ArgumentError(
-        "a Coxian with $(length(c.rates)) phase(s) needs " *
-        "$(length(c.rates)) rate(s); got $(length(rates))"))
+    length(rates) == length(c.rates) || throw(
+        ArgumentError(
+            "a Coxian with $(length(c.rates)) phase(s) needs " *
+                "$(length(c.rates)) rate(s); got $(length(rates))"
+        )
+    )
     return Coxian(rates, c.probs)
 end
 
@@ -128,9 +144,12 @@ update(p::PhaseType, nt::NamedTuple) = PhaseType(nt.α, nt.S)
 
 function update(p::PhaseType, x::AbstractVector)
     k = length(p.α)
-    length(x) == k + k * k || throw(ArgumentError(
-        "a PhaseType with $k phase(s) needs $(k + k * k) entries " *
-        "([α; vec(S)]); got $(length(x))"))
+    length(x) == k + k * k || throw(
+        ArgumentError(
+            "a PhaseType with $k phase(s) needs $(k + k * k) entries " *
+                "([α; vec(S)]); got $(length(x))"
+        )
+    )
     α = x[1:k]
     S = reshape(x[(k + 1):(k + k * k)], k, k)
     return PhaseType(α, S)
@@ -164,10 +183,13 @@ end
 
 function update(m::CTMC, rates::AbstractVector)
     ix = _ctmc_transitions(m)
-    length(rates) == length(ix) || throw(ArgumentError(
-        "this CTMC has $(length(ix)) transition(s); got $(length(rates)) " *
-        "rate(s). `update` edits existing transitions only — a new edge is a " *
-        "structural change, so re-`lower` for that."))
+    length(rates) == length(ix) || throw(
+        ArgumentError(
+            "this CTMC has $(length(ix)) transition(s); got $(length(rates)) " *
+                "rate(s). `update` edits existing transitions only — a new edge is a " *
+                "structural change, so re-`lower` for that."
+        )
+    )
     n = length(m.states)
     T = eltype(rates)
     # Rebuild the generator directly (NOT via `ctmc(specs...)`, whose Pair
@@ -200,15 +222,21 @@ update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
 # --- Fallback for any future lowering without an update rule -----------------
 
 function update(l::AbstractLowering, params)
-    throw(ArgumentError(
-        "no `update` rule is defined for a $(typeof(l)) lowering. `update` " *
-        "is defined for ErlangChain, Coxian, PhaseType and CTMC; a new " *
-        "lowering type needs its own structure-preserving rebuild."))
+    throw(
+        ArgumentError(
+            "no `update` rule is defined for a $(typeof(l)) lowering. `update` " *
+                "is defined for ErlangChain, Coxian, PhaseType and CTMC; a new " *
+                "lowering type needs its own structure-preserving rebuild."
+        )
+    )
 end
 
 function parameters(l::AbstractLowering)
-    throw(ArgumentError(
-        "no `parameters` rule is defined for a $(typeof(l)) lowering."))
+    throw(
+        ArgumentError(
+            "no `parameters` rule is defined for a $(typeof(l)) lowering."
+        )
+    )
 end
 
 # Value equality for lowered objects. The default `==` falls back to `===`
@@ -217,7 +245,7 @@ end
 # parameters(l)) == l` round-trip expressible, and let callers compare lowered
 # objects by value generally.
 function Base.:(==)(a::ChainStage, b::ChainStage)
-    a.name == b.name && a.rate == b.rate && a.stages == b.stages
+    return a.name == b.name && a.rate == b.rate && a.stages == b.stages
 end
 Base.:(==)(a::ErlangChain, b::ErlangChain) = a.stages == b.stages
 Base.:(==)(a::Coxian, b::Coxian) = a.rates == b.rates && a.probs == b.probs
