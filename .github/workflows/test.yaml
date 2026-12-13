@@ -19,7 +19,7 @@ jobs:
   test:
     uses: EpiAware/.github/.github/workflows/tests.yml@bc6b889f15e952ddd6b2effdb1f5608f0b9465c6
     # Package-owned override, preserved across scaffold_update (kit #73). The
-    # package's Julia floor is 1.11, so `lts` (1.10) is dropped from the
+    # package's Julia floor is 1.12, so `lts` (1.10) and 1.11 are dropped from the
     # reusable's default matrix rather than run against a version this package
     # no longer claims to support.
     with:
@@ -39,5 +39,5 @@ jobs:
     # The oldest Julia the package supports, so the downgrade run resolves
     # against the floor it actually claims.
     with:
-      julia_version: '1.11'
+      julia_version: '1.12'
     secrets: inherit  # pragma: allowlist secret
