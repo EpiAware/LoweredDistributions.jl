@@ -97,7 +97,7 @@ export lower
 export ChainStage, compartment_stages
 export ErlangChain, Coxian, PhaseType, phase_type
 export CTMC, ctmc, transition_probability, state_index
-export PhaseTypeDist, lowering_to_distribution, lowering_to_dist
+export PhaseTypeDist, lowering_to_distribution
 export linear_chain_reactions, reaction_system
 export ode_problem
 export petri_net

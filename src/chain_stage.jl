@@ -114,14 +114,7 @@ end
 # over-dispersed delays (c² > 1, no Erlang chain matches both moments) rather
 # than duplicating that fit — see [`phase_type`](@ref) for the c² > 1 case.
 function _moment_stage(d)
-    m, v = _read_moments(d, "moment matching")
-    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
-        ArgumentError(
-            "moment matching needs a finite positive mean and variance; got " *
-                "mean = $m, var = $v for $(typeof(d))."
-        )
-    )
-    scv = v / m^2
+    m, scv = _two_moments(d, "moment matching")
     scv <= 1 || throw(
         ArgumentError(
             "moment matching to an Erlang chain needs squared coefficient of " *

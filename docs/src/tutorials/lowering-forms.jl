@@ -100,7 +100,6 @@ lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal)
 # That round trip is not the identity.
 # The mean survives, but `lower` quantised `c²` onto the `1/k` grid on the way
 # down, so the recovered variance sits on that grid too.
-# `lowering_to_dist` is an alias if you prefer the shorter name.
 
 # ## Summary
 #
