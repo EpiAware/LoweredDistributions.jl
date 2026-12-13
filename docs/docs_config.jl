@@ -55,6 +55,7 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Managed `docs/pages.jl` Diátaxis navigation entries.
 const TUTORIALS = [
     "Lowering" => [
+        "The forms a lowering can take" => "lowering-forms.md",
         "Lowering a distribution to a dynamical system" => "lowering-backends.md",
         "SciMLBase: the ODE view" => "backend-sciml.md",
         "Catalyst: reaction networks" => "backend-catalyst.md",
