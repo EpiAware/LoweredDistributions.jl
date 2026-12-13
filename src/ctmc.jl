@@ -245,6 +245,8 @@ function transition_probability(m::CTMC, t::Real)
     return _matrix_exp(m.Q .* t)
 end
 
+# `LinearAlgebra.exp` is not used because it has no method for ForwardDiff Duals
+# or ReverseDiff tracked values, which `lower` is differentiated through.
 # Matrix exponential via scaling-and-squaring with a Taylor inner series, using
 # LinearAlgebra's `*` (BLAS gemm for `Matrix{Float64}`) — proven to
 # differentiate correctly at all sizes under Mooncake and Enzyme, so this is
