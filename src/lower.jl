@@ -114,12 +114,9 @@ function lower(d::Truncated)
     )
 end
 
-function lower(
-        d::Truncated, ::Type{PhaseType};
-        phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
-    )
-    return lower(d)
-end
+lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
+
+phase_type(d::Truncated) = lower(d)
 
 """
     lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
