@@ -55,6 +55,7 @@ end
     @test_throws ArgumentError lower(
         truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3
     )
+    @test_throws ArgumentError phase_type(truncated(Exponential(2.0); upper = 5.0))
 end
 
 @testitem "lower guards against a distribution with no mean method" begin
