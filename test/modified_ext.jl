@@ -165,3 +165,23 @@ end
         modify(Gamma(2.0, 1.0), 0.3; link = identity), PhaseType
     )
 end
+
+@testitem "Modified extension: gate, piecewise and defective effects are refused" begin
+    using LoweredDistributions
+    using ModifiedDistributions: gate, modify, piecewise_effect
+    using Distributions
+
+    # A time-varying (piecewise) effect has no time-homogeneous image.
+    @test_throws ArgumentError lower(gate(Exponential(2.0), 1.0, 3.0))
+    @test_throws ArgumentError lower(gate(Exponential(2.0), 1.0, 3.0), PhaseType)
+    pe = piecewise_effect(; breaks = [1.0], multipliers = [0.5, 2.0])
+    @test_throws ArgumentError lower(modify(Exponential(2.0), pe))
+
+    # A negative additive effect that stops the hazard is a defective law.
+    @test_throws ArgumentError lower(
+        modify(Exponential(2.0), -1.0; link = identity)
+    )
+    @test_throws ArgumentError lower(
+        modify(Exponential(2.0), -1.0; link = identity), PhaseType
+    )
+end

@@ -19,7 +19,7 @@ using LoweredDistributions: CTMC, ErlangChain, Coxian,
 using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
     ThinOp, CumulativeOp, LogLink, IdentityLink,
     get_dist, get_scale, get_shift, get_effect,
-    get_link, get_op, get_factor
+    get_link, get_op, get_factor, is_defective
 using Distributions: Exponential, scale
 
 # --- Affine: positive rescaling divides every rate --------------------------
@@ -144,7 +144,7 @@ end
 #   - log link (proportional hazards): `h* = exp(effect) · λ`, so the modified
 #     leaf is `Exponential(θ · exp(-effect))`;
 #   - identity link (additive hazards): `h* = λ + effect` (the constructor
-#     forces `effect ≥ 0`, so `h* > 0`), the modified leaf is
+#     refuses a negative effect that makes the law defective), the modified leaf is
 #     `Exponential(1 / (λ + effect))`.
 #
 # On any non-Exponential leaf the base hazard varies with time, so the modified
@@ -172,6 +172,20 @@ function _hazard_modified_exponential(d::Modified)
         )
     )
     effect = get_effect(d)
+    effect isa Real || throw(
+        ArgumentError(
+            "lowering a Modified needs a constant hazard effect; got a " *
+                "$(typeof(effect)) (a function or piecewise effect, as in gate), " *
+                "which has no time-homogeneous rate-structure image."
+        )
+    )
+    is_defective(d) && throw(
+        ArgumentError(
+            "lowering a defective Modified (the event does not occur with " *
+                "probability one) needs a NoEvent absorbing sink, which " *
+                "LoweredDistributions does not yet expose."
+        )
+    )
     link = get_link(d)
     θ = scale(inner)
     if link === LogLink
