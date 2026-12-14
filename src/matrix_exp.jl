@@ -14,6 +14,10 @@
 
 # `LinearAlgebra.exp` is not used because it has no method for ForwardDiff Duals
 # or ReverseDiff tracked values, which `lower` is differentiated through.
+# The series runs to its full length (the scaled norm is at most one, so 30
+# terms reach machine precision) rather than stopping on an absolute tolerance:
+# a small entry of `exp(A)`, such as the density of a multi-phase law at a
+# short time, needs its higher-order terms to keep its relative precision.
 # Matrix exponential via scaling-and-squaring with a Taylor inner series, using
 # LinearAlgebra's `*` (BLAS gemm for `Matrix{Float64}`) — proven to
 # differentiate correctly at all sizes under Mooncake and Enzyme, so this is
@@ -33,7 +37,7 @@ function _matrix_exp(A::AbstractMatrix)
     for k in 1:30
         term = (term * B) ./ k
         E = E .+ term
-        maximum(abs, term) < 1.0e-15 && break
+        iszero(term) && break
     end
     for _ in 1:s
         E = E * E
