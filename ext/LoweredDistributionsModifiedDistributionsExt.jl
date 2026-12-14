@@ -15,6 +15,7 @@
 # Function owner: LoweredDistributions. Type owner: ModifiedDistributions.
 module LoweredDistributionsModifiedDistributionsExt
 
+import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: _as_ctmc, _thinned, CTMC, ErlangChain, Coxian,
     PhaseType, ChainStage
@@ -23,6 +24,18 @@ using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
     get_dist, get_scale, get_shift, get_effect,
     get_link, get_op, get_factor, is_defective
 using Distributions: Exponential, scale
+
+# A thinned leaf, or one wrapping it, is a defective law, as is a hazard
+# modification that leaves mass at infinity.
+LoweredDistributions._is_defective(d::Modified) = is_defective(d)
+function LoweredDistributions._is_defective(d::Transformed)
+    op = get_op(d)
+    return op isa ThinOp && get_factor(op) < 1 ||
+        LoweredDistributions._is_defective(get_dist(d))
+end
+function LoweredDistributions._is_defective(d::Union{Affine, Weighted})
+    return LoweredDistributions._is_defective(get_dist(d))
+end
 
 # --- Affine: positive rescaling divides every rate --------------------------
 

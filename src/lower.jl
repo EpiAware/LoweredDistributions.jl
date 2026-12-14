@@ -122,6 +122,11 @@ end
 
 lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
 
+# Whether a leaf is a defective law, one where the event may never happen. A
+# defective law has no `PhaseType` form; extensions add methods for the leaf
+# types that can be defective.
+_is_defective(::Any) = false
+
 """
     lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
 

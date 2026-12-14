@@ -254,3 +254,30 @@ end
         @test cdf(d3, t) ≈ 0.4 * cdf(plain, t)
     end
 end
+
+@testitem "lower(tree, PhaseType) refuses a tree holding a thinned leaf" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using ModifiedDistributions: thin
+
+    d = sequential(thin(Exponential(2.0), 0.8), Gamma(2.0, 1.0))
+    err = try
+        lower(d, PhaseType)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("lower(tree, CTMC)", err.msg)
+    @test_throws ArgumentError lower(sequential(Gamma(2.0, 1.0), d), PhaseType)
+
+    # `lower(tree, CTMC)` keeps the missing probability in a `:noevent` sink.
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test absorption_probability(m, :noevent) ≈ 0.2
+
+    # A tree with no thinned leaf is unchanged under both forms.
+    plain = sequential(Exponential(2.0), Gamma(2.0, 1.0))
+    @test lower(plain, PhaseType) isa PhaseType
+    @test lower(plain, CTMC) isa CTMC
+    @test state_index(lower(plain, CTMC), :noevent) === nothing
+end
