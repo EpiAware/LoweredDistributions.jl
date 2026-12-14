@@ -40,14 +40,17 @@ end
     @test_throws ArgumentError lower(d)
 end
 
-@testitem "Modified extension: Weighted is refused" begin
+@testitem "Modified extension: Weighted lowers its inner delay" begin
     using LoweredDistributions
     using ModifiedDistributions: weight
     using Distributions
 
-    # A likelihood weight carries no dynamics.
-    @test_throws ArgumentError lower(weight(Exponential(2.0), 3.0))
-    @test_throws ArgumentError lower(weight(Exponential(2.0)))
+    # A likelihood weight scales the log density and leaves the delay itself
+    # unchanged, so the lowering is the one of the inner delay.
+    @test lower(weight(Exponential(2.0), 3.0)).Q ≈ lower(Exponential(2.0)).Q
+    @test lower(weight(Exponential(2.0))).Q ≈ lower(Exponential(2.0)).Q
+    pt = lower(weight(Gamma(3.0, 1.5), 2.0), PhaseType; phases = 5)
+    @test size(pt.S, 1) == 5
 end
 
 @testitem "Modified extension: forward transforms are refused" begin
@@ -111,12 +114,11 @@ end
     using ModifiedDistributions: affine, weight, thin, modify
     using Distributions
 
-    # A shift or a weight is refused under PhaseType too, rather than fitted
+    # A shift or a thinning is refused under PhaseType too, rather than fitted
     # from the modifier's moments.
     @test_throws ArgumentError lower(
         affine(Exponential(2.0); shift = 1.0), PhaseType
     )
-    @test_throws ArgumentError lower(weight(Exponential(2.0), 3.0), PhaseType)
     @test_throws ArgumentError lower(thin(Exponential(2.0), 0.3), PhaseType)
 
     # What lowers, lowers to the same phase-type either way.
