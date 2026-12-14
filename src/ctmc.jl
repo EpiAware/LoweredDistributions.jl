@@ -14,6 +14,9 @@ diagonal is `Q[i, i] = -sum_{j != i} Q[i, j]`. Holding times are exponential,
 so the transition-probability matrix is `P(t) = exp(Q t)` in closed form (see
 [`transition_probability`](@ref)).
 
+The chain starts in the first state unless `init` gives an initial
+distribution over the states.
+
 Build it with [`ctmc`](@ref).
 
 # See also
@@ -21,13 +24,18 @@ Build it with [`ctmc`](@ref).
   - [`ctmc`](@ref): the constructor verb.
   - [`transition_probability`](@ref): the `exp(Q t)` kernel.
 """
-struct CTMC{St <: Tuple, M <: AbstractMatrix} <: AbstractLowering
+struct CTMC{St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector}} <:
+    AbstractLowering
     "Ordered state names; the `Q` rows / columns follow this order."
     states::St
     "The generator matrix (rows sum to zero)."
     Q::M
+    "The initial distribution over the states, or `nothing` to start in the first state."
+    init::V
 
-    function CTMC(states::St, Q::M) where {St <: Tuple, M <: AbstractMatrix}
+    function CTMC(
+            states::St, Q::M, init::V
+        ) where {St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector}}
         n = length(states)
         size(Q) == (n, n) || throw(
             ArgumentError(
@@ -38,8 +46,23 @@ struct CTMC{St <: Tuple, M <: AbstractMatrix} <: AbstractLowering
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
         _validate_generator(Q)
-        return new{St, M}(states, Q)
+        _validate_init(init, n)
+        return new{St, M, V}(states, Q, init)
     end
+end
+
+CTMC(states::Tuple, Q::AbstractMatrix) = CTMC(states, Q, nothing)
+
+_validate_init(::Nothing, n::Int) = nothing
+function _validate_init(init::AbstractVector, n::Int)
+    length(init) == n || throw(
+        ArgumentError("the initial distribution needs $n entries; got $(length(init))")
+    )
+    all(>=(0), init) ||
+        throw(ArgumentError("the initial distribution must be non-negative"))
+    isapprox(sum(init), 1; atol = 1.0e-8) ||
+        throw(ArgumentError("the initial distribution must sum to one; got $(sum(init))"))
+    return nothing
 end
 
 # A generator matrix has non-negative off-diagonals and zero-sum rows.
@@ -69,9 +92,11 @@ function _validate_generator(Q::AbstractMatrix)
 end
 
 """
-    ctmc(specs::Pair...)
+    ctmc(specs::Pair...; init = nothing)
 
 Build a [`CTMC`](@ref) from `from => (to => rate, ...)` transition-rate specs.
+
+Pass `init` as a `NamedTuple` or a tuple of `state => probability` pairs to start from a distribution over states instead of the first state.
 
 Each argument is `from => transitions`, where `transitions` lists the outgoing
 `to => rate` edges of state `from` (a single edge or a tuple / NamedTuple of
@@ -106,7 +131,7 @@ round.(transition_probability(model, 5.0); digits = 4)
   - [`CTMC`](@ref): the model type.
   - [`transition_probability`](@ref): the `exp(Q t)` kernel.
 """
-function ctmc(specs::Pair...)
+function ctmc(specs::Pair...; init = nothing)
     isempty(specs) && throw(ArgumentError("ctmc needs at least one state spec"))
     states = _collect_states((), specs...)
     n = length(states)
@@ -121,7 +146,24 @@ function ctmc(specs::Pair...)
         end
         Q[i, i] = -rowsum
     end
-    return CTMC(states, Q)
+    return CTMC(states, Q, _init_vector(init, states))
+end
+
+# An initial distribution given by state name, as a `NamedTuple` or a tuple of
+# `state => probability` pairs, as a vector in the order of `states`.
+_init_vector(::Nothing, states) = nothing
+function _init_vector(init, states)
+    entries = init isa NamedTuple ? collect(pairs(init)) : collect(init)
+    T = promote_type(Float64, map(e -> typeof(last(e)), entries)...)
+    v = zeros(T, length(states))
+    for (name, p) in entries
+        i = findfirst(==(name), states)
+        i === nothing && throw(
+            ArgumentError("the initial distribution names `:$name`, which is not a state")
+        )
+        v[i] += p
+    end
+    return v
 end
 
 _push_state(states::Tuple, s::Symbol) = s in states ? states : (states..., s)
@@ -260,8 +302,8 @@ function _state_index(m::CTMC, s::Symbol, role::String)
 end
 
 """
-    absorption_probability(m::CTMC, outcome::Symbol, t::Real; from = first(m.states))
-    absorption_probability(m::CTMC, outcome::Symbol; from = first(m.states))
+    absorption_probability(m::CTMC, outcome::Symbol, t::Real; from = nothing)
+    absorption_probability(m::CTMC, outcome::Symbol; from = nothing)
 
 The probability that the chain, started in state `from`, is absorbed in the
 named `outcome` state by time `t`, or eventually when `t` is omitted.
@@ -276,7 +318,8 @@ directly, and assumes absorption is certain from `from`.
   - `m`: the chain.
   - `outcome`: the name of an absorbing state.
   - `t`: the time horizon (non-negative). Omit it for the long-run probability.
-  - `from`: the starting state. The first state by default.
+  - `from`: the starting state. By default the chain's initial distribution, which
+    puts all mass on the first state unless `init` was given.
 
 # Examples
 
@@ -298,24 +341,36 @@ true
   - [`state_index`](@ref): the row and column of a named state.
 """
 function absorption_probability(
-        m::CTMC, outcome::Symbol, t::Real; from::Symbol = first(m.states)
+        m::CTMC, outcome::Symbol, t::Real; from::Union{Nothing, Symbol} = nothing
     )
     t >= 0 || throw(ArgumentError("the time horizon must be non-negative; got $t"))
-    i = _state_index(m, from, "the start state")
     j = _checked_outcome(m, outcome)
-    return transition_probability(m, t)[i, j]
+    return _weighted_start(m, from, transition_probability(m, t)[:, j])
 end
 
 function absorption_probability(
-        m::CTMC, outcome::Symbol; from::Symbol = first(m.states)
+        m::CTMC, outcome::Symbol; from::Union{Nothing, Symbol} = nothing
     )
-    i = _state_index(m, from, "the start state")
     j = _checked_outcome(m, outcome)
+    return _weighted_start(m, from, _long_run_absorption(m, j))
+end
+
+# The start weights: a named state, else the initial distribution, else the
+# first state.
+function _weighted_start(m::CTMC, from, p::AbstractVector)
+    if from !== nothing
+        return p[_state_index(m, from, "the start state")]
+    end
+    return m.init === nothing ? first(p) : sum(m.init .* p)
+end
+
+# The long-run probability of absorption in state `j`, from every state.
+function _long_run_absorption(m::CTMC, j::Int)
     absorbing = _absorbing_states(m)
     T = eltype(m.Q)
-    i == j && return one(T)
-    i in absorbing && return zero(T)
+    p = [k == j ? one(T) : zero(T) for k in axes(m.Q, 1)]
     transient = [k for k in axes(m.Q, 1) if !(k in absorbing)]
+    isempty(transient) && return p
     A = -m.Q[transient, transient]
     b = m.Q[transient, j]
     x = try
@@ -330,7 +385,8 @@ function absorption_probability(
             )
         )
     end
-    return x[findfirst(==(i), transient)]
+    p[transient] .= x
+    return p
 end
 
 function _checked_outcome(m::CTMC, outcome::Symbol)
@@ -381,6 +437,10 @@ end
 function Base.show(io::IO, ::MIME"text/plain", m::CTMC)
     println(io, "CTMC continuous-time Markov chain")
     println(io, "  states: ", join(string.(m.states), ", "))
+    m.init === nothing || println(
+        io, "  initial: ",
+        join(["$(s) @ $(round(p; digits = 4))" for (s, p) in zip(m.states, m.init) if p > 0], ", ")
+    )
     for i in 1:length(m.states), j in 1:length(m.states)
 
         i != j && m.Q[i, j] > 0 &&
@@ -408,6 +468,17 @@ A chain with no absorbing state, or with more than one, has no scalar time to
 absorption. That is the shape `lower(::Parallel)` and `lower(::Choose)` produce,
 and it throws here rather than returning a meaningless law.
 """
+function _transient_init(m::CTMC, transient, ::Type{T}) where {T}
+    m.init === nothing && return [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
+    sum(m.init[transient]) ≈ 1 || throw(
+        ArgumentError(
+            "the chain starts in an absorbing state with positive probability, " *
+                "so it is not a proper phase-type (the event may never happen)."
+        )
+    )
+    return T.(m.init[transient])
+end
+
 function PhaseType(m::CTMC)
     n = length(m.states)
     absorbing = _absorbing_states(m)
@@ -423,6 +494,6 @@ function PhaseType(m::CTMC)
         throw(ArgumentError("a phase type needs at least one transient state"))
     S = m.Q[transient, transient]
     T = eltype(S)
-    α = [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
+    α = _transient_init(m, transient, T)
     return PhaseType(α, S)
 end

@@ -214,7 +214,7 @@ function update(m::CTMC, rates::AbstractVector)
     #     every supported version.
     offdiag = T[i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j) for i in 1:n, j in 1:n]
     Q = T[i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j] for i in 1:n, j in 1:n]
-    return CTMC(m.states, Q)
+    return CTMC(m.states, Q, m.init)
 end
 
 update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
@@ -250,4 +250,4 @@ end
 Base.:(==)(a::ErlangChain, b::ErlangChain) = a.stages == b.stages
 Base.:(==)(a::Coxian, b::Coxian) = a.rates == b.rates && a.probs == b.probs
 Base.:(==)(a::PhaseType, b::PhaseType) = a.α == b.α && a.S == b.S
-Base.:(==)(a::CTMC, b::CTMC) = a.states == b.states && a.Q == b.Q
+Base.:(==)(a::CTMC, b::CTMC) = a.states == b.states && a.Q == b.Q && a.init == b.init

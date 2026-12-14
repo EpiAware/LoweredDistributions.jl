@@ -142,3 +142,50 @@ end
     k = ctmc(:a => (:b => 1.0), :b => (:a => 1.0), :d => (:e => 1.0))
     @test_throws ArgumentError absorption_probability(k, :e; from = :a)
 end
+
+@testitem "CTMC carries an optional initial distribution" begin
+    using LoweredDistributions
+    using SciMLBase: ODEProblem
+
+    # Without `init` the chain starts in its first state.
+    plain = ctmc(:a => (:b => 1.0))
+    @test plain.init === nothing
+
+    m = ctmc(:a => (:b => 1.0), :c => (:b => 2.0); init = (a = 0.25, c = 0.75))
+    @test m.init == [0.25, 0.0, 0.75]
+    @test ctmc(:a => (:b => 1.0), :c => (:b => 2.0); init = (:a => 0.25, :c => 0.75)).init ==
+        m.init
+
+    # The distribution is checked.
+    @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (nowhere = 1.0,))
+    @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 0.5,))
+    @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 1.5, b = -0.5))
+
+    # It is part of the model: equality, update and the backends see it.
+    @test m != ctmc(:a => (:b => 1.0), :c => (:b => 2.0))
+    @test LoweredDistributions.update(m, LoweredDistributions.parameters(m)).init == m.init
+    prob = ode_problem(m, (0.0, 1.0))
+    @test prob.u0 == [0.25, 0.0, 0.75]
+    @test ode_problem(plain, (0.0, 1.0)).u0 == [1.0, 0.0]
+end
+
+@testitem "absorption_probability and PhaseType follow the initial distribution" begin
+    using LoweredDistributions
+
+    # Two start states that both absorb at :done, one after a detour.
+    m = ctmc(
+        :a => (:done => 1.0, :lost => 1.0), :c => (:done => 3.0, :lost => 1.0);
+        init = (a = 0.5, c = 0.5)
+    )
+    @test absorption_probability(m, :done) ≈ 0.5 * 0.5 + 0.5 * 0.75
+    @test absorption_probability(m, :done; from = :c) ≈ 0.75
+    @test absorption_probability(m, :done, 1.0e3) ≈ absorption_probability(m, :done)
+
+    # A proper phase-type takes its alpha from the transient mass.
+    e = ctmc(:a => (:x => 1.0), :b => (:x => 2.0); init = (a = 0.4, b = 0.6))
+    @test PhaseType(e).α == [0.4, 0.6]
+
+    # Mass on an absorbing state means the event may never happen.
+    d = ctmc(:a => (:x => 1.0); init = (a = 0.5, x = 0.5))
+    @test_throws ArgumentError PhaseType(d)
+end
