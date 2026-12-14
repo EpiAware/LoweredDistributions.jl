@@ -1,7 +1,7 @@
 name = "LoweredDistributions"
 uuid = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 authors = ["Sam Abbott", "EpiAware contributors"]
-version = "0.1.0"
+version = "0.2.0"
 
 [deps]
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -28,15 +28,15 @@ LoweredDistributionsSciMLBaseExt = "SciMLBase"
 [compat]
 AlgebraicPetri = "0.10"
 Catalyst = "16, 17"
-ComposedDistributions = "0.1, 0.2"
-ConvolvedDistributions = "0.2, 0.3, 0.4, 1"
+ComposedDistributions = "0.2"
+ConvolvedDistributions = "0.5"
 Distributions = "0.25"
 DocStringExtensions = "0.9, 0.10"
 JumpProcesses = "9, 10"
 LinearAlgebra = "1"
 SciMLBase = "2, 3"
 Statistics = "1"
-julia = "1.11, 1.12"
+julia = "1.12"
 
 [workspace]
 projects = ["test", "docs"]
