@@ -51,6 +51,7 @@ pages = [
             "ComposedDistributions" => "extensions/composed-distributions.md",
             "ConvolvedDistributions" => "extensions/convolved-distributions.md",
             "JumpProcesses" => "extensions/jump-processes.md",
+            "ModifiedDistributions" => "extensions/modified-distributions.md",
             "SciMLBase" => "extensions/sci-mlbase.md",
         ],
     ],

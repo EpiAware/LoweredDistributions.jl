@@ -15,6 +15,7 @@ ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 JumpProcesses = "ccbc3e58-028d-4f4c-8cd5-9ae44345cda5"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
@@ -42,6 +43,7 @@ ExplicitImports = "1"
 ForwardDiff = "0.10, 1"
 JumpProcesses = "9, 10"
 LinearAlgebra = "1"
+ModifiedDistributions = "0.2"
 OrdinaryDiffEqTsit5 = "1, 2"
 Pkg = "1"
 Random = "1"
@@ -52,9 +54,10 @@ TestItemRunner = "1"
 TestItems = "1"
 
 [sources]
-# Drop these pins when EpiAwareADTools 0.2.5, ConvolvedDistributions 0.5.0 and
-# ComposedDistributions 0.2.0 are registered.
+# Drop these pins when EpiAwareADTools 0.2.5, ConvolvedDistributions 0.5.0,
+# ComposedDistributions 0.2.0 and ModifiedDistributions 0.2.0 are registered.
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "84c323a009be3f111fd9ac2f4b3cf0bfe57b0fab"}
 ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "e58340b737162828bf265873216ba59aa8166fca"}
 LoweredDistributions = {path = ".."}
