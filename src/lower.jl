@@ -14,7 +14,8 @@ Lower a `Distribution` to a backend-agnostic dynamical-systems representation
     two-phase hyperexponential [`PhaseType`](@ref) otherwise.
   - Any other `Distribution` lowers by matching its first two moments: an
     [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
-    for `c² > 1`.
+    for `c² > 1`. Only the mean and the variance are matched; every other
+    feature of the law (its skewness, its tail, its family) is dropped.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural

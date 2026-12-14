@@ -40,17 +40,26 @@ end
     @test_throws ArgumentError lower(d)
 end
 
-@testitem "Modified extension: Weighted lowers its inner delay" begin
+@testitem "Modified extension: Weighted is refused, naming the inner law" begin
     using LoweredDistributions
-    using ModifiedDistributions: weight
+    using ModifiedDistributions: weight, get_dist
     using Distributions
 
-    # A likelihood weight scales the log density and leaves the delay itself
-    # unchanged, so the lowering is the one of the inner delay.
-    @test lower(weight(Exponential(2.0), 3.0)).Q ≈ lower(Exponential(2.0)).Q
-    @test lower(weight(Exponential(2.0))).Q ≈ lower(Exponential(2.0)).Q
-    pt = lower(weight(Gamma(3.0, 1.5), 2.0), PhaseType; phases = 5)
-    @test size(pt.S, 1) == 5
+    # The weight is part of what was declared, so lowering would drop it: refuse.
+    w = weight(Exponential(2.0), 3.0)
+    err = try
+        lower(w)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("lower(get_dist(d))", err.msg)
+    @test_throws ArgumentError lower(weight(Exponential(2.0)))
+    @test_throws ArgumentError lower(weight(Gamma(3.0, 1.5), 2.0), PhaseType; phases = 5)
+
+    # The inner law lowers as usual.
+    @test lower(get_dist(w)).Q ≈ lower(Exponential(2.0)).Q
 end
 
 @testitem "Modified extension: thin lowers to a CTMC with a no-event sink" begin
