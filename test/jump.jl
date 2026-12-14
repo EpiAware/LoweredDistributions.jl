@@ -53,7 +53,7 @@ end
 
     # A degenerate single-state CTMC (an isolated, never-exiting state) has
     # no off-diagonal entries to build transitions from.
-    m = LoweredDistributions.CTMC((:a,), reshape([0.0], 1, 1))
+    m = LoweredDistributions.CTMC((:a,), reshape([0.0], 1, 1), nothing)
     @test_throws ArgumentError jump_problem(m, (0.0, 1.0))
 end
 

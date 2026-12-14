@@ -11,7 +11,7 @@ as an [`AbstractChainTrick`](@ref).
 # See also
 
   - [`compartment_stages`](@ref): builds the wrapped stage vector.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² ≤ 1`.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² ≤ 1`.
 """
 struct ErlangChain{S <: AbstractVector{<:ChainStage}} <: AbstractChainTrick
     "The per-step stages, in chain order."
@@ -35,7 +35,7 @@ A sequential (never-branching) chain like this can only reach a squared
 coefficient of variation `c² ≤ 1` (the same regime as [`ErlangChain`](@ref),
 which it generalises to heterogeneous per-phase rates); an over-dispersed `c² >
 1` delay needs the branching a general [`PhaseType`](@ref) allows (see
-[`phase_type`](@ref)).
+[`lower`](@ref)).
 
 # See also
 
@@ -99,7 +99,7 @@ absorbing state).
   - [`Coxian`](@ref), [`ErlangChain`](@ref): narrower representations this
     type generalises; both convert here via `PhaseType(::Coxian)` /
     `PhaseType(::ErlangChain)`.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² > 1`.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² > 1`.
 """
 struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
     AbstractChainTrick

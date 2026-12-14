@@ -9,7 +9,7 @@ The lowering type hierarchy is locked.
 
 ## Giving a distribution an exact lowering
 
-[`lower`](@ref) dispatches on the `Distribution`'s type, with a moment-matched [`phase_type`](@ref) fit as the fallback (`lower(d::Distribution) = phase_type(d)` in `src/lower.jl`).
+[`lower`](@ref) dispatches on the `Distribution`'s type, with a moment-matched fit as the fallback (`lower(d::Distribution)` in `src/lower.jl`).
 A distribution with a known exact chain representation gets its own method, following `lower(d::Gamma)` and `lower(d::Exponential)`:
 
 ```julia

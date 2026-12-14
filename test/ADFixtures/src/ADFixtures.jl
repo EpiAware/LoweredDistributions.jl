@@ -117,7 +117,7 @@ function _matrix_exp_direct(θ)
         θ[2] -(θ[2] + θ[3]) θ[3]
         zero(θ[1]) zero(θ[1]) zero(θ[1])
     ]
-    m = CTMC((:well, :ill, :dead), Q)
+    m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(m, 5.0)[1, 2]
 end
 
@@ -170,7 +170,7 @@ end
 function _phase_type_dist(θ)
     S = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) -exp(θ[2])]
     return LoweredDistributions.PhaseTypeDist(
-        LoweredDistributions.PhaseType([1.0, 0.0], S)
+        LoweredDistributions.PhaseType([1.0, 0.0], S), 1.0
     )
 end
 _phase_type_dist_cdf(θ) = cdf(_phase_type_dist(θ), 1.7)
@@ -323,7 +323,7 @@ function _update_ctmc_transition(θ)
         0.2 -0.3 0.1
         0.0 0.0 0.0
     ]
-    m = CTMC((:well, :ill, :dead), Q)
+    m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(
         update(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
     )[1, 2]

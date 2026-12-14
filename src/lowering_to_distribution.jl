@@ -43,7 +43,8 @@ struct PhaseTypeDist{P <: PhaseType, T <: Real} <: ContinuousUnivariateDistribut
     end
 end
 
-PhaseTypeDist(pt::PhaseType) = PhaseTypeDist(pt, one(eltype(pt.α)))
+# A law that certainly occurs: the phase type with no defective mass.
+_certain(pt::PhaseType) = PhaseTypeDist(pt, one(eltype(pt.α)))
 
 Base.minimum(::PhaseTypeDist) = 0.0
 Base.maximum(::PhaseTypeDist) = Inf
@@ -180,19 +181,19 @@ function lowering_to_distribution end
 function lowering_to_distribution(e::ErlangChain)
     rates = [s.rate for s in e.stages]
     k = sum(s.stages for s in e.stages)
-    allequal(rates) || return PhaseTypeDist(PhaseType(e))
+    allequal(rates) || return _certain(PhaseType(e))
     return k == 1 ? Exponential(inv(first(rates))) :
         Gamma(k, inv(first(rates)))
 end
 
 function lowering_to_distribution(c::Coxian)
     length(c.rates) == 1 && return Exponential(inv(first(c.rates)))
-    return PhaseTypeDist(PhaseType(c))
+    return _certain(PhaseType(c))
 end
 
 function lowering_to_distribution(p::PhaseType)
     length(p.α) == 1 && return Exponential(inv(-only(p.S)))
-    return PhaseTypeDist(p)
+    return _certain(p)
 end
 
 function lowering_to_distribution(m::CTMC)

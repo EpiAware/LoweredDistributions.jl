@@ -73,9 +73,9 @@ end
 @testitem "ctmc rejects a malformed generator" begin
     using LoweredDistributions
 
-    @test_throws ArgumentError CTMC((:a, :b), [-1.0 2.0; 0.0 0.0])
-    @test_throws ArgumentError CTMC((:a, :b), [1.0 -1.0; 1.0 -1.0])
-    @test_throws ArgumentError CTMC((:a,), [1.0 0.0; 0.0 1.0])
+    @test_throws ArgumentError CTMC((:a, :b), [-1.0 2.0; 0.0 0.0], nothing)
+    @test_throws ArgumentError CTMC((:a, :b), [1.0 -1.0; 1.0 -1.0], nothing)
+    @test_throws ArgumentError CTMC((:a,), [1.0 0.0; 0.0 1.0], nothing)
 end
 
 @testitem "ctmc supports NamedTuple edges, Float32 rates, and ForwardDiff" begin

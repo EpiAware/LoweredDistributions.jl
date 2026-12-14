@@ -11,8 +11,10 @@ Lower a `Distribution` to a backend-agnostic dynamical-systems representation
     path.
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
-    [`phase_type`](@ref) fit otherwise.
-  - Any other `Distribution` lowers via the adaptive [`phase_type`](@ref) fit.
+    two-phase hyperexponential [`PhaseType`](@ref) otherwise.
+  - Any other `Distribution` lowers by matching its first two moments: an
+    [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
+    for `c² > 1`.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural
@@ -45,7 +47,7 @@ PhaseType(2 phases)
 # See also
 
   - [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref): the hierarchy.
-  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`phase_type`](@ref): the
+  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`PhaseType`](@ref): the
     representations this dispatches to.
 """
 function lower(d::Exponential)
@@ -57,14 +59,18 @@ function lower(d::Gamma)
     scv = 1 / shape(d)
     scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
     # Build the hyperexponential PhaseType directly rather than via
-    # `phase_type(d)`, whose own `Union{ErlangChain, PhaseType}` return type
+    # `lower(d)`, whose own `Union{ErlangChain, PhaseType}` return type
     # would leak into this branch: with a fixed (constant) shape each branch
     # here is then a single concrete type, so the whole method folds to that
     # type and differentiates under Enzyme (see the AD-stability note below).
     return _hyperexponential_fit(mean(d), scv)
 end
 
-lower(d::Distribution) = phase_type(d)
+function lower(d::Distribution)
+    m, scv = _two_moments(d, "lower(dist)")
+    scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
+    return _hyperexponential_fit(m, scv)
+end
 
 """
     lower(dist::Truncated)
@@ -115,8 +121,6 @@ function lower(d::Truncated)
 end
 
 lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
-
-phase_type(d::Truncated) = lower(d)
 
 """
     lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
@@ -200,7 +204,6 @@ PhaseType(1 phases)
 # See also
 
   - [`lower`](@ref): the adaptive dispatch this canonicalises.
-  - [`phase_type`](@ref): the two-moment fit both share.
   - [Fitting a lowered distribution under AD, stably](@ref fitting-ad-stable):
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.

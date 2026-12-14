@@ -51,7 +51,6 @@ struct CTMC{St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector
     end
 end
 
-CTMC(states::Tuple, Q::AbstractMatrix) = CTMC(states, Q, nothing)
 
 _validate_init(::Nothing, n::Int) = nothing
 function _validate_init(init::AbstractVector, n::Int)

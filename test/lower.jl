@@ -23,12 +23,12 @@ end
     @test m2 isa ErlangChain
 end
 
-@testitem "lower(::Gamma) picks phase_type for c² > 1" begin
+@testitem "lower(::Gamma) fits a hyperexponential for c² > 1" begin
     using LoweredDistributions, Distributions
 
     d = Gamma(0.5, 1.0)                   # scv = 2 > 1
     m = lower(d)
-    p = phase_type(d)
+    p = lower(d)
     @test m isa PhaseType
     @test m.α == p.α
     @test m.S == p.S
@@ -55,7 +55,7 @@ end
     @test_throws ArgumentError lower(
         truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3
     )
-    @test_throws ArgumentError phase_type(truncated(Exponential(2.0); upper = 5.0))
+    @test_throws ArgumentError lower(truncated(Exponential(2.0); upper = 5.0))
 end
 
 @testitem "lower guards against a distribution with no mean method" begin
@@ -74,7 +74,7 @@ end
     )
 end
 
-@testitem "lower falls back to phase_type for a general Distribution" begin
+@testitem "lower falls back to the moment fit for a general Distribution" begin
     using LoweredDistributions, Distributions
     import LoweredDistributions: AbstractChainTrick
 

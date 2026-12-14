@@ -413,7 +413,7 @@ function _kron_sum_ctmc(blocks)
     for (nb, Gb) in Base.tail(blocks)
         names, G = _kron_sum((names, G), (nb, Gb))
     end
-    return CTMC(Tuple(names), G)
+    return CTMC(Tuple(names), G, nothing)
 end
 
 function _kron_sum((na, Ga), (nb, Gb))
@@ -446,7 +446,7 @@ function _blockdiag_ctmc(blocks)
         G[(offset + 1):(offset + k), (offset + 1):(offset + k)] .= Gb
         offset += k
     end
-    return CTMC(Tuple(names), G)
+    return CTMC(Tuple(names), G, nothing)
 end
 
 # --- small Base-only array helpers ------------------------------------------

@@ -130,3 +130,29 @@ end
     )
     @test isfinite(g_pt) && g_pt != 0
 end
+
+@testitem "parameters and update round-trip a PhaseTypeDist" begin
+    using LoweredDistributions
+
+    pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
+    d = lowering_to_distribution(pt)
+    p = LoweredDistributions.parameters(d)
+    @test p == LoweredDistributions.parameters(pt)
+    d2 = LoweredDistributions.update(d, p)
+    @test d2.pt == pt
+    @test d2.occurrence == d.occurrence
+    x = vcat(pt.α, vec(pt.S))
+    @test LoweredDistributions.update(d, x).pt == pt
+    d3 = LoweredDistributions.update(d, vcat([0.5, 0.5], vec(pt.S)))
+    @test d3.pt.α == [0.5, 0.5]
+end
+
+@testitem "the duplicate spellings are gone" begin
+    using LoweredDistributions
+
+    @test !isdefined(LoweredDistributions, :phase_type)
+    @test_throws MethodError CTMC((:a, :b), [-1.0 1.0; 0.0 0.0])
+    pt = PhaseType([1.0], reshape([-1.0], 1, 1))
+    @test_throws MethodError PhaseTypeDist(pt)
+    @test PhaseTypeDist(pt, 1.0) isa PhaseTypeDist
+end
