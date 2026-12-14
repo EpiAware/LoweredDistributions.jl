@@ -45,7 +45,7 @@ using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
 import LoweredDistributions: lower
 using Distributions: Distribution
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
-    CTMC
+    CTMC, state_index, _as_ctmc, _thinned, _split_noevent
 
 # --- Canonical (α, S) view of a lowered component ---------------------------
 
@@ -165,12 +165,33 @@ lowerings. Phase `i`'s exit feeds the start of phase `i + 1`, so the absorbing
 time is the sum of the step delays.
 """
 function lower(d::Sequential)
-    pair = _canonical(first(d.components))
+    pair, occurrence = _sequence_part(first(d.components))
     for c in Base.tail(d.components)
-        pair = _series(pair, _canonical(c))
+        next, p = _sequence_part(c)
+        pair = _series(pair, next)
+        occurrence = _both(occurrence, p)
     end
-    return PhaseType(pair...)
+    pt = PhaseType(pair...)
+    occurrence === nothing && return pt
+    return _thinned(_as_ctmc(pt), occurrence)
 end
+
+# One step as its delay given that it happens, and the probability that it
+# happens (`nothing` for a step that always does). A thinned step lowers to a
+# chain with a `:noevent` sink; its delay is the chain without the sink.
+function _sequence_part(c)
+    l = lower(c)
+    if l isa CTMC && state_index(l, :noevent) !== nothing
+        pt, p = _split_noevent(l)
+        return _pair(pt), p
+    end
+    return _pair(_phasetype(l)), nothing
+end
+
+_both(::Nothing, ::Nothing) = nothing
+_both(a, ::Nothing) = a
+_both(::Nothing, b) = b
+_both(a, b) = a * b
 
 function _series((αa, Sa), (αb, Sb))
     ka, kb = length(αa), length(αb)
