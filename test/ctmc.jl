@@ -193,3 +193,33 @@ end
     d = ctmc(:a => (:x => 1.0); init = (a = 0.5, x = 0.5))
     @test_throws ArgumentError PhaseType(d)
 end
+
+@testitem "final_size matches the closed form for small households" begin
+    using LoweredDistributions, Distributions
+
+    β, γ = 0.7, 0.5
+    fs2 = final_size(2, β, Exponential(inv(γ)))
+    @test pdf(fs2, 1) ≈ γ / (β + γ)
+    @test pdf(fs2, 2) ≈ β / (β + γ)
+
+    fs3 = final_size(3, β, Exponential(inv(γ)))
+    p1 = γ / (2β + γ)
+    p2 = 2β / (2β + γ) * (γ / (β + γ))^2
+    @test pdf(fs3, 1) ≈ p1
+    @test pdf(fs3, 2) ≈ p2
+    @test pdf(fs3, 3) ≈ 1 - p1 - p2
+    @test support(fs3) == 1:3 || collect(support(fs3)) == [1, 2, 3]
+end
+
+@testitem "final_size is one with no transmission and grows with β" begin
+    using LoweredDistributions, Distributions
+
+    fs0 = final_size(4, 0.0, Exponential(2.0))
+    @test pdf(fs0, 1) ≈ 1.0
+    low = mean(final_size(4, 0.1, Exponential(2.0)))
+    high = mean(final_size(4, 1.0, Exponential(2.0)))
+    @test 1 < low < high < 4
+    @test sum(pdf(final_size(5, 0.4, Exponential(2.0)), k) for k in 1:5) ≈ 1
+    @test_throws ArgumentError final_size(0, 0.4, Exponential(2.0))
+    @test_throws ArgumentError final_size(3, -0.1, Exponential(2.0))
+end
