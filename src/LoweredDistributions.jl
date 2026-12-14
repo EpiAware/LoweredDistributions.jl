@@ -86,6 +86,7 @@ include("matrix_exp.jl")
 include("ctmc.jl")
 include("lower.jl")
 include("lowering_to_distribution.jl")
+include("final_size.jl")
 include("update.jl")
 include("reaction_compartments.jl")
 include("generator.jl")
@@ -99,6 +100,7 @@ export ErlangChain, Coxian, PhaseType, phase_type
 export subgenerator, initial_distribution
 export CTMC, ctmc, transition_probability, state_index, absorption_probability
 export PhaseTypeDist, lowering_to_distribution
+export final_size
 export linear_chain_reactions, reaction_system
 export ode_problem
 export petri_net
