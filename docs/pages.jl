@@ -48,6 +48,7 @@ pages = [
         "Extensions" => [
             "AlgebraicPetri" => "extensions/algebraic-petri.md",
             "Catalyst" => "extensions/catalyst.md",
+            "CensoredDistributions" => "extensions/censored-distributions.md",
             "ComposedDistributions" => "extensions/composed-distributions.md",
             "ConvolvedDistributions" => "extensions/convolved-distributions.md",
             "JumpProcesses" => "extensions/jump-processes.md",
