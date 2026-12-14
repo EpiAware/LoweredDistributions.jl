@@ -43,13 +43,13 @@
 #     value branch is decided at compile time and `lower(dist)` folds to a single
 #     concrete type. Clean on every backend, Enzyme forward and reverse included:
 #     `ChainStage` now carries its rate's element type through `Coxian` to the
-#     canonical `(α, S)` (issue #73), so the `c² ≤ 1` Erlang path takes an AD
+#     canonical `(α, S)`, so the `c² ≤ 1` Erlang path takes an AD
 #     dual, and `lower`'s hyperexponential arm returns a concrete `PhaseType`
 #     directly (no `phase_type` `Union` leak), so the `c² > 1` path no longer
 #     trips Enzyme's type analysis.
 #   - `composed_scalar` / `composed_joint`: the composer methods of `lower`
 #     (the ComposedDistributions extension), which had no AD coverage at all
-#     before issue #97 — the reason that issue's `Float64` hard-cast went
+#     before the `Float64` hard-cast went
 #     unnoticed. `composed_scalar` folds a `resolve` and a `compete` through a
 #     `sequential` into one phase-type and reads its survival, so the series,
 #     mixture and competing-risks assemblers are all on the differentiated
@@ -185,7 +185,7 @@ end
 # `lower(d)`. Shape 0.5 is a literal, so `lower`'s hyperexponential arm folds to
 # a concrete `PhaseType` (it builds the fit directly, not through `phase_type`'s
 # own `Union` return), and the survival differentiates on every backend — this
-# was the issue #73 Enzyme break (`IllegalTypeAnalysisException` on the leaked
+# was the Enzyme break (`IllegalTypeAnalysisException` on the leaked
 # `Union`) before that arm was made concrete.
 function _adaptive_survival(θ)
     pt = PhaseType(lower(Gamma(0.5, exp(θ[1]))))
@@ -241,7 +241,7 @@ function _fixed_k_survival(θ)
 end
 
 # The composer methods of `lower` (the ComposedDistributions extension), which
-# had no AD coverage at all until issue #97: every one of them canonicalised
+# had no AD coverage at all until the cast was removed: every one of them canonicalised
 # each component to a concrete `Matrix{Float64}` and assembled into untyped
 # `zeros`, so a differentiated component rate hit
 # `MethodError: Float64(::Dual)`. Two scenarios cover the two lowering shapes.
@@ -278,7 +278,7 @@ function _composed_joint_transition(θ)
         transition_probability(c, 5.0)[1, 2]
 end
 
-# The `update` verb (#75): a fitting loop lowers once to fix the structure,
+# The `update` verb: a fitting loop lowers once to fix the structure,
 # then rebuilds only the continuous parameters under the sampler. Every
 # scenario above differentiates `lower` itself, so none of them would catch a
 # break here. Each closure builds its structure from literals, so only the
@@ -566,7 +566,7 @@ backend except ForwardDiff, for two DIFFERENT, independently-diagnosed
 reasons:
 
   - `ODE_SURVIVAL` (through `lower`): with the fixed shape `Gamma(0.5, ·)` the
-    lowering folds to a concrete `PhaseType` (issue #73), so this scenario's
+    lowering folds to a concrete `PhaseType`, so this scenario's
     break is no longer `lower`'s dispatch — it is the same ODE-solve fragility
     `ODE_SURVIVAL_DIRECT` isolates below. The two now differ only in how the
     `PhaseType` is built (through `lower` vs by hand), and break identically.
@@ -587,7 +587,7 @@ SciMLSensitivity; that adoption is future work, tracked as a wave-3 follow-up.
 [`ADAPTIVE_SURVIVAL`](@ref), [`ADAPTIVE_ERLANG_INT`](@ref) and
 [`ADAPTIVE_ERLANG_NONINT`](@ref) read the survival off one-argument
 `lower(dist)` with no ODE solver near it, and are clean on every backend,
-Enzyme forward and reverse included. They are the issue #73 fix in isolation:
+Enzyme forward and reverse included. They are the Enzyme fix in isolation:
 `ChainStage` carries its rate's element type through to `(α, S)` (so the
 `c² ≤ 1` Erlang branch takes an AD dual), and `lower`'s hyperexponential arm
 returns a concrete `PhaseType` (so the `c² > 1` branch no longer leaks a
@@ -603,7 +603,7 @@ structural parameter is not fixed, without relying on the branch folding.
 
 [`COMPOSED_SCALAR`](@ref) and [`COMPOSED_JOINT`](@ref) are clean on every
 backend, Enzyme forward and reverse included, once the composer lowering
-promotes its `(α, S)` element type instead of casting to `Float64` (issue #97).
+promotes its `(α, S)` element type instead of casting to `Float64`.
 Neither goes near an ODE solve, so they isolate the composed lowering's
 differentiability the way the `adaptive_*` scenarios isolate the leaf
 lowering's.

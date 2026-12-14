@@ -48,7 +48,14 @@ function Distributions.pdf(d::PhaseTypeDist, t::Real)
     return only(transpose(d.pt.α) * _matrix_exp(d.pt.S .* t) * _exit_rates(d.pt))
 end
 
-Distributions.logpdf(d::PhaseTypeDist, t::Real) = log(pdf(d, t))
+# Taken in log space so the right tail, where the density underflows, stays
+# finite.
+function Distributions.logpdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return oftype(float(t), -Inf)
+    E, logscale = _matrix_exp_scaled(d.pt.S .* t)
+    dens = only(transpose(d.pt.α) * E * _exit_rates(d.pt))
+    return log(dens) + logscale
+end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return one(float(t))
@@ -56,7 +63,11 @@ function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     return sum(surv)
 end
 
-Distributions.cdf(d::PhaseTypeDist, t::Real) = 1 - ccdf(d, t)
+# `1 - ccdf` would lose the left tail, so the cdf sums `-(exp(S t) - I)` directly.
+function Distributions.cdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return zero(float(t))
+    return -sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
+end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
 # `m2 = 2 α' (-S)^-2 1`. The dense solve is confined here — the named-family

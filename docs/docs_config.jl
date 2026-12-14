@@ -14,9 +14,8 @@
 #
 # `lowering-backends.jl` is the lowering overview and `fitting-ad-stable.jl` the
 # AD-stable-fitting page: neither loads a heavy simulation backend (Catalyst /
-# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. Since
-# LD#68, `lowering-backends.jl` also loads CairoMakie + AlgebraOfGraphics +
-# DataFramesMeta for its faithfulness plots — plotting deps alone do not make
+# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. `lowering-backends.jl` also loads CairoMakie +
+# AlgebraOfGraphics + DataFramesMeta for its faithfulness plots — plotting deps alone do not make
 # a tutorial heavy, matching ModifiedDistributions.jl's `composed-chains.jl`
 # precedent. The per-backend pages that load a heavy backend are
 # `HEAVY_TUTORIALS` below.
