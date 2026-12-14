@@ -57,7 +57,7 @@ end
 
     # The rate is stored in a `ChainStage{T}` parametric field, not forced to
     # `Float64`, so a non-Float64 element type flows through — this is what lets
-    # an AD dual through the Erlang lowering (issue #73).
+    # an AD dual through the Erlang lowering.
     s = compartment_stages(Gamma(3.0f0, 1.5f0))
     @test s[1] isa ChainStage{Float32}
     @test s[1].rate isa Float32
