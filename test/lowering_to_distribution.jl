@@ -239,13 +239,14 @@ end
     @test logpdf(pd, t) ≈ log(0.5) - t / 2 rtol = 1.0e-10
     @test logpdf(pd, -1.0) == -Inf
 
-    # A multi-phase law agrees with the Gamma it was built from. Its cdf at tiny
-    # times is a small difference of large terms, so it is checked from 1e-2.
+    # A multi-phase law agrees with the Gamma it was built from, in the left
+    # tail too, where the cdf is a small difference of large terms.
     ep = PhaseTypeDist(PhaseType(lower(Gamma(3.0, 1.5))), 1.0)
-    @test 0 < cdf(ep, 1.0e-6) < 1.0e-15
-    for t in (1.0e-2, 0.3, 2.0, 40.0)
-        @test cdf(ep, t) ≈ cdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
-        @test logpdf(ep, t) ≈ logpdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
+    g = Gamma(3.0, 1.5)
+    for t in (1.0e-8, 1.0e-6, 1.0e-4, 1.0e-2, 0.3, 2.0, 40.0)
+        @test cdf(ep, t) ≈ cdf(g, t) rtol = 1.0e-10
+        @test pdf(ep, t) ≈ pdf(g, t) rtol = 1.0e-10
+        @test logpdf(ep, t) ≈ logpdf(g, t) rtol = 1.0e-10
     end
 end
 

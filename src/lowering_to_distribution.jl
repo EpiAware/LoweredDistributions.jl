@@ -78,10 +78,36 @@ function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
 
-# `1 - ccdf` would lose the left tail, so the cdf sums `-(exp(S t) - I)` directly.
+# `1 - ccdf` would lose the left tail. For a short time the cdf is the series
+# `Σ t^(k+1) / (k+1)! α' S^k s` in the exit rates `s`, whose terms are built
+# from matrix-vector products and keep structural zeros exact, so a multi-phase
+# law keeps its relative precision where `-(exp(S t) - I)` would cancel to the
+# rounding error of its largest term. Otherwise the cdf sums `-(exp(S t) - I)`.
 function Distributions.cdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    return -d.occurrence * sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
+    pt = d.pt
+    nrm = maximum(sum(abs, pt.S; dims = 2))
+    value = if nrm * t <= 1
+        _phase_cdf_series(pt, t)
+    else
+        -sum(transpose(pt.α) * _matrix_expm1(pt.S .* t))
+    end
+    return d.occurrence * value
+end
+
+function _phase_cdf_series(pt::PhaseType, t::Real)
+    w = _exit_rates(pt)
+    T = promote_type(eltype(w), eltype(pt.α), typeof(float(t)))
+    weight = T(t)
+    total = zero(T)
+    for k in 0:60
+        term = only(transpose(pt.α) * w) * weight
+        total += term
+        total != 0 && abs(term) <= eps(T) * abs(total) && k > 2 && break
+        w = pt.S * w
+        weight = weight * t / (k + 2)
+    end
+    return total
 end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
