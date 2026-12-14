@@ -10,18 +10,16 @@ module LoweredDistributionsSciMLBaseExt
 
 import LoweredDistributions: ode_problem
 using LoweredDistributions: AbstractLowering, _generator
-using SciMLBase: SciMLBase, ODEFunction, ODEProblem
-using LinearAlgebra: mul!
-
-_kolmogorov!(du, u, Qt, t) = mul!(du, Qt, u)
+using LoweredDistributions: _kolmogorov!
+using SciMLBase: ODEFunction, ODEProblem, FullSpecialize
 
 function ode_problem(m::AbstractLowering, tspan; u0 = nothing)
     gen = _generator(m)
     Qt = permutedims(gen.Q)
     u0v = u0 === nothing ? gen.u0 : u0
     T = promote_type(eltype(Qt), eltype(u0v))
-    u0v = T.(u0v)
-    f = ODEFunction(_kolmogorov!)
+    u0v = T[T(x) for x in u0v]
+    f = ODEFunction{true, FullSpecialize}(_kolmogorov!)
     return ODEProblem(f, u0v, tspan, Qt)
 end
 

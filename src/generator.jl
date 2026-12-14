@@ -33,3 +33,6 @@ function _generator(m::AbstractChainTrick)
 end
 
 _onehot(::Type{T}, n::Int, i::Int) where {T} = [j == i ? one(T) : zero(T) for j in 1:n]
+
+# The Kolmogorov forward equation `du/dt = Q' u`, with `Q'` as the parameter.
+_kolmogorov!(du, u, Qt, t) = mul!(du, Qt, u)
