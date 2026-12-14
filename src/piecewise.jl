@@ -98,6 +98,31 @@ function absorption_probability(
     return _weighted_start(m.chain, from, transition_probability(m, t)[:, j])
 end
 
+# The Kolmogorov forward equation of a piecewise chain, `du/dt = c Q' u`,
+# with the transposed generator and the multipliers flattened into one
+# parameter vector `[vec(Q'); multipliers]` so a differentiated rate or
+# multiplier is an ordinary array entry. The multiplier in force is held in
+# `segment`, which a callback sets as the solver reaches each break: a
+# right-hand side that looked the segment up from `t` would put a break inside
+# a step and cost a first-order error. A break belongs to the interval it
+# starts, as in the hazard modification.
+struct _PiecewiseKolmogorov{B <: AbstractVector{<:Real}}
+    n::Int
+    breaks::B
+    segment::Base.RefValue{Int}
+end
+
+function (f::_PiecewiseKolmogorov)(du, u, p, t)
+    n = f.n
+    c = p[n * n + f.segment[]]
+    mul!(du, reshape(view(p, 1:(n * n)), n, n), u)
+    du .*= c
+    return nothing
+end
+
+# The flattened parameters `ode_problem` hands the solver.
+_piecewise_parameters(m::PiecewiseCTMC) = vcat(vec(permutedims(m.chain.Q)), m.multipliers)
+
 # A time-varying generator has no single `Q`, so the backends that read one
 # refuse instead of lowering the base chain.
 function _generator(m::PiecewiseCTMC)

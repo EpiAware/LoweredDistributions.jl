@@ -83,6 +83,7 @@ const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, dir
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT = "PhaseTypeDist cdf gradient (short time series)"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
+const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
 const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
 const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
@@ -185,6 +186,16 @@ function _piecewise_absorption(θ)
     Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
     m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
     return absorption_probability(m, :done, 2.5)
+end
+
+# The same quantity through an actual ODE solve, which differentiates the rate
+# and the multiplier through the piecewise problem's own solve adjoint.
+function _piecewise_ode_absorption(θ)
+    Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
+    m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
+    prob = ode_problem(m, (0.0, 2.5))
+    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    return Array(sol)[2, end]
 end
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
@@ -394,6 +405,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     for (nm, fn) in (
             (PHASE_TYPE_DIST_CDF, _phase_type_dist_cdf),
             (PIECEWISE_ABSORPTION, _piecewise_absorption),
+            (PIECEWISE_ODE, _piecewise_ode_absorption),
             (PHASE_TYPE_DIST_CDF_SHORT, _phase_type_dist_cdf_short),
             (PHASE_TYPE_DIST_LOGPDF, _phase_type_dist_logpdf),
         )
