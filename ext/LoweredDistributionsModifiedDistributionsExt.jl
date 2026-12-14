@@ -5,12 +5,13 @@
 # A modifier bears either dynamics (it lowers) or observation (it is refused
 # with an `ArgumentError` rather than silently approximated).
 #
-#   - Lowers: `Affine` with `shift = 0`, `Weighted` (the weight scales a
-#     likelihood and leaves the delay unchanged, so the inner delay is lowered),
-#     and `Modified` on an `Exponential` leaf under a log or identity link.
-#     `thin` lowers to a `CTMC` with a `:noevent` absorbing state.
-#   - Refused: `Affine` with a shift, `cumulative` and `series_transform`,
-#     `Modified` on a non-Exponential leaf or under another link.
+#   - Lowers: `Affine` with `shift = 0`, and `Modified` on an `Exponential` leaf
+#     under a log or identity link. `thin` lowers to a `CTMC` with a `:noevent`
+#     absorbing state.
+#   - Refused: `Weighted` (the weight is part of what was declared and a
+#     lowering would drop it; lower the inner law), `Affine` with a shift,
+#     `cumulative` and `series_transform`, `Modified` on a non-Exponential leaf
+#     or under another link.
 #
 # Function owner: LoweredDistributions. Type owner: ModifiedDistributions.
 module LoweredDistributionsModifiedDistributionsExt
@@ -85,17 +86,21 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
-# --- Weighted: no dynamics, so the inner delay lowers --- --------------------------
+# --- Weighted: refused, so the weight is never dropped silently --------------
 
 lower(d::Transformed, ::Type{PhaseType}; kwargs...) = PhaseType(lower(d))
 
 function lower(d::Weighted)
-    return lower(get_dist(d))
+    throw(
+        ArgumentError(
+            "cannot lower a Weighted distribution: the weight is part of what " *
+                "was declared and a lowering would drop it. Lower the inner law " *
+                "with `lower(get_dist(d))` if the delay alone is what is wanted."
+        )
+    )
 end
 
-function lower(d::Weighted, ::Type{PhaseType}; kwargs...)
-    return lower(get_dist(d), PhaseType; kwargs...)
-end
+lower(d::Weighted, ::Type{PhaseType}; kwargs...) = lower(d)
 
 # --- Transformed: forward series ops ----------------------------------------
 
