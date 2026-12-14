@@ -42,6 +42,7 @@ module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
     Shared, NoEvent, Uncertain, Varying, component_names, node_children
+import LoweredDistributions
 import LoweredDistributions: lower
 using Distributions: Distribution
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
@@ -140,7 +141,19 @@ lower(d::Union{Uncertain, Varying}, ::Type{PhaseType}; kwargs...) = lower(d)
 
 # A tree holding a deferred leaf must be refused under `PhaseType` as well,
 # or the generic moment fit would read the template values off the whole tree.
-_refuse_deferred(leaf) = nothing
+# So must a tree holding a defective leaf (one that may never happen): a phase
+# type is a proper law, and a moment fit would silently drop the missing mass.
+function _refuse_deferred(leaf)
+    LoweredDistributions._is_defective(leaf) && throw(
+        ArgumentError(
+            "cannot lower a tree holding a defective (thinned) leaf to a " *
+                "PhaseType: the event may never happen, which a proper phase " *
+                "type cannot represent. Use `lower(tree, CTMC)`, which keeps " *
+                "the missing probability in a `:noevent` sink."
+        )
+    )
+    return nothing
+end
 _refuse_deferred(leaf::Union{Uncertain, Varying}) = lower(leaf)
 function _refuse_deferred(d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared})
     foreach(_refuse_deferred, node_children(d))
@@ -175,6 +188,10 @@ function lower(d::Sequential)
     occurrence === nothing && return pt
     return _thinned(_as_ctmc(pt), occurrence)
 end
+
+# The same chain as a `CTMC`: with an absorbing state for the event, and a
+# `:noevent` sink when a step is thinned.
+lower(d::Sequential, ::Type{CTMC}) = _as_ctmc(lower(d))
 
 # One step as its delay given that it happens, and the probability that it
 # happens (`nothing` for a step that always does). A thinned step lowers to a
