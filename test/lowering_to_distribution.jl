@@ -248,3 +248,51 @@ end
         @test logpdf(ep, t) ≈ logpdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
     end
 end
+
+@testitem "MatrixExponential reduces to PhaseTypeDist for the exit-rate vector" begin
+    using LoweredDistributions, Distributions
+
+    pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
+    v = -pt.S * ones(2)
+    d = MatrixExponential(pt.α, pt.S, v)
+    ref = PhaseTypeDist(pt)
+    for t in (0.1, 0.7, 2.5)
+        @test pdf(d, t) ≈ pdf(ref, t)
+        @test cdf(d, t) ≈ cdf(ref, t)
+        @test logpdf(d, t) ≈ logpdf(ref, t)
+        @test ccdf(d, t) ≈ ccdf(ref, t)
+    end
+    @test mean(d) ≈ mean(ref)
+    @test var(d) ≈ var(ref)
+end
+
+@testitem "MatrixExponential with a general exit vector" begin
+    using LoweredDistributions, Distributions, Random
+
+    S = [-2.0 2.0; 0.0 -2.0]
+    d = MatrixExponential([1.0, 0.0], S, [0.0, 1.0])
+    # Only the second stage transmits: Gamma(2, 1/2) shifted by nothing.
+    ref = Gamma(2.0, 0.5)
+    for t in (0.2, 1.0, 3.0)
+        @test pdf(d, t) ≈ pdf(ref, t)
+        @test cdf(d, t) ≈ cdf(ref, t)
+    end
+    @test mean(d) ≈ 1.0
+    @test var(d) ≈ 0.5
+    @test cdf(d, 0.0) == 0.0
+    @test pdf(d, -1.0) == 0.0
+    @test quantile(d, 0.5) ≈ quantile(ref, 0.5) rtol = 1.0e-8
+    rng = Random.Xoshiro(1)
+    xs = [rand(rng, d) for _ in 1:4000]
+    @test mean(xs) ≈ 1.0 atol = 0.05
+end
+
+@testitem "MatrixExponential validates its arguments" begin
+    using LoweredDistributions
+
+    S = [-2.0 2.0; 0.0 -2.0]
+    @test_throws ArgumentError MatrixExponential([1.0, 0.0], S, [0.0])
+    @test_throws ArgumentError MatrixExponential([0.5, 0.0], S, [0.0, 1.0])
+    @test_throws ArgumentError MatrixExponential([1.0, 0.0], S, [-1.0, 1.0])
+    @test_throws ArgumentError MatrixExponential([1.0, 0.0], S, [0.0, 0.0])
+end
