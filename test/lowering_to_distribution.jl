@@ -187,3 +187,32 @@ end
     # A degenerate CTMC with only an absorbing state has no transient phases.
     @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1)))
 end
+
+@testitem "PhaseTypeDist keeps both tails accurate" begin
+    using LoweredDistributions, Distributions
+
+    # A single exponential phase has closed forms to compare against.
+    pd = PhaseTypeDist(PhaseType(lower(Exponential(2.0))))
+
+    # The left tail: `1 - ccdf` would return 0 or lose most digits here.
+    for t in (1.0e-12, 1.0e-8, 1.0e-4)
+        @test cdf(pd, t) ≈ -expm1(-t / 2) rtol = 1.0e-10
+    end
+    @test cdf(pd, 0.0) == 0
+    @test cdf(pd, -1.0) == 0
+
+    # The right tail: the density underflows to zero, the log density does not.
+    t = 3000.0
+    @test pdf(pd, t) == 0
+    @test logpdf(pd, t) ≈ log(0.5) - t / 2 rtol = 1.0e-10
+    @test logpdf(pd, -1.0) == -Inf
+
+    # A multi-phase law agrees with the Gamma it was built from. Its cdf at tiny
+    # times is a small difference of large terms, so it is checked from 1e-2.
+    ep = PhaseTypeDist(PhaseType(lower(Gamma(3.0, 1.5))))
+    @test 0 < cdf(ep, 1.0e-6) < 1.0e-15
+    for t in (1.0e-2, 0.3, 2.0, 40.0)
+        @test cdf(ep, t) ≈ cdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
+        @test logpdf(ep, t) ≈ logpdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
+    end
+end
