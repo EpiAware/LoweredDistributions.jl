@@ -32,6 +32,7 @@ pages = [
     "Tutorials" => [
         "Overview" => "tutorials/index.md",
         "Lowering" => [
+            "The forms a lowering can take" => "tutorials/lowering-forms.md",
             "Lowering a distribution to a dynamical system" => "tutorials/lowering-backends.md",
             "SciMLBase: the ODE view" => "tutorials/backend-sciml.md",
             "Catalyst: reaction networks" => "tutorials/backend-catalyst.md",

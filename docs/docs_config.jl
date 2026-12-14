@@ -20,7 +20,10 @@
 # a tutorial heavy, matching ModifiedDistributions.jl's `composed-chains.jl`
 # precedent. The per-backend pages that load a heavy backend are
 # `HEAVY_TUTORIALS` below.
-const LIGHT_TUTORIALS = ["lowering-backends.jl", "fitting-ad-stable.jl"]
+const LIGHT_TUTORIALS = [
+    "lowering-forms.jl", "lowering-backends.jl",
+    "fitting-ad-stable.jl",
+]
 
 # `ad-comparison.jl` under `docs/src/benchmarks/` renders the AD backend cost
 # comparison (and carries the `@id ad-backends` anchor).
@@ -52,6 +55,7 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Managed `docs/pages.jl` Diátaxis navigation entries.
 const TUTORIALS = [
     "Lowering" => [
+        "The forms a lowering can take" => "lowering-forms.md",
         "Lowering a distribution to a dynamical system" => "lowering-backends.md",
         "SciMLBase: the ODE view" => "backend-sciml.md",
         "Catalyst: reaction networks" => "backend-catalyst.md",
