@@ -53,22 +53,33 @@ end
     @test size(pt.S, 1) == 5
 end
 
-@testitem "Modified extension: forward transforms are refused" begin
+@testitem "Modified extension: thin lowers to a CTMC with a no-event sink" begin
     using LoweredDistributions
     using ModifiedDistributions: thin, cumulative, series_transform
     using Distributions
 
-    # thin would lower as a competing-risk split, but that needs a NoEvent
-    # sink LoweredDistributions does not yet expose, so it is refused
-    # (with an informative message) rather than dropping the competing risk.
-    err = try
-        lower(thin(Exponential(2.0), 0.3))
-        nothing
-    catch e
-        e
-    end
-    @test err isa ArgumentError
-    @test occursin("NoEvent", err.msg)
+    # thin(d, p): probability p into the event chain, 1 - p into `:noevent`.
+    m = lower(thin(Exponential(2.0), 0.3))
+    @test m isa CTMC
+    @test :noevent in m.states
+    @test absorption_probability(m, :noevent) ≈ 0.7
+    @test absorption_probability(m, :absorbed) ≈ 0.3
+    @test sum(m.init) ≈ 1
+
+    # A Gamma delay keeps its phases; thinning twice multiplies the factors.
+    g = lower(thin(thin(Gamma(3.0, 1.5), 0.5), 0.4))
+    @test absorption_probability(g, :absorbed) ≈ 0.2
+    @test count(==(:noevent), g.states) == 1
+
+    # The proper phase-type refuses a law that may never happen.
+    @test_throws ArgumentError lower(thin(Exponential(2.0), 0.3), PhaseType)
+
+    # The delay given occurrence reads back as a defective law.
+    d = lowering_to_distribution(m)
+    @test d isa LoweredDistributions.PhaseTypeDist
+    @test d.occurrence ≈ 0.3
+    @test cdf(d, 1.0e3) ≈ 0.3
+    @test ccdf(d, 1.0e3) ≈ 0.7
 
     # cumulative and a general series map have no rate-structure image.
     @test_throws ArgumentError lower(cumulative(Exponential(2.0)))

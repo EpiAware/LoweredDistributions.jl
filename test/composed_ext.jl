@@ -193,6 +193,7 @@ end
     @test absorption_probability(m, :event) ≈ 0.4
     @test absorption_probability(m, :none, 0.0) ≈ 0.6
     @test absorption_probability(m, :event, 1.0e3) ≈ 0.4
+end
 
 @testitem "Composed extension: Uncertain and Varying leaves are refused" begin
     using LoweredDistributions

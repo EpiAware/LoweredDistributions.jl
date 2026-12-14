@@ -8,14 +8,15 @@
 #   - Lowers: `Affine` with `shift = 0`, `Weighted` (the weight scales a
 #     likelihood and leaves the delay unchanged, so the inner delay is lowered),
 #     and `Modified` on an `Exponential` leaf under a log or identity link.
-#   - Refused: `Affine` with a shift, `Transformed`, `Modified` on a
-#     non-Exponential leaf or under another link.
+#     `thin` lowers to a `CTMC` with a `:noevent` absorbing state.
+#   - Refused: `Affine` with a shift, `cumulative` and `series_transform`,
+#     `Modified` on a non-Exponential leaf or under another link.
 #
 # Function owner: LoweredDistributions. Type owner: ModifiedDistributions.
 module LoweredDistributionsModifiedDistributionsExt
 
 import LoweredDistributions: lower
-using LoweredDistributions: CTMC, ErlangChain, Coxian,
+using LoweredDistributions: _as_ctmc, _thinned, CTMC, ErlangChain, Coxian,
     PhaseType, ChainStage
 using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
     ThinOp, CumulativeOp, LogLink, IdentityLink,
@@ -73,7 +74,7 @@ _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
 # --- Weighted: no dynamics, so the inner delay lowers --- --------------------------
 
-lower(d::Transformed, ::Type{PhaseType}; kwargs...) = lower(d)
+lower(d::Transformed, ::Type{PhaseType}; kwargs...) = PhaseType(lower(d))
 
 function lower(d::Weighted)
     return lower(get_dist(d))
@@ -85,33 +86,14 @@ end
 
 # --- Transformed: forward series ops ----------------------------------------
 
-# A forward-transform op acts on the count series a downstream convolution
-# layer produces, not on the delay's rate structure.
-#
-#   - `thin(d, p)` *does* have a dynamical reading — a competing-risk split,
-#     probability `p` into the event chain and `1 - p` into a NoEvent absorbing
-#     sink — but LoweredDistributions exposes no NoEvent /
-#     competing-risk (MAPH) sink type: `PhaseType(α, S)` requires `α` to place
-#     all mass on event-reaching phases (`sum(α) = 1`), so it cannot carry the
-#     `1 - p` mass that never events. So `thin` is refused until that sink
-#     lands, rather than silently dropping the competing risk.
-#   - `cumulative` (a running sum) and a general `series_transform` map have no
-#     rate-structure image at all.
+# `thin(d, p)` is a competing-risk split: probability `p` into the event chain
+# and `1 - p` into an absorbing `:noevent` state, so it lowers to a `CTMC` with
+# an initial distribution. `cumulative` (a running sum) and a general
+# `series_transform` map act on a count series and have no rate-structure image.
 function lower(d::Transformed)
     op = get_op(d)
     if op isa ThinOp
-        throw(
-            ArgumentError(
-                "lowering thin(d, p = $(get_factor(op))) is not yet supported: it " *
-                    "needs a NoEvent competing-risk sink in LoweredDistributions. The " *
-                    "dynamical reading of thinning is a competing-risk split — " *
-                    "probability p into the event chain, 1 - p into a NoEvent " *
-                    "absorbing sink — but LoweredDistributions has no " *
-                    "NoEvent / competing-risk (MAPH) sink type (PhaseType requires " *
-                    "the initial distribution to place all mass on event-reaching " *
-                    "phases). Refusing rather than dropping the 1 - p competing risk."
-            )
-        )
+        return _thinned(_as_ctmc(lower(get_dist(d))), get_factor(op))
     elseif op isa CumulativeOp
         throw(
             ArgumentError(
