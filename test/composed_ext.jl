@@ -1,5 +1,5 @@
-# ComposedDistributions × LoweredDistributions extension (hosted here per the
-# hub-owned decision, #22/#51): the composer methods of `lower` build the
+# ComposedDistributions × LoweredDistributions extension (hosted here, not in
+# ComposedDistributions): the composer methods of `lower` build the
 # phase-type / CTMC of a composed delay structure. The scalar composers lower
 # to a phase-type whose absorption-time moments are checked against the
 # composition (series adds means and variances, a mixture is the
@@ -126,4 +126,23 @@ end
         parallel(Exponential(1.0), Exponential(1.0))
     )
     @test_throws ArgumentError lower(nested)
+end
+
+@testitem "Composed extension: Uncertain and Varying leaves are refused" begin
+    using LoweredDistributions
+    using ComposedDistributions: uncertain, varying, sequential
+    using Distributions
+
+    # An uncertain leaf would lower at its template values and ignore the
+    # parameter distributions, so it is refused, alone and inside a tree.
+    u = uncertain(Gamma(2.0, 1.0); alpha = LogNormal(log(2.0), 0.2))
+    @test_throws ArgumentError lower(u)
+    @test_throws ArgumentError lower(u, PhaseType)
+    @test_throws ArgumentError lower(sequential(u, Exponential(2.0)))
+
+    # A varying leaf depends on a covariate context.
+    v = varying(t -> Gamma(2.0, 1.0 + 0.1 * t); covariate = :time)
+    @test_throws ArgumentError lower(v)
+    @test_throws ArgumentError lower(v, PhaseType)
+    @test_throws ArgumentError lower(sequential(Exponential(2.0), v))
 end

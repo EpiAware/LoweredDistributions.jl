@@ -66,6 +66,16 @@ end
     # which fails inside `iterate` rather than naming the real reason.
     struct _NoMomentsDist <: ContinuousUnivariateDistribution end
     @test_throws ArgumentError lower(_NoMomentsDist())
+
+    # The error names the fix for a wrapper such as interval censoring.
+    err = try
+        lower(_NoMomentsDist())
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("underlying delay", err.msg)
     @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType)
     @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType; phases = 3)
     @test_throws ArgumentError compartment_stages(
@@ -141,8 +151,7 @@ end
 
     # The AD suite differentiates this on every backend; this main-suite guard
     # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff,
-    # which the concrete-Float64 ChainStage rate used to block outright (issue
-    # #73). The gradient must agree with the type-stable canonical lowering.
+    # which the concrete-Float64 ChainStage rate used to block outright. The gradient must agree with the type-stable canonical lowering.
     # The package's matrix exponential (AD-friendly, unlike Base `exp` on a
     # dual-valued matrix) gives the phase-type survival P(T > t) = sum(α'e^{St}).
     _mexp = LoweredDistributions._matrix_exp

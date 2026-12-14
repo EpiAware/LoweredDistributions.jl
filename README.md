@@ -10,47 +10,48 @@
 | [![cov ForwardDiff](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-forwarddiff)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-forwarddiff) | [![cov ReverseDiff](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-reversediff)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-reversediff) | [![cov Enzyme forward](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-enzyme-forward)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-enzyme-forward) | [![cov Enzyme reverse](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-enzyme-reverse)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-enzyme-reverse) | [![cov Mooncake reverse](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-mooncake-reverse)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-mooncake-reverse) | [![cov Mooncake forward](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-mooncake-forward)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-mooncake-forward) |
 <!-- badges:end -->
 
-_A distribution-lowering hub: `lower` maps a `Distributions.Distribution`
-onto a backend-agnostic dynamical-systems representation._
+_A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
 
 ## Why LoweredDistributions?
 
-- A delay distribution and a compartmental model are two views of the same
-  thing; `lower` gives you the compartmental view without hand-deriving the
-  generator each time.
-- Exact phase-type matches are used where they exist (Erlang chains,
-  two-state continuous-time Markov chains (CTMCs), Coxian and general
-  phase-type), with moment-matching as a documented fallback when no exact
-  chain exists.
-- Every lowering converges on one canonical `PhaseType(α, S)` shape, so a new
-  backend only has to consume that single interface.
-- Four backend extensions (Catalyst, SciMLBase, JumpProcesses,
-  AlgebraicPetri) share the same lowering, so switching simulation or
-  inference backend does not mean re-deriving the dynamical system.
-- A composed chain (ComposedDistributions.jl) or a convolved series
-  (ConvolvedDistributions.jl) lowers as a whole, not leaf by leaf, so a
-  multi-step delay collapses to one dynamical system too.
-- Lowering is exact where the maths allows it and explicit about the rest: a
-  shape with no meaningful lowering raises a clear error rather than a silent
-  approximation.
+- A delay distribution and a compartmental model are two views of the same thing, and `lower` gives you the compartmental view without hand-deriving the generator.
+- Exact phase-type matches are used where they exist (Erlang chains, two-state continuous-time Markov chains, Coxian and general phase-type), with moment-matching as a documented fallback.
+- Every lowering converges on one canonical `PhaseType(α, S)` shape, so a new backend only has to consume that single interface.
+- Four backend extensions (Catalyst, SciMLBase, JumpProcesses, AlgebraicPetri) share the same lowering, so switching backend does not mean re-deriving the dynamical system.
+- A composed chain (ComposedDistributions.jl) or a convolved series (ConvolvedDistributions.jl) lowers as a whole, so a multi-step delay collapses to one dynamical system.
+- Lowering is exact where the maths allows it and explicit about the rest, so a shape with no meaningful lowering raises a clear error.
 
 See the [lowering tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) for the full hierarchy, the fitting criterion, and a worked example across all four backends.
 
 ## Getting started
 
-A `Gamma(3, 1.5)` delay is exactly three exponential compartments in series, each left at rate `1/1.5`, so it lowers to an `ErlangChain`.
+A delay from onset to discharge is often several steps in series.
+Here an `Erlang`-shaped admission delay is followed by an exponential stay.
+Loading ComposedDistributions.jl lets `lower` take the whole composed tree at once.
 
 ```julia
-using LoweredDistributions, Distributions
+using LoweredDistributions, Distributions, ComposedDistributions
 
-lower(Gamma(3.0, 1.5))
+delay = sequential(Gamma(3.0, 1.5), Exponential(2.0))
+lower(delay)
 ```
 
+The result is one phase-type for the whole chain: four compartments, three for the `Gamma` step and one for the `Exponential` step.
 Every phase-type lowering converts to the canonical `PhaseType(α, S)` view, the sub-generator shape the backends consume.
 
 ```julia
-PhaseType(lower(Gamma(3.0, 1.5))).S
+PhaseType(lower(delay)).S
 ```
+
+A single delay lowers the same way.
+A `Gamma(3, 1.5)` is exactly three exponential compartments in series, each left at rate `1/1.5`, so it lowers to an `ErlangChain`.
+
+```julia
+lower(Gamma(3.0, 1.5))
+```
+
+Some leaves have no single lowering and are refused with an `ArgumentError`.
+These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
 The [tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) takes one delay through all four backends and checks each against the distribution it came from.
 See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the full walkthrough.

@@ -7,8 +7,7 @@ representation (a `LoweredDistributions.AbstractLowering`), so
 the whole composed delay structure that a downstream Catalyst / ODE / Petri /
 Jump backend can consume.
 
-Hosted here rather than in ComposedDistributions itself (the hub-owned
-decision, #22): the Spec/generator knowledge the composer methods of `lower`
+Hosted here rather than in ComposedDistributions itself: the Spec/generator knowledge the composer methods of `lower`
 need is LoweredDistributions' domain, so this extension reads ComposedDistributions'
 public composer types and reports back through `lower` rather than the other
 way round. Composition of phase-types is closed under the algebra, so the
@@ -42,7 +41,7 @@ scalar composer raises a clear error rather than a silent misrepresentation.
 module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
-    Shared, NoEvent, component_names
+    Shared, NoEvent, Uncertain, Varying, component_names
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC
@@ -98,6 +97,48 @@ end
 # The per-phase exit rate to absorption is the row shortfall of the
 # sub-generator.
 _exit(S) = [-sum(@view S[i, :]) for i in axes(S, 1)]
+
+# --- Deferred leaves: refused rather than lowered at their template ----------
+
+# An `Uncertain` leaf carries distributions over its parameters and a `Varying`
+# leaf depends on a covariate context. Neither is a single concrete delay, so
+# reading a mean off the template would lower the wrong model silently.
+"""
+    lower(d::Uncertain)
+
+Refuse to lower a leaf whose parameters are distributions.
+
+Lowering would use the template's parameter values and ignore the
+distributions, which is the wrong model.
+Collapse the leaf with `update` and lower the concrete delay instead.
+"""
+function lower(d::Uncertain)
+    throw(
+        ArgumentError(
+            "cannot lower an Uncertain leaf: its parameters are distributions, " *
+                "and lowering would silently use the template values. Collapse it " *
+                "with `update` and lower the concrete delay."
+        )
+    )
+end
+
+"""
+    lower(d::Varying)
+
+Refuse to lower a leaf that depends on a covariate context.
+
+Instantiate the leaf at a context with `instantiate` and lower the result.
+"""
+function lower(d::Varying)
+    throw(
+        ArgumentError(
+            "cannot lower a Varying leaf: it depends on a covariate context. " *
+                "Instantiate it with `instantiate(d, context)` and lower the result."
+        )
+    )
+end
+
+lower(d::Union{Uncertain, Varying}, ::Type{PhaseType}; kwargs...) = lower(d)
 
 # --- Sequential: series convolution -----------------------------------------
 

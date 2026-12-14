@@ -5,9 +5,10 @@
 # A modifier bears either dynamics (it lowers) or observation (it is refused
 # with an `ArgumentError` rather than silently approximated).
 #
-#   - Lowers: `Affine` with `shift = 0`, and `Modified` on an `Exponential`
-#     leaf under a log or identity link.
-#   - Refused: `Affine` with a shift, `Weighted`, `Transformed`, `Modified` on a
+#   - Lowers: `Affine` with `shift = 0`, `Weighted` (the weight scales a
+#     likelihood and leaves the delay unchanged, so the inner delay is lowered),
+#     and `Modified` on an `Exponential` leaf under a log or identity link.
+#   - Refused: `Affine` with a shift, `Transformed`, `Modified` on a
 #     non-Exponential leaf or under another link.
 #
 # Function owner: LoweredDistributions. Type owner: ModifiedDistributions.
@@ -70,21 +71,16 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
-# --- Weighted: a likelihood weight has no dynamics --------------------------
+# --- Weighted: a likelihood weight has no dynamics, so the inner delay lowers --------------------------
 
-function lower(d::Union{Weighted, Transformed}, ::Type{PhaseType}; kwargs...)
-    return lower(d)
-end
+lower(d::Transformed, ::Type{PhaseType}; kwargs...) = lower(d)
 
 function lower(d::Weighted)
-    throw(
-        ArgumentError(
-            "a Weighted distribution carries a likelihood weight, not dynamics: " *
-                "it rescales logpdf and has no rate-structure image, so it does not " *
-                "lower to a dynamical system. Apply the weight at inference time, " *
-                "outside the lowered model."
-        )
-    )
+    return lower(get_dist(d))
+end
+
+function lower(d::Weighted, ::Type{PhaseType}; kwargs...)
+    return lower(get_dist(d), PhaseType; kwargs...)
 end
 
 # --- Transformed: forward series ops ----------------------------------------
