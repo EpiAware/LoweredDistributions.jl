@@ -128,6 +128,73 @@ end
     @test_throws ArgumentError lower(nested)
 end
 
+@testitem "Composed extension: Compete lowers to a CTMC with one outcome per cause" begin
+    using LoweredDistributions
+    using ComposedDistributions: compete
+    using Distributions
+
+    # Two exponential causes: the race is won by the faster rate.
+    d = compete(:fast => Exponential(1.0), :slow => Exponential(4.0))
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test :fast in m.states && :slow in m.states
+    @test absorption_probability(m, :fast) ≈ 1.0 / (1.0 + 0.25)
+    @test absorption_probability(m, :slow) ≈ 0.25 / (1.0 + 0.25)
+
+    # The outcomes together are the time to the first exit, as in the phase-type.
+    pt = lower(d)
+    for t in (0.3, 1.0, 3.0)
+        total = absorption_probability(m, :fast, t) + absorption_probability(m, :slow, t)
+        @test total ≈ 1 - sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+    end
+
+    # Multi-phase causes race through their joint phases.
+    g = compete(:a => Gamma(3.0, 1.0), :b => Exponential(2.0))
+    mg = lower(g, CTMC)
+    @test absorption_probability(mg, :a) + absorption_probability(mg, :b) ≈ 1
+    @test 0 < absorption_probability(mg, :a) < 1
+    # A hyperexponential cause needs the initial distribution over its phases.
+    h = compete(:h => Gamma(0.5, 1.0), :e => Exponential(1.0))
+    mh = lower(h, CTMC)
+    @test sum(mh.init) ≈ 1
+    @test absorption_probability(mh, :h) + absorption_probability(mh, :e) ≈ 1
+end
+
+@testitem "Composed extension: Resolve lowers to a CTMC with one outcome per branch" begin
+    using LoweredDistributions
+    using ComposedDistributions: resolve
+    using Distributions
+
+    d = resolve(:ok => (Gamma(2.0, 1.0), 0.7), :bad => (Exponential(3.0), 0.3))
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test absorption_probability(m, :ok) ≈ 0.7
+    @test absorption_probability(m, :bad) ≈ 0.3
+    @test sum(m.init) ≈ 1
+
+    # The outcomes together match the mixture phase-type.
+    pt = lower(d)
+    for t in (0.5, 2.0)
+        total = absorption_probability(m, :ok, t) + absorption_probability(m, :bad, t)
+        @test total ≈ 1 - sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+    end
+end
+
+@testitem "Composed extension: a no-event branch becomes an absorbing outcome" begin
+    using LoweredDistributions
+    using ComposedDistributions: resolve, NoEvent
+    using Distributions
+
+    # The phase-type refuses a no-event branch; the labelled CTMC keeps it.
+    d = resolve(:event => (Exponential(2.0), 0.4), :none => (NoEvent(), 0.6))
+    @test_throws ArgumentError lower(d)
+    m = lower(d, CTMC)
+    @test absorption_probability(m, :none) ≈ 0.6
+    @test absorption_probability(m, :event) ≈ 0.4
+    @test absorption_probability(m, :none, 0.0) ≈ 0.6
+    @test absorption_probability(m, :event, 1.0e3) ≈ 0.4
+end
+
 @testitem "Composed extension: Uncertain and Varying leaves are refused" begin
     using LoweredDistributions
     using ComposedDistributions: uncertain, varying, sequential, compete

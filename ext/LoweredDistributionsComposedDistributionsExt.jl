@@ -185,6 +185,103 @@ function _series((αa, Sa), (αb, Sb))
     return (α, S)
 end
 
+# --- Labelled outcomes: a CTMC with one absorbing state per cause -----------
+
+# `lower(d)` merges every cause of a `Compete` or `Resolve` into one
+# absorbing state, so which cause fired is lost. Lowering to a `CTMC` keeps
+# one absorbing state per cause, named after it, so
+# `absorption_probability(m, :cause)` reads the answer off by name.
+
+"""
+    lower(d::Compete, ::Type{CTMC})
+
+Lower a race between causes to a `CTMC` with one absorbing state per cause.
+
+The transient states are the joint phases of all the causes, and the first
+cause to exit decides which absorbing state the chain ends in.
+Absorbing states are named after the causes.
+"""
+function lower(d::Compete, ::Type{CTMC})
+    names = collect(component_names(d))
+    pairs = map(_canonical, d.delays)
+    ks = map(p -> length(first(p)), pairs)
+    m = length(pairs)
+    T = _promoted(map(_pair_eltype, pairs)...)
+    joint = vec(collect(Iterators.product(map(k -> 1:k, ks)...)))
+    row = Dict(idx => r for (r, idx) in enumerate(joint))
+    nt = length(joint)
+    n = nt + m
+    Q = zeros(T, n, n)
+    init = zeros(T, n)
+    for (r, idx) in enumerate(joint)
+        init[r] = prod(pairs[c][1][idx[c]] for c in 1:m)
+        for c in 1:m
+            S = pairs[c][2]
+            i = idx[c]
+            for jp in 1:ks[c]
+                jp == i && continue
+                S[i, jp] > 0 || continue
+                moved = Base.setindex(idx, jp, c)
+                Q[r, row[moved]] += S[i, jp]
+            end
+            Q[r, nt + c] += _exit(S)[i]
+        end
+        Q[r, r] = -sum(Q[r, :])
+    end
+    states = (
+        [Symbol("p", join(idx, "_")) for idx in joint]...,
+        Symbol.(names)...,
+    )
+    return CTMC(states, Q, init)
+end
+
+"""
+    lower(d::Resolve, ::Type{CTMC})
+
+Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per
+outcome.
+
+The chain starts in outcome `k`'s phases with probability `branch_probs[k]`,
+and ends in the absorbing state named after that outcome.
+A no-event outcome starts, and stays, in its absorbing state.
+"""
+function lower(d::Resolve, ::Type{CTMC})
+    names = collect(component_names(d))
+    weights = collect(float.(d.branch_probs))
+    pairs = [x isa NoEvent ? nothing : _canonical(x) for x in d.delays]
+    m = length(pairs)
+    T = _promoted(typeof(first(weights)), map(p -> p === nothing ? Float64 : _pair_eltype(p), pairs)...)
+    ks = [p === nothing ? 0 : length(first(p)) for p in pairs]
+    offsets = cumsum([0; ks])
+    nt = last(offsets)
+    n = nt + m
+    Q = zeros(T, n, n)
+    init = zeros(T, n)
+    for c in 1:m
+        if pairs[c] === nothing
+            init[nt + c] = weights[c]
+            continue
+        end
+        α, S = pairs[c]
+        ex = _exit(S)
+        for i in 1:ks[c]
+            r = offsets[c] + i
+            init[r] = weights[c] * α[i]
+            for jp in 1:ks[c]
+                jp == i && continue
+                S[i, jp] > 0 && (Q[r, offsets[c] + jp] += S[i, jp])
+            end
+            Q[r, nt + c] += ex[i]
+            Q[r, r] = -sum(Q[r, :])
+        end
+    end
+    states = (
+        [Symbol(names[c], "_", i) for c in 1:m for i in 1:ks[c]]...,
+        Symbol.(names)...,
+    )
+    return CTMC(states, Q, init)
+end
+
 # --- Resolve: hyper-phase-type mixture --------------------------------------
 
 """
