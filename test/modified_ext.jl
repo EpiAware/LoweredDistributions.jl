@@ -179,16 +179,18 @@ end
     )
 end
 
-@testitem "Modified extension: gate, piecewise and defective effects are refused" begin
+@testitem "Modified extension: a piecewise effect has no PhaseType form; defective effects are refused" begin
     using LoweredDistributions
     using ModifiedDistributions: gate, modify, piecewise_effect
     using Distributions
 
-    # A time-varying (piecewise) effect has no time-homogeneous image.
-    @test_throws ArgumentError lower(gate(Exponential(2.0), 1.0, 3.0))
+    # A time-varying (piecewise) effect has no time-homogeneous image, so it
+    # lowers to a PiecewiseCTMC and refuses the PhaseType form.
+    @test lower(gate(Exponential(2.0), 1.0, 3.0)) isa PiecewiseCTMC
     @test_throws ArgumentError lower(gate(Exponential(2.0), 1.0, 3.0), PhaseType)
     pe = piecewise_effect(; breaks = [1.0], multipliers = [0.5, 2.0])
-    @test_throws ArgumentError lower(modify(Exponential(2.0), pe))
+    @test lower(modify(Exponential(2.0), pe)) isa PiecewiseCTMC
+    @test_throws ArgumentError lower(modify(Exponential(2.0), pe), PhaseType)
 
     # A negative additive effect that stops the hazard is a defective law.
     @test_throws ArgumentError lower(
@@ -197,4 +199,34 @@ end
     @test_throws ArgumentError lower(
         modify(Exponential(2.0), -1.0; link = identity), PhaseType
     )
+end
+
+@testitem "Modified extension: a piecewise hazard on an Exponential lowers to a PiecewiseCTMC" begin
+    using LoweredDistributions, Distributions
+    using ModifiedDistributions: modify, piecewise_effect, gate
+
+    d = modify(Exponential(1.0), piecewise_effect(; breaks = [1.0, 3.0], multipliers = [1.0, 2.0, 0.5]))
+    m = lower(d)
+    @test m isa PiecewiseCTMC
+    @test m.multipliers == [1.0, 2.0, 0.5]
+    for t in (0.5, 1.0, 2.0, 5.0)
+        @test absorption_probability(m, :absorbed, t) ≈ cdf(d, t)
+    end
+
+    # A gate is a piecewise hazard that switches off: the mass left in the
+    # transient state is the defective part.
+    g = lower(gate(Exponential(2.0), 1.0, 4.0))
+    @test g isa PiecewiseCTMC
+    @test absorption_probability(g, :absorbed, 10.0) ≈ cdf(gate(Exponential(2.0), 1.0, 4.0), 10.0)
+
+    # Another base is refused, with the reason.
+    w = modify(Gamma(2.0, 1.0), piecewise_effect(; breaks = [1.0], multipliers = [1.0, 2.0]))
+    err = try
+        lower(w)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("time scale", err.msg)
 end

@@ -90,6 +90,7 @@ include("final_size.jl")
 include("update.jl")
 include("reaction_compartments.jl")
 include("generator.jl")
+include("piecewise.jl")
 include("ode.jl")
 include("petri.jl")
 include("jump.jl")
@@ -98,6 +99,7 @@ export lower
 export ChainStage, compartment_stages
 export ErlangChain, Coxian, PhaseType
 export subgenerator, initial_distribution
+export PiecewiseCTMC
 export CTMC, ctmc, transition_probability, state_index, absorption_probability
 export PhaseTypeDist, lowering_to_distribution, MatrixExponential
 export final_size
