@@ -1,0 +1,66 @@
+# LoweredDistributions.jl
+
+> _A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+
+Base URL: https://lowereddistributions.epiaware.org/dev/
+
+Repository: https://github.com/EpiAware/LoweredDistributions.jl. Load only the individual `.md` pages needed for your task, or query live installed docstrings with `@doc LoweredDistributions.<symbol>`.
+
+### Public API
+
+Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc LoweredDistributions.<symbol>`.
+
+- `AbstractChainTrick`: Phase-type branch of `AbstractLowering`.
+- `AbstractLowering`: Root of the distribution-lowering hierarchy.
+- `CTMC`: A continuous-time Markov chain generator over states.
+- `ChainStage`: A single Erlang stage of a linear-chain delay representation.
+- `Coxian`: A Coxian phase-type: `stages` exponential phases visited in order, each absorbing with probability `1 - probs[i]` instead of continuing to phase `i + 1` (`probs[end]` is ignored — the last phase always absorbs on exit).
+- `ErlangChain`: An exact or moment-matched Erlang chain: `compartment_stages` wrapped as an `AbstractChainTrick`.
+- `PhaseType`: A general phase-type distribution: an initial distribution `α` over transient phases plus a sub-generator `S` (the absorbing continuous-time Markov chain of a finite mixture / chain of exponential phases).
+- `compartment_stages`: Lower a delay distribution to its compartment-stage structure.
+- `ctmc`: Build a `CTMC` from `from => (to => rate, ...)` transition-rate specs.
+- `jump_problem`: Build a `JumpProcesses.JumpProblem` that exactly simulates a single individual jumping between `m`'s states at its generator rates (a Gillespie/Doob sample path of the underlying continuous-time Markov chain).
+- `linear_chain_reactions`: Build the Catalyst reactions threading `from`, through one species per phase of `chain` (or `lower(dist)`), to `to`.
+- `lower`: Lower a `Distribution` to a backend-agnostic dynamical-systems representation (an `AbstractLowering`).
+- `ode_problem`: Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a `SciMLBase.ODEProblem`, ready to `solve` with any OrdinaryDiffEq-compatible algorithm.
+- `parameters`: The continuous parameters of a lowered object as a `NamedTuple`, its structure held fixed.
+- `petri_net`: Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space generator, plus the name-indexed rate and initial-condition `Dict`s `AlgebraicPetri.vectorfield`'s own mass-action ODE function needs (it indexes `u`/`p` by species/transition name, not position).
+- `phase_type`: Adaptively fit a phase-type representation to `d` by matching its first two moments.
+- `reaction_system`: Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the `from` and `to` species — `linear_chain_reactions` wrapped into a complete model, ready for the Catalyst/ModelingToolkit ODE, SDE, or jump conversion.
+- `state_index`: The index of state `s` in `m.states`, or `nothing` if `s` is not present.
+- `transition_probability`: The transition-probability matrix `P(t) = exp(Q t)` of a `CTMC` over a time gap `t`.
+- `update`: Rebuild a lowered object with new continuous `params`, preserving its structure (phase count, transition topology, state set).
+
+## Overview
+
+- [Home](index.md): _A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+- [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
+
+## Tutorials
+
+- [Overview](tutorials/index.md): `LoweredDistributions` maps a delay distribution onto the dynamical system it is equivalent to.
+- [Lowering a distribution to a dynamical system](tutorials/lowering-backends.md): A delay distribution and a compartmental model are two views of the same thing.
+- [SciMLBase: the ODE view](tutorials/backend-sciml.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
+- [Catalyst: reaction networks](tutorials/backend-catalyst.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
+- [JumpProcesses: stochastic simulation](tutorials/backend-jump.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
+- [AlgebraicPetri: Petri nets](tutorials/backend-petri.md): `petri_net` returns a `LabelledPetriNet` alongside the name-indexed rate and initial-condition `Dict`s that AlgebraicPetri's own `vectorfield` needs (it indexes by species and transition name, not by position).
+- [Composing delays](tutorials/composing-delays.md): The [lowering overview](/tutorials/lowering-backends#lowering-backends) and the per-backend pages each lowered a single `Distributions.Distribution`.
+- [Fitting under AD (Turing)](tutorials/fitting-ad-stable.md): To fit a lowered delay inside a gradient-based sampler (Turing, say), the lowering has to be differentiable.
+
+## Reference
+
+- [Public API](lib/public.md): Full public API reference for LoweredDistributions.jl.
+- [Internal API](lib/internals.md): Internal implementation documentation for LoweredDistributions.jl.
+
+## Benchmarks
+
+- [Performance over time](benchmarks/over-time.md): How `LoweredDistributions`'s benchmark suites have moved across recent revisions: an overall summary across the package first, then one section per suite.
+- [AD comparison](benchmarks/ad-comparison.md): What each AD backend costs on LoweredDistributions.jl's shared AD scenario set.
+
+## Development
+
+- [Overview](developer/index.md): This page is for anyone working on `LoweredDistributions` itself.
+- [Contributing](developer/contributing.md): This page is for anyone opening an issue or pull request on `LoweredDistributions`.
+- [Extending LoweredDistributions](developer/extending.md): There are two different ways to extend the package: giving a distribution family its own exact lowering, and adding a new backend.
+- [Release process](developer/release-process.md): This page is for maintainers releasing a new version of `LoweredDistributions`.
+
