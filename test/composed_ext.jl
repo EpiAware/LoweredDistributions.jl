@@ -223,3 +223,34 @@ end
     )
     @test_throws ArgumentError lower(sequential(Exponential(2.0), v), PhaseType)
 end
+
+@testitem "A Sequential with a thinned leaf lowers to a CTMC with a shared sink" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using ModifiedDistributions: thin
+
+    # A plain sequential is unchanged: a phase type with no sink.
+    @test lower(sequential(Exponential(2.0), Gamma(2.0, 1.0))) isa PhaseType
+
+    # A thinned first step: the event happens with probability 0.8.
+    m = lower(sequential(thin(Exponential(2.0), 0.8), Gamma(2.0, 1.0)))
+    @test m isa CTMC
+    @test absorption_probability(m, :noevent) ≈ 0.2
+    d = lowering_to_distribution(m)
+    @test d.occurrence ≈ 0.8
+    @test mean(d) ≈ 2.0 + 2.0
+
+    # A thinned later step, and two thinned steps multiply.
+    m2 = lower(sequential(Exponential(2.0), thin(Gamma(2.0, 1.0), 0.5)))
+    @test absorption_probability(m2, :noevent) ≈ 0.5
+    @test mean(lowering_to_distribution(m2)) ≈ 2.0 + 2.0
+    m3 = lower(sequential(thin(Exponential(2.0), 0.8), thin(Gamma(2.0, 1.0), 0.5)))
+    @test absorption_probability(m3, :noevent) ≈ 0.6
+    @test absorption_probability(m3, :absorbed) ≈ 0.4
+
+    # The event time is the plain convolution given that it happens.
+    plain = lowering_to_distribution(lower(sequential(Exponential(2.0), Gamma(2.0, 1.0))))
+    d3 = lowering_to_distribution(m3)
+    for t in (0.5, 2.0, 8.0)
+        @test cdf(d3, t) ≈ 0.4 * cdf(plain, t)
+    end
+end

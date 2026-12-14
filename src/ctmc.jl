@@ -444,6 +444,26 @@ function _thinned(m::CTMC, p::Real)
     return CTMC(m.states, m.Q, init)
 end
 
+# The inverse of `_thinned`: a chain with a `:noevent` sink read as the phase
+# type of the delay given that the event occurs, and the probability it occurs.
+# Only a start-time split into the sink is a delay; a transient state leaking
+# into it is not.
+function _split_noevent(m::CTMC)
+    sink = state_index(m, :noevent)
+    keep = [i for i in eachindex(m.states) if i != sink]
+    any(>(0), m.Q[keep, sink]) && throw(
+        ArgumentError(
+            "a transient state leaks into :noevent, so the delay is not a " *
+                "defective phase-type; only a start-time split into :noevent is."
+        )
+    )
+    init = m.init === nothing ? _onehot(eltype(m.Q), length(m.states), 1) : m.init
+    occurrence = sum(init[keep])
+    occurrence > 0 || throw(ArgumentError("the event never occurs, so there is no delay"))
+    inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
+    return PhaseType(inner), occurrence
+end
+
 function Base.show(io::IO, m::CTMC)
     print(io, "CTMC(", length(m.states), " states)")
     return nothing

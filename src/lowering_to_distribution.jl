@@ -225,18 +225,7 @@ end
 function lowering_to_distribution(m::CTMC)
     sink = state_index(m, :noevent)
     sink === nothing && return lowering_to_distribution(PhaseType(m))
-    keep = [i for i in eachindex(m.states) if i != sink]
-    any(>(0), m.Q[keep, sink]) && throw(
-        ArgumentError(
-            "a transient state leaks into :noevent, so the delay is not a " *
-                "defective phase-type; only a start-time split into :noevent is."
-        )
-    )
-    init = m.init === nothing ? _onehot(eltype(m.Q), length(m.states), 1) : m.init
-    occurrence = sum(init[keep])
-    occurrence > 0 || throw(ArgumentError("the event never occurs, so there is no delay"))
-    inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
-    pt = PhaseType(inner)
+    pt, occurrence = _split_noevent(m)
     return occurrence ≈ 1 ? lowering_to_distribution(pt) : PhaseTypeDist(pt, occurrence)
 end
 
