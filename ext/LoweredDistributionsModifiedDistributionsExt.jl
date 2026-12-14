@@ -71,7 +71,7 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
-# --- Weighted: a likelihood weight has no dynamics, so the inner delay lowers --------------------------
+# --- Weighted: no dynamics, so the inner delay lowers --- --------------------------
 
 lower(d::Transformed, ::Type{PhaseType}; kwargs...) = lower(d)
 

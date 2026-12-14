@@ -19,16 +19,11 @@ using CensoredDistributions: IntervalCensored, PrimaryCensored, get_dist
 
 const _Censored = Union{IntervalCensored, PrimaryCensored}
 
-"""
-    lower(d::Union{IntervalCensored, PrimaryCensored})
-
-Lower the delay inside a censored distribution, dropping the censoring.
-
-The censoring describes how the delay is observed, not how it unfolds, so the
-phase-type or chain of the inner delay is returned.
-"""
+"Lower the delay inside a censored distribution, dropping the censoring."
 lower(d::_Censored) = lower(get_dist(d))
 
-lower(d::_Censored, ::Type{PhaseType}; kwargs...) = lower(get_dist(d), PhaseType; kwargs...)
+function lower(d::_Censored, ::Type{PhaseType}; kwargs...)
+    return lower(get_dist(d), PhaseType; kwargs...)
+end
 
 end # module

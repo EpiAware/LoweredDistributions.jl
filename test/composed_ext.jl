@@ -130,7 +130,7 @@ end
 
 @testitem "Composed extension: Uncertain and Varying leaves are refused" begin
     using LoweredDistributions
-    using ComposedDistributions: uncertain, varying, sequential
+    using ComposedDistributions: uncertain, varying, sequential, compete
     using Distributions
 
     # An uncertain leaf would lower at its template values and ignore the
@@ -145,4 +145,14 @@ end
     @test_throws ArgumentError lower(v)
     @test_throws ArgumentError lower(v, PhaseType)
     @test_throws ArgumentError lower(sequential(Exponential(2.0), v))
+
+    # A tree holding one is refused under PhaseType as well, rather than
+    # moment-matched at the template values.
+    @test_throws ArgumentError lower(
+        sequential(u, Exponential(2.0)), PhaseType; phases = 3
+    )
+    @test_throws ArgumentError lower(
+        compete(:a => Exponential(1.0), :b => u), PhaseType
+    )
+    @test_throws ArgumentError lower(sequential(Exponential(2.0), v), PhaseType)
 end
