@@ -104,3 +104,41 @@ end
     )
     @test all(isfinite, g) && any(!=(0), g)
 end
+
+@testitem "absorption_probability reads outcomes off by name" begin
+    using LoweredDistributions
+
+    m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
+
+    # Long run: the competing rates split the mass.
+    @test absorption_probability(m, :recovered) ≈ 0.75
+    @test absorption_probability(m, :failed) ≈ 0.25
+
+    # At a time, it matches the transition matrix entry.
+    P = transition_probability(m, 5.0)
+    @test absorption_probability(m, :recovered, 5.0) ≈
+        P[state_index(m, :active), state_index(m, :recovered)]
+    @test absorption_probability(m, :recovered, 0.0) == 0
+    @test absorption_probability(m, :recovered, 1.0e3) ≈ 0.75
+
+    # A chain with a transient detour and a chosen start state.
+    n = ctmc(
+        :a => (:b => 1.0),
+        :b => (:a => 0.5, :win => 1.0, :lose => 0.5),
+    )
+    @test absorption_probability(n, :win) + absorption_probability(n, :lose) ≈ 1
+    @test absorption_probability(n, :win; from = :b) ≈
+        absorption_probability(n, :win, 1.0e3; from = :b)
+    @test absorption_probability(n, :win; from = :win) == 1
+    @test absorption_probability(n, :win; from = :lose) == 0
+
+    # Refusals: not a state, not absorbing, bad horizon.
+    @test_throws ArgumentError absorption_probability(m, :nowhere)
+    @test_throws ArgumentError absorption_probability(n, :a)
+    @test_throws ArgumentError absorption_probability(m, :recovered; from = :nowhere)
+    @test_throws ArgumentError absorption_probability(m, :recovered, -1.0)
+
+    # A closed class never absorbs, so the long-run form refuses.
+    k = ctmc(:a => (:b => 1.0), :b => (:a => 1.0), :d => (:e => 1.0))
+    @test_throws ArgumentError absorption_probability(k, :e; from = :a)
+end

@@ -245,6 +245,105 @@ function transition_probability(m::CTMC, t::Real)
     return _matrix_exp(m.Q .* t)
 end
 
+# The indices of the absorbing states: those whose generator row is zero.
+function _absorbing_states(m::CTMC)
+    n = length(m.states)
+    return [i for i in 1:n if all(j -> abs(m.Q[i, j]) <= 1.0e-12, 1:n)]
+end
+
+function _state_index(m::CTMC, s::Symbol, role::String)
+    i = state_index(m, s)
+    i === nothing && throw(
+        ArgumentError("$role `:$s` is not a state of this CTMC; states are $(m.states)")
+    )
+    return i
+end
+
+"""
+    absorption_probability(m::CTMC, outcome::Symbol, t::Real; from = first(m.states))
+    absorption_probability(m::CTMC, outcome::Symbol; from = first(m.states))
+
+The probability that the chain, started in state `from`, is absorbed in the
+named `outcome` state by time `t`, or eventually when `t` is omitted.
+
+`outcome` must name an absorbing state, one with no outgoing transitions.
+Read it off by name instead of indexing the transition matrix by hand.
+The long-run form solves the absorption probabilities of the transient states
+directly, and assumes absorption is certain from `from`.
+
+# Arguments
+
+  - `m`: the chain.
+  - `outcome`: the name of an absorbing state.
+  - `t`: the time horizon (non-negative). Omit it for the long-run probability.
+  - `from`: the starting state. The first state by default.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions
+
+m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
+p = absorption_probability(m, :recovered)  # the long-run share, 0.3 / (0.3 + 0.1)
+isapprox(p, 0.75)
+
+# output
+
+true
+```
+
+# See also
+
+  - [`transition_probability`](@ref): the full transition matrix at a time.
+  - [`state_index`](@ref): the row and column of a named state.
+"""
+function absorption_probability(
+        m::CTMC, outcome::Symbol, t::Real; from::Symbol = first(m.states)
+    )
+    t >= 0 || throw(ArgumentError("the time horizon must be non-negative; got $t"))
+    i = _state_index(m, from, "the start state")
+    j = _checked_outcome(m, outcome)
+    return transition_probability(m, t)[i, j]
+end
+
+function absorption_probability(
+        m::CTMC, outcome::Symbol; from::Symbol = first(m.states)
+    )
+    i = _state_index(m, from, "the start state")
+    j = _checked_outcome(m, outcome)
+    absorbing = _absorbing_states(m)
+    T = eltype(m.Q)
+    i == j && return one(T)
+    i in absorbing && return zero(T)
+    transient = [k for k in axes(m.Q, 1) if !(k in absorbing)]
+    A = -m.Q[transient, transient]
+    b = m.Q[transient, j]
+    x = try
+        A \ b
+    catch e
+        e isa SingularException || rethrow()
+        throw(
+            ArgumentError(
+                "the long-run absorption probability needs absorption to be certain " *
+                    "from every transient state; this chain has a closed class that " *
+                    "never absorbs. Give a time horizon `t` instead."
+            )
+        )
+    end
+    return x[findfirst(==(i), transient)]
+end
+
+function _checked_outcome(m::CTMC, outcome::Symbol)
+    j = _state_index(m, outcome, "the outcome")
+    j in _absorbing_states(m) || throw(
+        ArgumentError(
+            "the outcome `:$outcome` is not absorbing: an outcome is an absorbing " *
+                "state, one with no outgoing transitions."
+        )
+    )
+    return j
+end
+
 # `LinearAlgebra.exp` is not used because it has no method for ForwardDiff Duals
 # or ReverseDiff tracked values, which `lower` is differentiated through.
 # Matrix exponential via scaling-and-squaring with a Taylor inner series, using
@@ -311,7 +410,7 @@ and it throws here rather than returning a meaningless law.
 """
 function PhaseType(m::CTMC)
     n = length(m.states)
-    absorbing = [i for i in 1:n if all(j -> abs(m.Q[i, j]) <= 1.0e-12, 1:n)]
+    absorbing = _absorbing_states(m)
     length(absorbing) == 1 || throw(
         ArgumentError(
             "a scalar phase-type needs exactly one absorbing state; this " *

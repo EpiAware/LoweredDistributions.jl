@@ -48,7 +48,7 @@ using Distributions: Distribution, ContinuousUnivariateDistribution,
     pdf, ccdf
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
     TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-using LinearAlgebra: I
+using LinearAlgebra: I, SingularException
 using Random: AbstractRNG, randexp
 using Statistics: mean, var
 
@@ -96,7 +96,7 @@ include("jump.jl")
 export lower
 export ChainStage, compartment_stages
 export ErlangChain, Coxian, PhaseType, phase_type
-export CTMC, ctmc, transition_probability, state_index
+export CTMC, ctmc, transition_probability, state_index, absorption_probability
 export PhaseTypeDist, lowering_to_distribution
 export linear_chain_reactions, reaction_system
 export ode_problem
