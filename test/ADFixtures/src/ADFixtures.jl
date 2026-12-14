@@ -18,22 +18,13 @@
 #     clean on every backend.
 #   - `ode_survival`: differentiates a distribution's scale parameter THROUGH
 #     `lower` -> `ode_problem` -> an actual fixed-step `Tsit5` solve, back out
-#     to the survival probability at a fixed time — the wave-2 "differentiate
-#     through an ODE solve" row. Broken on every backend except ForwardDiff:
-#     `lower`/`phase_type`'s adaptive `ErlangChain`-or-`PhaseType` return type
-#     is a genuine `Union` on the differentiated path (the same class of break
-#     the locked design already registered for `Union{Dict, NamedTuple}`), on
-#     top of the `ode_survival_direct` limitation below.
-#   - `ode_survival_direct`: the identical ODE solve, but built from a
-#     hand-constructed, FIXED-type `PhaseType` (bypassing `lower`'s Union
-#     branch entirely). Still broken on every backend except ForwardDiff —
-#     this isolates a SECOND, independent limitation: differentiating an
-#     actual `OrdinaryDiffEq` `solve()` call (even fixed-step, even with a
-#     concrete input type) is the well-known naive-AD-through-an-ODE-
-#     integrator fragility that needs a proper adjoint/sensitivity method
-#     (SciMLSensitivity) for anything but forward-mode Dual propagation;
-#     out of leaf scope for this wave. Enzyme forward doesn't even error
-#     catchably here — it crashes the process (see `backend_skip_scenarios`).
+#     to the survival probability at a fixed time. Clean on every backend: the
+#     SciMLBase extension supplies the solve's adjoint (see
+#     `LoweredDistributionsSciMLBaseExt`).
+#   - `ode_survival_direct`: the identical ODE solve, built from a
+#     hand-constructed, fixed-type `PhaseType` instead of through `lower`.
+#     The solution is read with `Array(sol)`, the spelling that works for the
+#     `ODESolution` and for the array ReverseDiff returns from a solve.
 #
 #   - `adaptive_survival` / `adaptive_erlang_int` / `adaptive_erlang_noninteger`:
 #     the same survival read off one-argument `lower(dist)`, with no ODE solve
@@ -74,7 +65,7 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential
+using Distributions: Gamma, Exponential, cdf, logpdf
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
@@ -89,6 +80,8 @@ const MATRIX_EXP_DIRECT = "matrix_exp/transition_probability direct gradient"
 const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
 const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, direct)"
+const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
+const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
 const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
 const ADAPTIVE_ERLANG_NONINT = "lower(dist) adaptive Erlang survival gradient (non-integer shape)"
@@ -156,7 +149,7 @@ function _ode_survival(θ)
     chain = lower(Gamma(0.5, exp(θ[1])))
     prob = ode_problem(chain, (0.0, 5.0))
     sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
-    return sum(sol.u[end][1:2])
+    return sum(Array(sol)[1:2, end])
 end
 
 # Diagnostic twin of `_ode_survival`: the SAME fixed-step ODE solve, but
@@ -169,8 +162,19 @@ function _ode_survival_direct(θ)
     chain = LoweredDistributions.PhaseType(α, S)
     prob = ode_problem(chain, (0.0, 5.0))
     sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
-    return sum(sol.u[end][1:2])
+    return sum(Array(sol)[1:2, end])
 end
+
+# cdf and logpdf of the distribution a phase-type lowers to, through the
+# `_matrix_expm1` and `_matrix_exp_scaled` paths.
+function _phase_type_dist(θ)
+    S = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) -exp(θ[2])]
+    return LoweredDistributions.PhaseTypeDist(
+        LoweredDistributions.PhaseType([1.0, 0.0], S)
+    )
+end
+_phase_type_dist_cdf(θ) = cdf(_phase_type_dist(θ), 1.7)
+_phase_type_dist_logpdf(θ) = logpdf(_phase_type_dist(θ), 1.7)
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -375,6 +379,20 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     )
 
+    θ6 = [log(1.2), log(0.7)]
+    for (nm, fn) in (
+            (PHASE_TYPE_DIST_CDF, _phase_type_dist_cdf),
+            (PHASE_TYPE_DIST_LOGPDF, _phase_type_dist_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ6; name = nm,
+                res1 = with_reference ? _reference(fn, θ6, ()) : nothing
+            )
+        )
+    end
+
     θ5 = [log(1.5)]
     push!(
         out,
@@ -534,6 +552,10 @@ function backends()
             backend = AutoReverseDiff(compile = false),
         ),
         (
+            name = "ReverseDiff (compiled)",
+            backend = AutoReverseDiff(compile = true),
+        ),
+        (
             name = "Mooncake reverse",
             backend = AutoMooncake(config = nothing),
         ),
@@ -559,88 +581,28 @@ broken_scenario_names() = String[]
 """
     backend_broken_scenarios()
 
-Per-backend broken scenario names.
-
-[`ODE_SURVIVAL`](@ref) and [`ODE_SURVIVAL_DIRECT`](@ref) are broken on every
-backend except ForwardDiff, for two DIFFERENT, independently-diagnosed
-reasons:
-
-  - `ODE_SURVIVAL` (through `lower`): with the fixed shape `Gamma(0.5, ·)` the
-    lowering folds to a concrete `PhaseType`, so this scenario's
-    break is no longer `lower`'s dispatch — it is the same ODE-solve fragility
-    `ODE_SURVIVAL_DIRECT` isolates below. The two now differ only in how the
-    `PhaseType` is built (through `lower` vs by hand), and break identically.
-  - `ODE_SURVIVAL_DIRECT` (a hand-built, fixed-type `PhaseType`): differentiating
-    an ACTUAL `OrdinaryDiffEq` `solve()` call — even fixed-step, even with a
-    concrete input type — is the well-known "naive AD through an ODE integrator"
-    fragility that needs a proper adjoint/sensitivity method (SciMLSensitivity)
-    for anything but forward-mode Dual propagation; out of leaf scope.
-    ReverseDiff/Mooncake/Enzyme-reverse hit a `MethodError` inside ReverseDiff's
-    own nested-ForwardDiff broadcast machinery interacting with
-    `DiffEqBase.solve`'s dynamic dispatch; Enzyme forward crashes the process
-    outright (see `backend_skip_scenarios`).
-
-Both are the ODE solve, not the lowering. Differentiating
-`ode_problem(dist_lowering, tspan)` on a non-ForwardDiff backend needs
-SciMLSensitivity; that adoption is future work, tracked as a wave-3 follow-up.
-
-[`ADAPTIVE_SURVIVAL`](@ref), [`ADAPTIVE_ERLANG_INT`](@ref) and
-[`ADAPTIVE_ERLANG_NONINT`](@ref) read the survival off one-argument
-`lower(dist)` with no ODE solver near it, and are clean on every backend,
-Enzyme forward and reverse included. They are the Enzyme fix in isolation:
-`ChainStage` carries its rate's element type through to `(α, S)` (so the
-`c² ≤ 1` Erlang branch takes an AD dual), and `lower`'s hyperexponential arm
-returns a concrete `PhaseType` (so the `c² > 1` branch no longer leaks a
-`Union` into Enzyme's type analysis). Each fixes the shape, so the value branch
-is decided at compile time; a runtime-varying shape would still leave a genuine
-`Union`, which is inherent and out of scope (a discrete phase count is not
-differentiable).
-
-[`CANONICAL_ERLANG`](@ref) and [`CANONICAL_H2`](@ref) do the same survival
-through `lower(dist, PhaseType)`, which returns one concrete type on both sides
-of the `c²` branch whatever the value — so it differentiates even when the
-structural parameter is not fixed, without relying on the branch folding.
-
-[`COMPOSED_SCALAR`](@ref) and [`COMPOSED_JOINT`](@ref) are clean on every
-backend, Enzyme forward and reverse included, once the composer lowering
-promotes its `(α, S)` element type instead of casting to `Float64`.
-Neither goes near an ODE solve, so they isolate the composed lowering's
-differentiability the way the `adaptive_*` scenarios isolate the leaf
-lowering's.
+Per-backend broken scenario names. Empty for every backend: every scenario
+differentiates correctly on all seven.
 """
 function backend_broken_scenarios()
-    ode_broken = Set{String}([ODE_SURVIVAL, ODE_SURVIVAL_DIRECT])
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
-        "ReverseDiff (tape)" => copy(ode_broken),
-        "Mooncake reverse" => copy(ode_broken),
-        "Mooncake forward" => copy(ode_broken),
-        "Enzyme reverse" => copy(ode_broken),
-        "Enzyme forward" => Set{String}([ODE_SURVIVAL])
+        "ReverseDiff (tape)" => Set{String}(),
+        "ReverseDiff (compiled)" => Set{String}(),
+        "Mooncake reverse" => Set{String}(),
+        "Mooncake forward" => Set{String}(),
+        "Enzyme reverse" => Set{String}(),
+        "Enzyme forward" => Set{String}()
     )
 end
 
 """
     backend_skip_scenarios()
 
-Per-backend scenario names too unstable to run at all.
-
-[`ODE_SURVIVAL_DIRECT`](@ref) is skipped on Enzyme forward: it crashes the
-Julia process UNCATCHABLY (`signal 6`/`SIGABRT`, reproduced twice), so it
-cannot be marked `@test_broken` by running it — it must be dropped from that
-backend's run instead. The crash is a genuine upstream Enzyme compiler
-assertion failure (`GradientUtils.cpp:656: Assertion "f !=
-originalToNewFn.end()" failed`) while forward-differentiating through
-`DiffEqBase.solve`'s internal `get_concrete_problem` dynamic dispatch — not a
-bug in this package. Every other backend (ForwardDiff, ReverseDiff, both
-Mooncake modes, Enzyme reverse) differentiates this scenario correctly, so its
-gradient correctness is covered there; only Enzyme forward's own compiler
-limitation is skipped.
+Per-backend scenario names too unstable to run at all. Empty.
 """
 function backend_skip_scenarios()
-    return Dict{String, Set{String}}(
-        "Enzyme forward" => Set{String}([ODE_SURVIVAL_DIRECT])
-    )
+    return Dict{String, Set{String}}()
 end
 
 end # module ADFixtures
