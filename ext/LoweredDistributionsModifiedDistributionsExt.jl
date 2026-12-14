@@ -56,7 +56,7 @@ end
 # Divide every transition rate of a lowering by `s > 0` (stretch holding times
 # by `s`). Each concrete representation keeps its type so a downstream backend
 # (e.g. the Catalyst reaction-network bridge) still sees the same structure.
-_rescale_rates(l::CTMC, s::Real) = CTMC(l.states, l.Q ./ s)
+_rescale_rates(l::CTMC, s::Real) = CTMC(l.states, l.Q ./ s, l.init)
 
 function _rescale_rates(l::ErlangChain, s::Real)
     return ErlangChain(

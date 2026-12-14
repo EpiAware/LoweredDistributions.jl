@@ -13,7 +13,11 @@
 # already has. That is what lets `ode_problem` treat every AbstractLowering
 # uniformly.
 
-_generator(m::CTMC) = (Q = m.Q, u0 = _onehot(eltype(m.Q), length(m.states), 1))
+function _generator(m::CTMC)
+    T = eltype(m.Q)
+    u0 = m.init === nothing ? _onehot(T, length(m.states), 1) : T.(m.init)
+    return (Q = m.Q, u0 = u0)
+end
 
 function _generator(m::AbstractChainTrick)
     pt = PhaseType(m)
