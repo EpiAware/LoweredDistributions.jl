@@ -68,7 +68,7 @@ function Distributions.logpdf(d::PhaseTypeDist, t::Real)
     t < 0 && return oftype(float(t), -Inf)
     E, logscale = _matrix_exp_scaled(d.pt.S .* t)
     dens = only(transpose(d.pt.α) * E * _exit_rates(d.pt))
-    return log(dens) + logscale
+    return log(d.occurrence) + log(dens) + logscale
 end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
@@ -80,7 +80,7 @@ end
 # `1 - ccdf` would lose the left tail, so the cdf sums `-(exp(S t) - I)` directly.
 function Distributions.cdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    return -sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
+    return -d.occurrence * sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
 end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
