@@ -80,6 +80,11 @@ end
 # support, and dies with a `MethodError` naming `iterate` — a symptom, not a
 # reason. Catching the `MethodError` here and naming the actual reason keeps
 # that internal detail out of the caller's error.
+# A wrapper such as censoring has no moments of its own, and lowering it would
+# silently change the delay, so the error names the fix instead.
+const _NO_MOMENTS_HINT = "A wrapper such as interval censoring has no " *
+    "moments: lower the underlying delay (for example `get_dist(d)`) instead."
+
 function _read_mean(d, caller::String)
     try
         return mean(d)
@@ -88,7 +93,8 @@ function _read_mean(d, caller::String)
         throw(
             ArgumentError(
                 "$caller needs a distribution with a defined mean; " *
-                    "$(typeof(d)) does not define one."
+                    "$(typeof(d)) does not define one. " *
+                    _NO_MOMENTS_HINT
             )
         )
     end
@@ -102,7 +108,8 @@ function _read_moments(d, caller::String)
         throw(
             ArgumentError(
                 "$caller needs a distribution with a defined mean and " *
-                    "variance; $(typeof(d)) does not define both."
+                    "variance; $(typeof(d)) does not define both. " *
+                    _NO_MOMENTS_HINT
             )
         )
     end

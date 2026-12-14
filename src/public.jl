@@ -10,5 +10,5 @@ public AbstractLowering, AbstractChainTrick
 
 # The refit verbs. Not exported: `parameters` clashes with
 # ModelingToolkitBase's, and ComposedDistributions made the same call for its
-# own `update` (CD#221). Callers qualify.
+# own `update`. Callers qualify.
 public update, parameters
