@@ -44,8 +44,7 @@ module LoweredDistributions
 import Distributions
 import Statistics
 using Distributions: Distribution, ContinuousUnivariateDistribution,
-    Exponential, Gamma, LogNormal, Normal, Truncated, scale, shape,
-    pdf, ccdf
+    Exponential, Gamma, LogNormal, Normal, Truncated, scale, shape
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
     TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using LinearAlgebra: I, SingularException

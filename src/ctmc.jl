@@ -474,6 +474,57 @@ function _matrix_exp(A::AbstractMatrix)
     return E
 end
 
+
+# `exp(A) - I` without the cancellation of subtracting the identity: the Taylor
+# series starts at the linear term, and each squaring uses
+# `expm1(2B) = 2 expm1(B) + expm1(B)^2`. This keeps the left tail of a
+# phase-type cdf accurate, where `1 - ccdf` would lose every digit.
+function _matrix_expm1(A::AbstractMatrix)
+    n = size(A, 1)
+    T = promote_type(eltype(A), Float64)
+    nrm = maximum(sum(abs, A; dims = 2))
+    s = max(0, ceil(Int, log2(nrm + eps())))
+    B = A ./ (2^s)
+    term = Matrix{T}(I, n, n)
+    M = zeros(T, n, n)
+    for k in 1:30
+        term = (term * B) ./ k
+        M = M .+ term
+        maximum(abs, term) < 1.0e-17 && break
+    end
+    for _ in 1:s
+        M = 2 .* M .+ M * M
+    end
+    return M
+end
+
+# `exp(A)` as `(E, logscale)` with `exp(A) = E * exp(logscale)` and
+# `maximum(abs, E) = 1`, rescaling after each squaring so a large time does not
+# underflow before its logarithm is taken.
+function _matrix_exp_scaled(A::AbstractMatrix)
+    n = size(A, 1)
+    T = promote_type(eltype(A), Float64)
+    nrm = maximum(sum(abs, A; dims = 2))
+    s = max(0, ceil(Int, log2(nrm + eps())))
+    B = A ./ (2^s)
+    E = Matrix{T}(I, n, n)
+    term = Matrix{T}(I, n, n)
+    for k in 1:30
+        term = (term * B) ./ k
+        E = E .+ term
+        maximum(abs, term) < 1.0e-15 && break
+    end
+    logscale = zero(T)
+    for _ in 1:s
+        E = E * E
+        logscale = 2 * logscale
+        c = maximum(abs, E)
+        E = E ./ c
+        logscale = logscale + log(c)
+    end
+    return E, logscale
+end
+
 function Base.show(io::IO, m::CTMC)
     print(io, "CTMC(", length(m.states), " states)")
     return nothing

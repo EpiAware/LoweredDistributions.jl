@@ -160,6 +160,10 @@ end
     @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (nowhere = 1.0,))
     @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 0.5,))
     @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 1.5, b = -0.5))
+    # Built directly, the vector must match the number of states.
+    Q = [-1.0 1.0; 0.0 0.0]
+    @test_throws ArgumentError CTMC((:a, :b), Q, [1.0])
+    @test CTMC((:a, :b), Q, [0.5, 0.5]).init == [0.5, 0.5]
 
     # It is part of the model: equality, update and the backends see it.
     @test m != ctmc(:a => (:b => 1.0), :c => (:b => 2.0))
