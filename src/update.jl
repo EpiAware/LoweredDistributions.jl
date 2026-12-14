@@ -26,6 +26,8 @@ The keys are per lowered type:
     existing (structurally present) off-diagonal rates only, in row-major order.
   - [`PhaseType`](@ref): `(; α, S)` — the raw initial distribution and
     sub-generator entries.
+  - [`PhaseTypeDist`](@ref): the keys of its `PhaseType`; the occurrence
+    probability is held fixed.
 
 # Arguments
 
@@ -154,6 +156,12 @@ function update(p::PhaseType, x::AbstractVector)
     S = reshape(x[(k + 1):(k + k * k)], k, k)
     return PhaseType(α, S)
 end
+
+# --- PhaseTypeDist: its phase type, with the occurrence held fixed -----------
+
+parameters(d::PhaseTypeDist) = parameters(d.pt)
+
+update(d::PhaseTypeDist, params) = PhaseTypeDist(update(d.pt, params), d.occurrence)
 
 # --- CTMC: existing off-diagonal transition rates, row-major -----------------
 

@@ -13,10 +13,9 @@ Two branches populate the hierarchy:
     canonical `PhaseType(α, S)` view;
   - the memoryless generator, [`CTMC`](@ref), built with [`ctmc`](@ref).
 
-[`lower`](@ref) dispatches a `Distribution` to one of these; [`phase_type`](@ref)
-is the adaptive two-moment fit ([`ErlangChain`](@ref) for `c² ≤ 1`,
-[`PhaseType`](@ref) for `c² > 1`) `lower` uses for anything without an exact
-lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
+[`lower`](@ref) dispatches a `Distribution` to one of these, matching the first
+two moments ([`ErlangChain`](@ref) for `c² ≤ 1`, [`PhaseType`](@ref) for
+`c² > 1`) for anything without an exact lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
 into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 [`linear_chain_reactions`](@ref), or a full `ReactionSystem` via
 [`reaction_system`](@ref)), SciMLBase.jl (the linear forward-Kolmogorov
@@ -97,7 +96,7 @@ include("jump.jl")
 
 export lower
 export ChainStage, compartment_stages
-export ErlangChain, Coxian, PhaseType, phase_type
+export ErlangChain, Coxian, PhaseType
 export subgenerator, initial_distribution
 export CTMC, ctmc, transition_probability, state_index, absorption_probability
 export PhaseTypeDist, lowering_to_distribution, MatrixExponential

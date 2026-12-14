@@ -25,7 +25,7 @@ guaranteed to reach the absorbing state, and the time it first does so is one
 exact draw from the `Distribution` that `m` lowers. This does NOT hold for an
 arbitrary `m`: a hand-built [`ctmc`](@ref) need not have an absorbing state at
 all (the simulation then just runs until `tspan` ends), and a `PhaseType` with
-a genuine mixture `α` (e.g. from [`phase_type`](@ref)'s hyperexponential fit)
+a genuine mixture `α` (e.g. from [`lower`](@ref)'s hyperexponential fit)
 has no single deterministic starting state to default from — an explicit `u0`
 there fixes the simulation to start from that one state, giving a draw from
 the distribution *conditional on that starting phase*, not from the mixture
@@ -47,7 +47,7 @@ lives in the `LoweredDistributionsJumpProcessesExt` package extension.
     Defaults to a single individual in the first state, which is what every
     [`ErlangChain`](@ref)/[`Coxian`](@ref)/[`CTMC`](@ref) lowering starts
     from; a general [`PhaseType`](@ref) with a mixture initial distribution
-    `α` (e.g. from [`phase_type`](@ref)'s hyperexponential fit) has no single
+    `α` (e.g. from [`lower`](@ref)'s hyperexponential fit) has no single
     deterministic starting state, so it needs an explicit `u0` here — see
     "Distributional interpretation" above for what that `u0` does and does
     not guarantee.

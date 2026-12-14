@@ -185,7 +185,7 @@ end
     @test var(het_dist) ≈ 1 / 4 + 2 / 1
 
     # A degenerate CTMC with only an absorbing state has no transient phases.
-    @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1)))
+    @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1), nothing))
 end
 
 @testitem "A defective PhaseTypeDist carries its occurrence probability" begin
@@ -224,7 +224,7 @@ end
     using LoweredDistributions, Distributions
 
     # A single exponential phase has closed forms to compare against.
-    pd = PhaseTypeDist(PhaseType(lower(Exponential(2.0))))
+    pd = PhaseTypeDist(PhaseType(lower(Exponential(2.0))), 1.0)
 
     # The left tail: `1 - ccdf` would return 0 or lose most digits here.
     for t in (1.0e-12, 1.0e-8, 1.0e-4)
@@ -241,7 +241,7 @@ end
 
     # A multi-phase law agrees with the Gamma it was built from. Its cdf at tiny
     # times is a small difference of large terms, so it is checked from 1e-2.
-    ep = PhaseTypeDist(PhaseType(lower(Gamma(3.0, 1.5))))
+    ep = PhaseTypeDist(PhaseType(lower(Gamma(3.0, 1.5))), 1.0)
     @test 0 < cdf(ep, 1.0e-6) < 1.0e-15
     for t in (1.0e-2, 0.3, 2.0, 40.0)
         @test cdf(ep, t) ≈ cdf(Gamma(3.0, 1.5), t) rtol = 1.0e-8
@@ -255,7 +255,7 @@ end
     pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
     v = -pt.S * ones(2)
     d = MatrixExponential(pt.α, pt.S, v)
-    ref = PhaseTypeDist(pt)
+    ref = lowering_to_distribution(pt)
     for t in (0.1, 0.7, 2.5)
         @test pdf(d, t) ≈ pdf(ref, t)
         @test cdf(d, t) ≈ cdf(ref, t)

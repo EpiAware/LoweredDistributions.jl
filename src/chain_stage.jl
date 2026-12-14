@@ -45,7 +45,7 @@ function _erlang_shape(shape::Real)
         ArgumentError(
             "the linear chain trick is exact only for Exponential or Erlang " *
                 "(integer-shape Gamma) delays; got shape = $shape (non-integer). " *
-                "Use `moment_match = true`, or `phase_type`, for general delays."
+                "Use `moment_match = true`, or `lower`, for general delays."
         )
     )
     k >= 1 || throw(ArgumentError("Erlang shape must be ≥ 1, got $shape"))
@@ -67,7 +67,7 @@ function _leaf_stage(d)
             "the linear chain trick needs an Exponential or Erlang " *
                 "(integer-shape Gamma) leaf; got $(typeof(d)). Pass " *
                 "`moment_match = true` to lower it to the nearest Erlang chain, or " *
-                "use `phase_type` for an over-dispersed (c² > 1) delay."
+                "use `lower` for an over-dispersed (c² > 1) delay."
         )
     )
 end
@@ -116,17 +116,17 @@ function _read_moments(d, caller::String)
 end
 
 # Lower any leaf to its nearest Erlang `(rate, stages)` by matching the first
-# two moments. `phase_type` is the single adaptive-fit entry point that calls
+# two moments. `lower` is the single adaptive-fit entry point that calls
 # here for the under/exactly-dispersed (c² ≤ 1) branch; it throws for
 # over-dispersed delays (c² > 1, no Erlang chain matches both moments) rather
-# than duplicating that fit — see [`phase_type`](@ref) for the c² > 1 case.
+# than duplicating that fit — see [`lower`](@ref) for the c² > 1 case.
 function _moment_stage(d)
     m, scv = _two_moments(d, "moment matching")
     scv <= 1 || throw(
         ArgumentError(
             "moment matching to an Erlang chain needs squared coefficient of " *
                 "variation ≤ 1 (under-dispersed); got $(round(scv; digits = 3)) for " *
-                "$(typeof(d)). Use `phase_type` for an over-dispersed delay."
+                "$(typeof(d)). Use `lower` for an over-dispersed delay."
         )
     )
     k = max(round(Int, inv(scv)), 1)
@@ -156,7 +156,7 @@ Exact only for Exponential / Erlang leaves; any other family throws unless
 `moment_match = true`, which lowers to the nearest Erlang chain by matching the
 mean and squared coefficient of variation `c² = var / mean²` (`stages =
 round(1 / c²)`, `rate = stages / mean`). An over-dispersed delay (`c² > 1`)
-still throws — see [`phase_type`](@ref) for that case.
+still throws — see [`lower`](@ref) for that case.
 
 # Arguments
 
@@ -186,7 +186,7 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`ChainStage`](@ref): the per-stage record.
   - [`ErlangChain`](@ref): wraps the returned vector as an
     [`AbstractChainTrick`](@ref).
-  - [`phase_type`](@ref): the adaptive fit that also covers `c² > 1`.
+  - [`lower`](@ref): the adaptive fit that also covers `c² > 1`.
 """
 function compartment_stages(
         d::Distribution; name::Symbol = :delay, moment_match::Bool = false

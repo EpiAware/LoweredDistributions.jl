@@ -20,7 +20,7 @@ The `Distribution` form needs `lower(dist) isa AbstractChainTrick`; a
 distribution lowering to a bare [`CTMC`](@ref) (e.g. `lower(::Exponential)`,
 the degenerate two-state form) is not a `from -> to` compartment pipe and is
 out of scope for this bridge — pass `ErlangChain(dist)` explicitly, or lower it
-via [`phase_type`](@ref) / [`compartment_stages`](@ref) directly, for the
+via [`lower`](@ref) / [`compartment_stages`](@ref) directly, for the
 Exponential/Erlang case.
 
 # Arguments
