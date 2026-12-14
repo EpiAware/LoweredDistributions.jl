@@ -20,16 +20,30 @@ and a single phase as an `Exponential` instead, since those names are exact.
 
 # Fields
 
-  - `pt`: the [`PhaseType`](@ref) whose law this is.
+  - `pt`: the [`PhaseType`](@ref) of the delay given that the event occurs.
+  - `occurrence`: the probability that the event occurs. Below one the law is
+    defective: `cdf(d, Inf)` is `occurrence`, `rand` returns `missing` with the
+    remaining probability, and `mean` and `var` are conditional on occurrence.
 
 # See also
 
   - [`lowering_to_distribution`](@ref): the verb that returns this.
 """
-struct PhaseTypeDist{P <: PhaseType} <: ContinuousUnivariateDistribution
-    "The phase-type representation whose law this distribution is."
+struct PhaseTypeDist{P <: PhaseType, T <: Real} <: ContinuousUnivariateDistribution
+    "The phase-type representation of the delay, given that the event occurs."
     pt::P
+    "The probability that the event occurs at all; below one for a defective law."
+    occurrence::T
+
+    function PhaseTypeDist(pt::P, occurrence::T) where {P <: PhaseType, T <: Real}
+        0 < occurrence <= 1 || throw(
+            ArgumentError("the occurrence probability must be in (0, 1]; got $occurrence")
+        )
+        return new{P, T}(pt, occurrence)
+    end
 end
+
+PhaseTypeDist(pt::PhaseType) = PhaseTypeDist(pt, one(eltype(pt.α)))
 
 Base.minimum(::PhaseTypeDist) = 0.0
 Base.maximum(::PhaseTypeDist) = Inf
@@ -45,7 +59,7 @@ _exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
 
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    return only(transpose(d.pt.α) * _matrix_exp(d.pt.S .* t) * _exit_rates(d.pt))
+    return d.occurrence * only(transpose(d.pt.α) * _matrix_exp(d.pt.S .* t) * _exit_rates(d.pt))
 end
 
 # Taken in log space so the right tail, where the density underflows, stays
@@ -54,19 +68,19 @@ function Distributions.logpdf(d::PhaseTypeDist, t::Real)
     t < 0 && return oftype(float(t), -Inf)
     E, logscale = _matrix_exp_scaled(d.pt.S .* t)
     dens = only(transpose(d.pt.α) * E * _exit_rates(d.pt))
-    return log(dens) + logscale
+    return log(d.occurrence) + log(dens) + logscale
 end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return one(float(t))
     surv = transpose(d.pt.α) * _matrix_exp(d.pt.S .* t)
-    return sum(surv)
+    return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
 
 # `1 - ccdf` would lose the left tail, so the cdf sums `-(exp(S t) - I)` directly.
 function Distributions.cdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    return -sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
+    return -d.occurrence * sum(transpose(d.pt.α) * _matrix_expm1(d.pt.S .* t))
 end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
@@ -87,6 +101,7 @@ Statistics.var(d::PhaseTypeDist) = last(_phase_moments(d.pt))
 # Sample by walking the phases: draw a start from `α`, hold an exponential time
 # in each phase, and jump until the exit competes successfully.
 function Base.rand(rng::AbstractRNG, d::PhaseTypeDist)
+    rand(rng) < d.occurrence || return missing
     pt = d.pt
     k = length(pt.α)
     phase = rand(rng, Distributions.Categorical(collect(pt.α ./ sum(pt.α))))
@@ -180,7 +195,23 @@ function lowering_to_distribution(p::PhaseType)
     return PhaseTypeDist(p)
 end
 
-lowering_to_distribution(m::CTMC) = lowering_to_distribution(PhaseType(m))
+function lowering_to_distribution(m::CTMC)
+    sink = state_index(m, :noevent)
+    sink === nothing && return lowering_to_distribution(PhaseType(m))
+    keep = [i for i in eachindex(m.states) if i != sink]
+    any(>(0), m.Q[keep, sink]) && throw(
+        ArgumentError(
+            "a transient state leaks into :noevent, so the delay is not a " *
+                "defective phase-type; only a start-time split into :noevent is."
+        )
+    )
+    init = m.init === nothing ? _onehot(eltype(m.Q), length(m.states), 1) : m.init
+    occurrence = sum(init[keep])
+    occurrence > 0 || throw(ArgumentError("the event never occurs, so there is no delay"))
+    inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
+    pt = PhaseType(inner)
+    return occurrence ≈ 1 ? lowering_to_distribution(pt) : PhaseTypeDist(pt, occurrence)
+end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where
     {F <: Distribution}

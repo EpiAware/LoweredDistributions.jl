@@ -400,6 +400,51 @@ function _checked_outcome(m::CTMC, outcome::Symbol)
     return j
 end
 
+# Any lowering as a `CTMC`: a chain is its generator over the phases plus one
+# absorbing `:absorbed` state, with the phase-type's own initial distribution.
+# Built with element-typed comprehensions so the generator is always a `Matrix`.
+_as_ctmc(m::CTMC) = m
+function _as_ctmc(l::AbstractChainTrick)
+    pt = PhaseType(l)
+    k = length(pt.α)
+    T = promote_type(eltype(pt.α), eltype(pt.S), Float64)
+    Q = T[
+        if i > k
+            zero(T)
+        elseif j <= k
+            pt.S[i, j]
+        elseif j == k + 1
+            -sum(view(pt.S, i, :))
+        else
+            zero(T)
+        end
+            for i in 1:(k + 1), j in 1:(k + 1)
+    ]
+    init = T[i <= k ? pt.α[i] : zero(T) for i in 1:(k + 1)]
+    states = (ntuple(i -> Symbol("phase_", i), k)..., :absorbed)
+    return CTMC(states, Q, init)
+end
+
+# Thin a lowering: with probability `p` the event happens as before, and with
+# probability `1 - p` it never does. The second case starts in an absorbing
+# `:noevent` state, added if the chain has none, and a chain thinned twice keeps
+# one sink.
+function _thinned(m::CTMC, p::Real)
+    0 <= p <= 1 || throw(ArgumentError("a thinning probability must be in [0, 1]; got $p"))
+    n = length(m.states)
+    T = promote_type(eltype(m.Q), typeof(p), Float64)
+    init0 = T[i == 1 ? one(T) : zero(T) for i in 1:n]
+    m.init === nothing || (init0 = T[m.init[i] for i in 1:n])
+    sink = state_index(m, :noevent)
+    if sink === nothing
+        Q = T[i <= n && j <= n ? m.Q[i, j] : zero(T) for i in 1:(n + 1), j in 1:(n + 1)]
+        init = T[i <= n ? p * init0[i] : one(T) - p for i in 1:(n + 1)]
+        return CTMC((m.states..., :noevent), Q, init)
+    end
+    init = T[i == sink ? p * init0[i] + (one(T) - p) : p * init0[i] for i in 1:n]
+    return CTMC(m.states, m.Q, init)
+end
+
 # `LinearAlgebra.exp` is not used because it has no method for ForwardDiff Duals
 # or ReverseDiff tracked values, which `lower` is differentiated through.
 # Matrix exponential via scaling-and-squaring with a Taylor inner series, using

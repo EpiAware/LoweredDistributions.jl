@@ -12,7 +12,8 @@ module LoweredDistributionsConvolvedDistributionsExt
 # moment-matched approximation.
 
 import LoweredDistributions: lower
-using LoweredDistributions: PhaseType, _convolve_phase_types
+using LoweredDistributions: PhaseType, PhaseTypeDist, _convolve_phase_types
+import ConvolvedDistributions: occurrence_probability
 using ConvolvedDistributions: Convolved, Difference, Product
 using Distributions: components
 
@@ -60,4 +61,8 @@ function lower(::Product)
     )
 end
 
-end
+
+"The probability that the event occurs, below one for a defective law."
+occurrence_probability(d::PhaseTypeDist) = d.occurrence
+
+end # module

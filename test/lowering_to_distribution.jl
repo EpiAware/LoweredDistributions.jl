@@ -188,6 +188,38 @@ end
     @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1)))
 end
 
+@testitem "A defective PhaseTypeDist carries its occurrence probability" begin
+    using LoweredDistributions, Distributions, Random
+    using ConvolvedDistributions: occurrence_probability
+
+    # Thin a one-phase chain: the event occurs with probability 0.4.
+    base = ctmc(:a => (:event => 1.0))
+    m = LoweredDistributions._thinned(base, 0.4)
+    @test_throws ArgumentError PhaseType(m)
+
+    d = lowering_to_distribution(m)
+    @test d isa LoweredDistributions.PhaseTypeDist
+    @test occurrence_probability(d) ≈ 0.4
+    @test cdf(d, 50.0) ≈ 0.4 rtol = 1.0e-10
+    @test ccdf(d, 0.0) ≈ 1
+    @test pdf(d, 1.0) ≈ 0.4 * exp(-1.0)
+    @test logpdf(d, 1.0) ≈ log(0.4) - 1.0
+
+    # An unthinned chain still reads back as a plain family.
+    @test lowering_to_distribution(base) isa Exponential
+
+    # Only a start-time split into :noevent is a defective phase-type.
+    leaky = ctmc(:a => (:event => 1.0, :noevent => 0.5))
+    @test_throws ArgumentError lowering_to_distribution(leaky)
+
+    # Draws are `missing` with the remaining probability.
+    rng = MersenneTwister(1)
+    draws = [rand(rng, d) for _ in 1:2000]
+    @test count(ismissing, draws) / 2000 ≈ 0.6 atol = 0.05
+    @test mean(skipmissing(draws)) ≈ 1.0 atol = 0.1
+    @test mean(d) ≈ 1.0
+end
+
 @testitem "PhaseTypeDist keeps both tails accurate" begin
     using LoweredDistributions, Distributions
 
