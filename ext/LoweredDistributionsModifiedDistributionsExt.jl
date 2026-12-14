@@ -17,9 +17,9 @@ module LoweredDistributionsModifiedDistributionsExt
 
 import LoweredDistributions
 import LoweredDistributions: lower
-using LoweredDistributions: _as_ctmc, _thinned, CTMC, ErlangChain, Coxian,
+using LoweredDistributions: _as_ctmc, _thinned, CTMC, PiecewiseCTMC, ErlangChain, Coxian,
     PhaseType, ChainStage
-using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
+using ModifiedDistributions: Affine, Weighted, Transformed, Modified, PiecewiseEffect,
     ThinOp, CumulativeOp, LogLink, IdentityLink,
     get_dist, get_scale, get_shift, get_effect,
     get_link, get_op, get_factor, is_defective
@@ -143,11 +143,30 @@ end
 # A logit (or any non-log/identity) link is discrete-time / needs numeric
 # integration and has no CTMC image.
 function lower(d::Modified)
+    get_effect(d) isa PiecewiseEffect && return _piecewise_ctmc(d)
     return lower(_hazard_modified_exponential(d))
 end
 
 function lower(d::Modified, ::Type{PhaseType}; kwargs...)
     return lower(_hazard_modified_exponential(d), PhaseType; kwargs...)
+end
+
+# A piecewise-constant proportional hazard on an exponential base is exact: the
+# rate is the base rate times the multiplier on each interval. On any other
+# base, scaling the sub-generator per interval changes the time scale, not the
+# hazard, so it is refused.
+function _piecewise_ctmc(d::Modified)
+    inner = get_dist(d)
+    inner isa Exponential || throw(
+        ArgumentError(
+            "lowering a piecewise hazard is exact only on an Exponential base. " *
+                "Got a $(typeof(inner)) base: scaling its sub-generator on each " *
+                "interval would change the time scale (hazard m h(m t)), not the " *
+                "proportional hazard (m h(t)), so it is refused."
+        )
+    )
+    effect = get_effect(d)
+    return PiecewiseCTMC(lower(inner), effect.breaks, effect.multipliers)
 end
 
 function _hazard_modified_exponential(d::Modified)

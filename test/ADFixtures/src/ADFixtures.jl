@@ -82,6 +82,7 @@ const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
 const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, direct)"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT = "PhaseTypeDist cdf gradient (short time series)"
+const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
 const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
@@ -177,6 +178,14 @@ end
 _phase_type_dist_cdf(θ) = cdf(_phase_type_dist(θ), 1.7)
 _phase_type_dist_cdf_short(θ) = cdf(_phase_type_dist(θ), 0.1)
 _phase_type_dist_logpdf(θ) = logpdf(_phase_type_dist(θ), 1.7)
+
+# The probability of absorption by a fixed time in a chain whose rate changes at
+# t = 1, through the product of the per-interval matrix exponentials.
+function _piecewise_absorption(θ)
+    Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
+    m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
+    return absorption_probability(m, :done, 2.5)
+end
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -384,6 +393,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     θ6 = [log(1.2), log(0.7)]
     for (nm, fn) in (
             (PHASE_TYPE_DIST_CDF, _phase_type_dist_cdf),
+            (PIECEWISE_ABSORPTION, _piecewise_absorption),
             (PHASE_TYPE_DIST_CDF_SHORT, _phase_type_dist_cdf_short),
             (PHASE_TYPE_DIST_LOGPDF, _phase_type_dist_logpdf),
         )
