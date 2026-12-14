@@ -44,3 +44,17 @@ end
     @test_throws ArgumentError transition_probability(m, -1.0)
     @test repr(m) == "PiecewiseCTMC(2 states, 2 intervals)"
 end
+
+@testitem "ode_problem of a PiecewiseCTMC matches the transition probability" begin
+    using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+
+    base = ctmc(:well => (:ill => 0.4, :dead => 0.1), :ill => (:dead => 0.3))
+    m = PiecewiseCTMC(base, [1.0, 2.5], [1.0, 2.0, 0.5])
+    prob = ode_problem(m, (0.0, 4.0))
+    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    @test sol[:, end] ≈ vec(transition_probability(m, 4.0)[1, :]) rtol = 1.0e-7
+    # A start state other than the first is honoured through `u0`.
+    p2 = ode_problem(m, (0.0, 4.0); u0 = [0.0, 1.0, 0.0])
+    s2 = solve(p2, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    @test s2[:, end] ≈ vec(transition_probability(m, 4.0)[2, :]) rtol = 1.0e-7
+end

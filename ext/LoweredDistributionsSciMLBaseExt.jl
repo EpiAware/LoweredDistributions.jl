@@ -10,8 +10,9 @@ module LoweredDistributionsSciMLBaseExt
 
 import LoweredDistributions: ode_problem
 using LoweredDistributions: AbstractLowering, _generator
-using LoweredDistributions: _kolmogorov!
-using SciMLBase: ODEFunction, ODEProblem, FullSpecialize
+using LoweredDistributions: _kolmogorov!, PiecewiseCTMC, _PiecewiseKolmogorov,
+    _piecewise_parameters
+using SciMLBase: ODEFunction, ODEProblem, FullSpecialize, DiscreteCallback
 
 function ode_problem(m::AbstractLowering, tspan; u0 = nothing)
     gen = _generator(m)
@@ -23,4 +24,23 @@ function ode_problem(m::AbstractLowering, tspan; u0 = nothing)
     return ODEProblem(f, u0v, tspan, Qt)
 end
 
+# A piecewise chain solves `du/dt = c(t) Q' u`, with the break times as stop
+# points so a fixed-step or adaptive solver lands on each switch.
+function ode_problem(m::PiecewiseCTMC, tspan; u0 = nothing)
+    gen = _generator(m.chain)
+    p = _piecewise_parameters(m)
+    u0v = u0 === nothing ? gen.u0 : u0
+    T = promote_type(eltype(p), eltype(u0v))
+    u0v = T[T(x) for x in u0v]
+    rhs = _PiecewiseKolmogorov(length(u0v), m.breaks, Ref(1))
+    set_segment!(t) = (rhs.segment[] = searchsortedlast(rhs.breaks, t) + 1; nothing)
+    switch = DiscreteCallback(
+        (u, t, integrator) -> t in rhs.breaks,
+        integrator -> set_segment!(integrator.t);
+        initialize = (c, u, t, integrator) -> set_segment!(t),
+        save_positions = (false, false)
+    )
+    f = ODEFunction{true, FullSpecialize}(rhs)
+    return ODEProblem(f, u0v, tspan, p; tstops = m.breaks, callback = switch)
+end
 end
