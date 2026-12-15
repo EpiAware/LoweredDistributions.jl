@@ -110,8 +110,10 @@ struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
     "Sub-generator over the transient phases."
     S::M
 
-    function PhaseType(α::A, S::M) where
-        {A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}}
+    function PhaseType(
+            α0::AbstractVector{<:Real}, S0::AbstractMatrix{<:Real}
+        )
+        α, S = _dense(α0), _dense(S0)
         k = length(α)
         size(S) == (k, k) || throw(
             ArgumentError(
@@ -123,7 +125,7 @@ struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
         all(x -> x >= -1.0e-9, α) ||
             throw(ArgumentError("α entries must be non-negative"))
         _validate_subgenerator(S)
-        return new{A, M}(α, S)
+        return new{typeof(α), typeof(S)}(α, S)
     end
 end
 

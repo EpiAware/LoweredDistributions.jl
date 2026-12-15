@@ -91,6 +91,10 @@ const ODE_SURVIVAL_DIRECT =
 const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
 const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
 const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
+const COXIAN_PHASE_TYPE_DIST_CDF = "PhaseTypeDist of a Coxian cdf gradient"
+const COXIAN_PHASE_TYPE_DIST_LOGPDF =
+    "PhaseTypeDist of a Coxian logpdf gradient"
+const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -256,6 +260,20 @@ end
 _matrix_exponential_logpdf(θ) = logpdf(_coxian_matrix_exponential(θ), 6.0)
 _matrix_exponential_cdf(θ) = cdf(_coxian_matrix_exponential(θ), 1.7)
 _matrix_exponential_mean(θ) = mean(_coxian_matrix_exponential(θ))
+
+# The phase-type law of a Coxian lowering, read off element by element as
+# `lowering_to_distribution` consumers do, so the sub-generator is built from
+# scalars of mixed origin under ReverseDiff.
+function _coxian_phase_type_dist(θ)
+    c = LoweredDistributions.Coxian(exp.(θ[1:2]), [1.0, 1.0])
+    pt = LoweredDistributions.PhaseType(
+        initial_distribution(c), subgenerator(c)
+    )
+    return LoweredDistributions.PhaseTypeDist(pt, 1.0)
+end
+_coxian_phase_type_dist_cdf(θ) = cdf(_coxian_phase_type_dist(θ), 1.7)
+_coxian_phase_type_dist_logpdf(θ) = logpdf(_coxian_phase_type_dist(θ), 1.7)
+_coxian_phase_type_dist_mean(θ) = mean(_coxian_phase_type_dist(θ))
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -490,6 +508,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             DIT.Scenario{:gradient, :out}(
                 fn, θ3; name = nm,
                 res1 = with_reference ? _reference(fn, θ3, ()) : nothing
+            )
+        )
+    end
+
+    θ2 = [log(0.2), log(0.25)]
+    for (nm, fn) in (
+            (COXIAN_PHASE_TYPE_DIST_CDF, _coxian_phase_type_dist_cdf),
+            (COXIAN_PHASE_TYPE_DIST_LOGPDF, _coxian_phase_type_dist_logpdf),
+            (COXIAN_PHASE_TYPE_DIST_MEAN, _coxian_phase_type_dist_mean),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ2; name = nm,
+                res1 = with_reference ? _reference(fn, θ2, ()) : nothing
             )
         )
     end
