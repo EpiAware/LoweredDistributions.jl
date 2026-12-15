@@ -5,6 +5,7 @@
 #   julia --project=test/algebraic_petri docs/algebraic_petri/demo.jl
 
 using LoweredDistributions, Distributions, AlgebraicPetri
+using LoweredDistributions: petri_net
 
 # The same delay the rest of the tutorial lowers: Gamma(3, 1.5), an exact
 # three-compartment Erlang chain.
