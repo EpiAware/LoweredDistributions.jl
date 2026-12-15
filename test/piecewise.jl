@@ -1,6 +1,7 @@
 @testitem "PiecewiseCTMC with unit multipliers is the base chain" begin
     using LoweredDistributions
-    using LoweredDistributions: ctmc, transition_probability, absorption_probability
+    using LoweredDistributions: ctmc, transition_probability
+    using LoweredDistributions: absorption_probability
 
     base = ctmc(:well => (:ill => 0.4, :dead => 0.1), :ill => (:dead => 0.3))
     m = PiecewiseCTMC(base, [1.0, 2.5], [1.0, 1.0, 1.0])
