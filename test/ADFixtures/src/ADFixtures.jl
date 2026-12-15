@@ -97,8 +97,8 @@ const COXIAN_PHASE_TYPE_DIST_CDF = "PhaseTypeDist of a Coxian cdf gradient"
 const COXIAN_PHASE_TYPE_DIST_LOGPDF =
     "PhaseTypeDist of a Coxian logpdf gradient"
 const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
-const PIECEWISE_ME_CDF = "PiecewiseMatrixExponential cdf gradient"
-const PIECEWISE_ME_LOGPDF = "PiecewiseMatrixExponential logpdf gradient"
+const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
+const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -301,7 +301,7 @@ function _piecewise_matrix_exponential(θ)
         :a => (:b => exp(θ[1])), :b => (:done => exp(θ[2]))
     )
     pw = LoweredDistributions.PiecewiseCTMC(chain, [1.0], [1.0, exp(θ[3])])
-    return LoweredDistributions.PiecewiseMatrixExponential(
+    return LoweredDistributions.MatrixExponential(
         initial_distribution(pw), pw, [0.3, 1.0]
     )
 end

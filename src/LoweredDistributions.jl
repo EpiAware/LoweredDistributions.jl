@@ -101,7 +101,7 @@ export lower
 export ChainStage
 export ErlangChain, Coxian, PhaseType
 export PiecewiseCTMC, CTMC
-export PhaseTypeDist, MatrixExponential, PiecewiseMatrixExponential
+export PhaseTypeDist, MatrixExponential
 
 # Public API - functions that are part of the public interface but not
 # exported (Julia 1.11+).

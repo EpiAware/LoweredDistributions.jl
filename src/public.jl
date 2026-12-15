@@ -20,5 +20,6 @@ public update, parameters
 public compartment_stages, subgenerator, initial_distribution
 public ctmc, transition_probability, state_index, absorption_probability
 public lowering_to_distribution, final_size
+public PiecewiseMatrixExponential
 public linear_chain_reactions, reaction_system, next_generation_matrices
 public ode_problem, petri_net, jump_problem

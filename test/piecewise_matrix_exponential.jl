@@ -1,4 +1,4 @@
-@testitem "PiecewiseMatrixExponential with equal multipliers is MatrixExponential" begin
+@testitem "MatrixExponential of a piecewise chain with equal multipliers is MatrixExponential" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: ctmc, subgenerator
 
@@ -6,8 +6,10 @@
     S = subgenerator(chain)
     c = 1.7
     pw = PiecewiseCTMC(chain, [1.0, 2.5], [c, c, c])
-    d = PiecewiseMatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+    d = MatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+    @test d isa LoweredDistributions.PiecewiseMatrixExponential
     ref = MatrixExponential([1.0, 0.0], c .* S, [0.3, 1.0])
+    @test ref isa MatrixExponential
     @test d.norm ≈ ref.norm rtol = 1.0e-12
     for t in (0.2, 1.0, 1.4, 3.0, 8.0)
         @test pdf(d, t) ≈ pdf(ref, t) rtol = 1.0e-10
@@ -16,13 +18,13 @@
     end
 end
 
-@testitem "PiecewiseMatrixExponential with a change of speed" begin
+@testitem "MatrixExponential of a piecewise chain with a change of speed" begin
     using LoweredDistributions, Distributions, Random
     using LoweredDistributions: ctmc
 
     chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
     pw = PiecewiseCTMC(chain, [1.0, 2.5], [1.0, 3.0, 0.4])
-    d = PiecewiseMatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+    d = MatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
     # The density integrates to one and the cdf is its integral.
     h = 1.0e-4
     ts = 0.0:h:2.0
@@ -32,7 +34,7 @@ end
     @test cdf(d, 0.0) == 0.0
     @test pdf(d, -1.0) == 0.0
     # A faster middle interval pulls the median below the slow chain's.
-    slow = PiecewiseMatrixExponential(
+    slow = MatrixExponential(
         [1.0, 0.0], PiecewiseCTMC(chain, [1.0, 2.5], [1.0, 1.0, 1.0]),
         [0.3, 1.0]
     )
@@ -45,38 +47,38 @@ end
     @test all(>(0), xs)
 end
 
-@testitem "PiecewiseMatrixExponential freezes the chain on a zero multiplier" begin
+@testitem "MatrixExponential of a piecewise chain freezes the chain on a zero multiplier" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: ctmc
 
     chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
     pw = PiecewiseCTMC(chain, [1.0, 2.0], [1.0, 0.0, 1.0])
-    d = PiecewiseMatrixExponential([1.0, 0.0], pw, [0.0, 1.0])
+    d = MatrixExponential([1.0, 0.0], pw, [0.0, 1.0])
     # Nothing moves on [1, 2), so the weight carries on at its value at 1.
     @test pdf(d, 1.0) ≈ pdf(d, 1.5) rtol = 1.0e-12
     @test pdf(d, 1.5) ≈ pdf(d, 2.0) rtol = 1.0e-12
     @test cdf(d, 80.0) ≈ 1.0 atol = 1.0e-9
 end
 
-@testitem "PiecewiseMatrixExponential validates its arguments" begin
+@testitem "MatrixExponential of a piecewise chain validates its arguments" begin
     using LoweredDistributions
     using LoweredDistributions: ctmc
 
     chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
     pw = PiecewiseCTMC(chain, [1.0], [1.0, 2.0])
-    @test_throws ArgumentError PiecewiseMatrixExponential([1.0], pw, [0.0, 1.0])
-    @test_throws ArgumentError PiecewiseMatrixExponential([1.0, 0.0], pw, [1.0])
-    @test_throws ArgumentError PiecewiseMatrixExponential(
+    @test_throws ArgumentError MatrixExponential([1.0], pw, [0.0, 1.0])
+    @test_throws ArgumentError MatrixExponential([1.0, 0.0], pw, [1.0])
+    @test_throws ArgumentError MatrixExponential(
         [0.5, 0.0], pw, [0.0, 1.0]
     )
-    @test_throws ArgumentError PiecewiseMatrixExponential(
+    @test_throws ArgumentError MatrixExponential(
         [1.0, 0.0], pw, [-1.0, 1.0]
     )
-    @test_throws ArgumentError PiecewiseMatrixExponential(
+    @test_throws ArgumentError MatrixExponential(
         [1.0, 0.0], pw, [0.0, 0.0]
     )
     stopped = PiecewiseCTMC(chain, [1.0], [1.0, 0.0])
-    @test_throws ArgumentError PiecewiseMatrixExponential(
+    @test_throws ArgumentError MatrixExponential(
         [1.0, 0.0], stopped, [0.0, 1.0]
     )
 end

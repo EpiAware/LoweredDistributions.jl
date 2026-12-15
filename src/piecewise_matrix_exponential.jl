@@ -1,11 +1,12 @@
 # The matrix-exponential law of a piecewise chain.
 
 @doc raw"""
-    PiecewiseMatrixExponential(α, chain, v)
+    MatrixExponential(α, chain::PiecewiseCTMC, v)
 
 The law with density proportional to `α' P(τ) v` on `τ ≥ 0`, where `P(τ)` is the transition matrix of the transient states of the [`PiecewiseCTMC`](@ref) `chain` over `[0, τ]`.
 
-It is [`MatrixExponential`](@ref) for a chain whose rate multiplier changes with time.
+It is [`MatrixExponential`](@ref) for a chain whose rate multiplier changes with time, and this is the method of `MatrixExponential` that takes a chain.
+The type it returns, `PiecewiseMatrixExponential`, is `public` and not exported.
 On the interval `[breaks[k - 1], breaks[k])` the sub-generator is `multipliers[k] * S`, and `P(τ)` is the product of the matrix exponentials of the intervals `[0, τ]` crosses.
 The density is normalised by `Z = ∫ α' P(τ) v dτ`, which is finite when the last multiplier is positive.
 With equal multipliers `c` it is `MatrixExponential(α, c * S, v)`.
@@ -33,7 +34,7 @@ julia> using LoweredDistributions: ctmc
 
 julia> pw = PiecewiseCTMC(ctmc(:a => (:b => 2.0), :b => (:done => 2.0)), [1.0], [1.0, 1.0]);
 
-julia> d = PiecewiseMatrixExponential([1.0, 0.0], pw, [0.0, 1.0]);
+julia> d = MatrixExponential([1.0, 0.0], pw, [0.0, 1.0]);
 
 julia> cdf(d, 1.0) ≈ cdf(Gamma(2.0, 0.5), 1.0)
 true
@@ -100,6 +101,13 @@ struct PiecewiseMatrixExponential{
             typeof(multipliers), typeof(z),
         }(α, S, v, chain.breaks, multipliers, z)
     end
+end
+
+function MatrixExponential(
+        α::AbstractVector{<:Real}, chain::PiecewiseCTMC,
+        v::AbstractVector{<:Real}
+    )
+    return PiecewiseMatrixExponential(α, chain, v)
 end
 
 Base.minimum(::PiecewiseMatrixExponential) = 0.0
