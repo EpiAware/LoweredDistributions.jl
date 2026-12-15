@@ -10,7 +10,7 @@ module LoweredDistributionsCatalystExt
 # rather than one builder per representation.
 
 import LoweredDistributions: linear_chain_reactions, reaction_system
-using LoweredDistributions: AbstractChainTrick, PhaseType, lower
+using LoweredDistributions: AbstractChainTrick, PhaseType, PiecewiseCTMC, lower
 using Distributions: Distribution
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
 
@@ -77,6 +77,34 @@ function linear_chain_reactions(
         dist::Distribution, from, to; prefix::Symbol = :stage
     )
     return linear_chain_reactions(lower(dist), from, to; prefix)
+end
+
+# A piecewise hazard on an exponential base is one `from -> to` reaction whose
+# rate is the base rate times the multiplier in force at `t`. Any larger
+# piecewise chain has no `from -> to` pipe form and is refused.
+function linear_chain_reactions(
+        m::PiecewiseCTMC, from, to; prefix::Symbol = :stage
+    )
+    length(m.chain.states) == 2 || throw(
+        ArgumentError(
+            "only a single exponential phase has a `from -> to` pipe form; a " *
+                "$(length(m.chain.states))-state PiecewiseCTMC does not lower to a " *
+                "reaction pipe"
+        )
+    )
+    t = default_t()
+    rate = m.chain.Q[1, 2]
+    multiplier = m.multipliers[end]
+    for k in reverse(eachindex(m.breaks))
+        multiplier = ifelse(t < m.breaks[k], m.multipliers[k], multiplier)
+    end
+    reaction = Reaction(rate * multiplier, [from], [to])
+    return (species = Any[], reactions = [reaction], entry = [reaction], internal = Reaction[])
+end
+
+function reaction_system(m::PiecewiseCTMC, from, to; name::Symbol = :lowered, kwargs...)
+    built = linear_chain_reactions(m, from, to; kwargs...)
+    return ReactionSystem(built.reactions, default_t(); name)
 end
 
 function reaction_system(
