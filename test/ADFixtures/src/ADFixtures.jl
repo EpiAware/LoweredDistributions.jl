@@ -69,12 +69,13 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, logpdf
+using Distributions: Gamma, Exponential, cdf, logpdf, mean
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
 using LoweredDistributions: update, parameters  # public, not exported
+using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: ode_problem
 
@@ -87,6 +88,9 @@ const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
 const ODE_SURVIVAL_DIRECT =
     "ode_problem solve survival gradient (PhaseType, direct)"
+const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
+const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
+const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -238,6 +242,20 @@ end
 _phase_type_dist_alpha_cdf(θ) = cdf(_phase_type_dist_alpha(θ), 0.1)
 _phase_type_dist_alpha_cdf_long(θ) = cdf(_phase_type_dist_alpha(θ), 1.7)
 _phase_type_dist_alpha_logpdf(θ) = logpdf(_phase_type_dist_alpha(θ), 1.7)
+
+# The generation time of a Coxian lowering with a per-stage infectiousness,
+# fitted in the two stage rates and the first stage's infectiousness. The
+# initial distribution and the sub-generator are read off the lowering, so the
+# sub-generator is built element by element.
+function _coxian_matrix_exponential(θ)
+    c = LoweredDistributions.Coxian(exp.(θ[1:2]), [1.0, 1.0])
+    return LoweredDistributions.MatrixExponential(
+        initial_distribution(c), subgenerator(c), [0.3, exp(θ[3])]
+    )
+end
+_matrix_exponential_logpdf(θ) = logpdf(_coxian_matrix_exponential(θ), 6.0)
+_matrix_exponential_cdf(θ) = cdf(_coxian_matrix_exponential(θ), 1.7)
+_matrix_exponential_mean(θ) = mean(_coxian_matrix_exponential(θ))
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -457,6 +475,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             DIT.Scenario{:gradient, :out}(
                 fn, θ7; name = nm,
                 res1 = with_reference ? _reference(fn, θ7, ()) : nothing
+            )
+        )
+    end
+
+    θ3 = [log(0.2), log(0.25), log(0.5)]
+    for (nm, fn) in (
+            (MATRIX_EXPONENTIAL_LOGPDF, _matrix_exponential_logpdf),
+            (MATRIX_EXPONENTIAL_CDF, _matrix_exponential_cdf),
+            (MATRIX_EXPONENTIAL_MEAN, _matrix_exponential_mean),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ3; name = nm,
+                res1 = with_reference ? _reference(fn, θ3, ()) : nothing
             )
         )
     end
