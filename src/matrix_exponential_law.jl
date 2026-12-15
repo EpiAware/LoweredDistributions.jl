@@ -9,6 +9,8 @@ This is the generation time implied by a compartmental model with stages.
 `S` is the sub-generator of the infected stages, `α` the initial distribution over them and `v` the per-stage infectiousness.
 The density is normalised by `α' (-S)^-1 v`, the expected total infectiousness.
 
+With a [`PiecewiseCTMC`](@ref) in place of `S`, the rates change with time and the law is `α' P(τ) v` for the product `P(τ)` of the interval transition matrices, with the same normalisation.
+
 [`PhaseTypeDist`](@ref) is the case where `v` is the exit-rate vector `-S 1`.
 A general `v` gives a law with the same evaluation but a different weighting of the stages.
 

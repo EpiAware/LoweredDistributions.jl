@@ -97,6 +97,8 @@ const COXIAN_PHASE_TYPE_DIST_CDF = "PhaseTypeDist of a Coxian cdf gradient"
 const COXIAN_PHASE_TYPE_DIST_LOGPDF =
     "PhaseTypeDist of a Coxian logpdf gradient"
 const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
+const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
+const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -289,6 +291,22 @@ end
 _coxian_phase_type_dist_cdf(θ) = cdf(_coxian_phase_type_dist(θ), 1.7)
 _coxian_phase_type_dist_logpdf(θ) = logpdf(_coxian_phase_type_dist(θ), 1.7)
 _coxian_phase_type_dist_mean(θ) = mean(_coxian_phase_type_dist(θ))
+
+# A two-stage chain whose speed changes at one break, weighted by a per-stage
+# infectiousness: the matrix-exponential law of a piecewise chain, fitted in the
+# two stage rates and the later multiplier. A time past the break makes the
+# cdf and density cross it.
+function _piecewise_matrix_exponential(θ)
+    chain = LoweredDistributions.ctmc(
+        :a => (:b => exp(θ[1])), :b => (:done => exp(θ[2]))
+    )
+    pw = LoweredDistributions.PiecewiseCTMC(chain, [1.0], [1.0, exp(θ[3])])
+    return LoweredDistributions.MatrixExponential(
+        initial_distribution(pw), pw, [0.3, 1.0]
+    )
+end
+_piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
+_piecewise_me_logpdf(θ) = logpdf(_piecewise_matrix_exponential(θ), 2.3)
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -552,6 +570,20 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             DIT.Scenario{:gradient, :out}(
                 fn, θ2; name = nm,
                 res1 = with_reference ? _reference(fn, θ2, ()) : nothing
+            )
+        )
+    end
+
+    θp = [log(2.0), log(1.5), log(2.0)]
+    for (nm, fn) in (
+            (PIECEWISE_ME_CDF, _piecewise_me_cdf),
+            (PIECEWISE_ME_LOGPDF, _piecewise_me_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θp; name = nm,
+                res1 = with_reference ? _reference(fn, θp, ()) : nothing
             )
         )
     end
