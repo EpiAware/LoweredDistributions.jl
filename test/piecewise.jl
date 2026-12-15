@@ -1,5 +1,6 @@
 @testitem "PiecewiseCTMC with unit multipliers is the base chain" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability, absorption_probability
 
     base = ctmc(:well => (:ill => 0.4, :dead => 0.1), :ill => (:dead => 0.3))
     m = PiecewiseCTMC(base, [1.0, 2.5], [1.0, 1.0, 1.0])
@@ -12,6 +13,7 @@ end
 
 @testitem "PiecewiseCTMC matches the closed form on an exponential base" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, absorption_probability
 
     # Rate 1 until t = 1, then rate 3.
     m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 3.0])
@@ -27,6 +29,7 @@ end
 
 @testitem "PiecewiseCTMC validates, round-trips parameters and refuses a single generator" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability
 
     base = ctmc(:on => (:done => 1.0))
     @test_throws ArgumentError PiecewiseCTMC(base, [1.0], [1.0])
@@ -48,6 +51,7 @@ end
 
 @testitem "ode_problem of a PiecewiseCTMC matches the transition probability" begin
     using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ctmc, transition_probability, ode_problem
 
     base = ctmc(:well => (:ill => 0.4, :dead => 0.1), :ill => (:dead => 0.3))
     m = PiecewiseCTMC(base, [1.0, 2.5], [1.0, 2.0, 0.5])
@@ -64,6 +68,7 @@ end
 
 @testitem "jump_problem of a PiecewiseCTMC matches the transition probability" begin
     using LoweredDistributions, JumpProcesses, Random
+    using LoweredDistributions: ctmc, absorption_probability, jump_problem
 
     m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 3.0])
     prob = jump_problem(m, (0.0, 2.0))
@@ -87,6 +92,7 @@ end
 
 @testitem "linear_chain_reactions of a PiecewiseCTMC is one time-varying reaction" begin
     using LoweredDistributions, Catalyst
+    using LoweredDistributions: ctmc, linear_chain_reactions, reaction_system
 
     t = Catalyst.default_t()
     @species From(t) To(t)

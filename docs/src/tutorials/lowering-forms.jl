@@ -11,6 +11,7 @@
 # heavier-tailed one has `c² > 1`.
 
 using LoweredDistributions, Distributions
+using LoweredDistributions: lowering_to_distribution
 
 # ## Exponential delays lower to a two-state CTMC
 #

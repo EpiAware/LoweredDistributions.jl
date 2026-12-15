@@ -25,6 +25,8 @@ The transition probability over `[0, t]` is the product of the matrix exponentia
 ```jldoctest
 julia> using LoweredDistributions
 
+julia> using LoweredDistributions: ctmc, absorption_probability
+
 julia> m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 2.0]);
 
 julia> p = absorption_probability(m, :done, 1.0);

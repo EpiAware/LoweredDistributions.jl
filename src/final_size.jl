@@ -22,6 +22,8 @@ Returns a `DiscreteNonParametric` on `1:n`: the index case counts, so the suppor
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: final_size
+
 julia> fs = final_size(3, 0.0, Exponential(2.0));
 
 julia> pdf(fs, 1)

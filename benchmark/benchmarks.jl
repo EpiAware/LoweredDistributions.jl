@@ -7,6 +7,8 @@
 
 using BenchmarkTools
 using LoweredDistributions
+using LoweredDistributions: ctmc, transition_probability, reaction_system
+using LoweredDistributions: ode_problem, jump_problem
 using Distributions
 
 const SUITE = BenchmarkGroup()

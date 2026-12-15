@@ -38,6 +38,7 @@ Exponential/Erlang case.
 
 ```jldoctest
 using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: linear_chain_reactions
 
 t = Catalyst.default_t()
 @species From(t) To(t)
@@ -95,6 +96,7 @@ the `LoweredDistributionsCatalystExt` package extension.
 
 ```jldoctest
 using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: reaction_system
 
 t = Catalyst.default_t()
 @species From(t) To(t)

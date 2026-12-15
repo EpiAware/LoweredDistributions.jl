@@ -48,6 +48,8 @@ Its negative is the transition matrix of the infected compartments in a next-gen
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: subgenerator
+
 julia> subgenerator(lower(Gamma(2.0, 0.5)))
 2×2 Matrix{Float64}:
  -2.0   2.0
@@ -74,6 +76,8 @@ For a [`CTMC`](@ref) with an initial distribution that puts mass on an absorbing
 
 ```jldoctest
 julia> using LoweredDistributions, Distributions
+
+julia> using LoweredDistributions: initial_distribution
 
 julia> initial_distribution(lower(Gamma(2.0, 0.5)))
 2-element Vector{Float64}:
