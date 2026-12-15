@@ -96,17 +96,10 @@ include("petri.jl")
 include("jump.jl")
 
 export lower
-export ChainStage, compartment_stages
+export ChainStage
 export ErlangChain, Coxian, PhaseType
-export subgenerator, initial_distribution
-export PiecewiseCTMC
-export CTMC, ctmc, transition_probability, state_index, absorption_probability
-export PhaseTypeDist, lowering_to_distribution, MatrixExponential
-export final_size
-export linear_chain_reactions, reaction_system
-export ode_problem
-export petri_net
-export jump_problem
+export PiecewiseCTMC, CTMC
+export PhaseTypeDist, MatrixExponential
 
 # Public API - functions that are part of the public interface but not
 # exported (Julia 1.11+).

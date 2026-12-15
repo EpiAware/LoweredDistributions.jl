@@ -44,6 +44,7 @@ end
 
 @testitem "lowered Convolved is backend-ready and differentiable" begin
     using LoweredDistributions, Distributions, ConvolvedDistributions
+    using LoweredDistributions: ode_problem
     using SciMLBase, ForwardDiff, LinearAlgebra
 
     # The lowered phase-type feeds the backend extensions like any other

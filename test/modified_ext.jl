@@ -66,6 +66,7 @@ end
 
 @testitem "Modified extension: thin lowers to a CTMC with a no-event sink" begin
     using LoweredDistributions
+    using LoweredDistributions: absorption_probability, lowering_to_distribution
     using ModifiedDistributions: thin, cumulative, series_transform
     using Distributions
 
@@ -218,6 +219,7 @@ end
 
 @testitem "Modified extension: a piecewise hazard on an Exponential lowers to a PiecewiseCTMC" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability
     using ModifiedDistributions: modify, piecewise_effect, gate
 
     effect = piecewise_effect(;

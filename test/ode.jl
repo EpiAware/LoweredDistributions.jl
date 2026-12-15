@@ -1,11 +1,13 @@
 @testitem "ode_problem needs SciMLBase" begin
     using LoweredDistributions
+    using LoweredDistributions: ode_problem
 
     @test_throws ArgumentError ode_problem(1, (0.0, 1.0))
 end
 
 @testitem "ode_problem solves a CTMC to match transition_probability" begin
     using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ctmc, transition_probability, ode_problem
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     prob = ode_problem(m, (0.0, 5.0))
@@ -21,6 +23,7 @@ end
 
 @testitem "ode_problem solves an ErlangChain to match the Gamma survival function" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     d = Gamma(3.0, 1.5)
     chain = lower(d)
@@ -35,6 +38,7 @@ end
 
 @testitem "ode_problem solves a branching PhaseType to match the fitted survival function" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     d = Gamma(0.5, 1.0)                    # c² = 2 > 1 -> PhaseType
     chain = lower(d)
@@ -56,6 +60,7 @@ end
 
 @testitem "ode_problem defaults u0 from the lowering, or accepts an override" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     chain = lower(Gamma(3.0, 1.5))
     prob = ode_problem(chain, (0.0, 1.0))

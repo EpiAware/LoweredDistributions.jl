@@ -1,5 +1,6 @@
 @testitem "lower fits an ErlangChain for c² ≤ 1" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     d = Gamma(2.5, 1.0)                   # scv = 1/2.5 = 0.4 ≤ 1
     p = lower(d)

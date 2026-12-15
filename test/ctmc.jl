@@ -1,5 +1,6 @@
 @testitem "ctmc assembles a valid generator matrix" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc
 
     m = ctmc(
         :well => (:ill => 0.2),
@@ -17,18 +18,21 @@ end
 
 @testitem "ctmc rejects negative rates" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc
 
     @test_throws ArgumentError ctmc(:a => (:b => -0.1))
 end
 
 @testitem "ctmc needs at least one spec" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc
 
     @test_throws ArgumentError ctmc()
 end
 
 @testitem "transition_probability is a stochastic matrix" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     P = transition_probability(m, 2.0)
@@ -44,6 +48,7 @@ end
 
 @testitem "transition_probability rejects a negative time gap" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability
 
     m = ctmc(:a => (:b => 1.0))
     @test_throws ArgumentError transition_probability(m, -1.0)
@@ -51,6 +56,7 @@ end
 
 @testitem "transition_probability matches a two-state analytic solution" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability
 
     λ, μ = 0.4, 0.25
     m = ctmc(:a => (:b => λ), :b => (:a => μ))
@@ -63,6 +69,7 @@ end
 
 @testitem "state_index finds a state or returns nothing" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, state_index
 
     m = ctmc(:a => (:b => 1.0))
     @test state_index(m, :a) == 1
@@ -80,6 +87,7 @@ end
 
 @testitem "ctmc supports NamedTuple edges, Float32 rates, and ForwardDiff" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability
     using ForwardDiff
 
     # Mixed Pair, Tuple, and NamedTuple transition specs + duplicate edge
@@ -108,6 +116,8 @@ end
 
 @testitem "absorption_probability reads outcomes off by name" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, transition_probability, state_index,
+        absorption_probability
 
     m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
 
@@ -148,6 +158,7 @@ end
 
 @testitem "CTMC carries an optional initial distribution" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, ode_problem
     using SciMLBase: ODEProblem
 
     # Without `init` the chain starts in its first state.
@@ -183,6 +194,7 @@ end
 
 @testitem "absorption_probability and PhaseType follow the initial distribution" begin
     using LoweredDistributions
+    using LoweredDistributions: ctmc, absorption_probability
 
     # Two start states that both absorb at :done, one after a detour.
     m = ctmc(
@@ -205,6 +217,7 @@ end
 
 @testitem "final_size matches the closed form for small households" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: final_size
 
     β, γ = 0.7, 0.5
     fs2 = final_size(2, β, Exponential(inv(γ)))
@@ -222,6 +235,7 @@ end
 
 @testitem "final_size is one with no transmission and grows with β" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: final_size
 
     fs0 = final_size(4, 0.0, Exponential(2.0))
     @test pdf(fs0, 1) ≈ 1.0

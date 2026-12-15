@@ -1,6 +1,6 @@
 @testitem "parameters/update round-trip is the identity" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     # update(l, parameters(l)) == l for every lowered type, via the NamedTuple
     # read-back and via the flat AbstractVector primitive.
@@ -22,7 +22,7 @@ end
 
 @testitem "update preserves structure and sets new parameters" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     # ErlangChain: the stage count and names are structure; only the rate moves.
     e = lower(Gamma(3.0, 1.5))
@@ -48,7 +48,7 @@ end
 
 @testitem "update carries the parameter element type" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     # A Float32 rate vector rebuilds a Float32-carrying object (the property
     # that
@@ -64,7 +64,7 @@ end
 
 @testitem "update is type-stable and infers the concrete type" begin
     using LoweredDistributions, Distributions, Test
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     e = lower(Gamma(3.0, 1.0))
     @test (@inferred update(e, [0.5])) isa ErlangChain
@@ -76,7 +76,7 @@ end
 
 @testitem "update rejects the wrong number of parameters" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     @test_throws ArgumentError update(lower(Gamma(3.0, 1.0)), [0.5, 0.6])
     ct = ctmc(:a => (:b => 1.0), :b => (:a => 1.0))
@@ -106,7 +106,7 @@ end
 
 @testitem "update differentiates through on ForwardDiff (per lowered type)" begin
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc, transition_probability
 
     # Structure fixed outside the differentiated closure; only the continuous
     # parameters carry the dual (the AD suite covers Enzyme forward/reverse and
@@ -138,6 +138,7 @@ end
 
 @testitem "parameters and update round-trip a PhaseTypeDist" begin
     using LoweredDistributions
+    using LoweredDistributions: lowering_to_distribution
 
     pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
     d = lowering_to_distribution(pt)

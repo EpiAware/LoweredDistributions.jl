@@ -1,11 +1,13 @@
 @testitem "petri_net needs AlgebraicPetri" tags = [:algebraic_petri] begin
     using LoweredDistributions
+    using LoweredDistributions: petri_net
 
     @test_throws ArgumentError petri_net(1)
 end
 
 @testitem "petri_net builds a LabelledPetriNet for a CTMC" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
+    using LoweredDistributions: ctmc, petri_net
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     built = petri_net(m)
@@ -19,6 +21,7 @@ end
 
 @testitem "petri_net's vectorfield matches the CTMC generator at t = 0" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
+    using LoweredDistributions: ctmc, petri_net
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     built = petri_net(m)
@@ -34,6 +37,7 @@ end
 
 @testitem "petri_net builds a LabelledPetriNet for an ErlangChain" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
+    using LoweredDistributions: compartment_stages, petri_net
 
     chain = lower(Gamma(3.0, 1.5))          # ErlangChain, 3 compartments
     built = petri_net(chain; prefix = :phase)
@@ -45,6 +49,7 @@ end
 
 @testitem "petri_net dispatches a Distribution through lower" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
+    using LoweredDistributions: petri_net
 
     d = Gamma(3.0, 1.5)
     a = petri_net(d)
@@ -55,6 +60,7 @@ end
 
 @testitem "petri_net docstring example: default prefix through vectorfield" tags = [:algebraic_petri] begin
     using LoweredDistributions, Distributions, AlgebraicPetri
+    using LoweredDistributions: compartment_stages, petri_net
 
     # The exact sequence in src/petri.jl's docstring example (default
     # prefix, `Gamma(3.0, 1.5)`, vectorfield, a Dict `du`, and the `f!` call)
@@ -77,6 +83,7 @@ end
 
 @testitem "petri_net rejects a lowering with no positive-rate transitions" tags = [:algebraic_petri] begin
     using LoweredDistributions, AlgebraicPetri
+    using LoweredDistributions: petri_net
 
     # A degenerate single-state CTMC (an isolated, never-exiting state) has
     # no off-diagonal entries to build transitions from.

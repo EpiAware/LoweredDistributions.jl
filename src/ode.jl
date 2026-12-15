@@ -38,6 +38,7 @@ depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
 
 ```jldoctest
 using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+using LoweredDistributions: ctmc, ode_problem
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = ode_problem(model, (0.0, 5.0))

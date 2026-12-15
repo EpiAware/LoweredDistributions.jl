@@ -123,6 +123,7 @@ them). The state order is the order of first appearance (each `from`, then any
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, transition_probability
 
 model = ctmc(
     :well => (:ill => 0.2),
@@ -259,6 +260,7 @@ The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, state_index
 
 m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 state_index(m, :ill)
@@ -281,6 +283,7 @@ state `i`, marginalising over every intermediate jump.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, transition_probability
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 P = transition_probability(model, 2.0)
@@ -340,6 +343,7 @@ directly, and assumes absorption is certain from `from`.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, absorption_probability
 
 m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
 p = absorption_probability(m, :recovered)  # the long-run share, 0.3 / (0.3 + 0.1)

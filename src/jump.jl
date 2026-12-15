@@ -56,6 +56,7 @@ lives in the `LoweredDistributionsJumpProcessesExt` package extension.
 
 ```jldoctest
 using LoweredDistributions, JumpProcesses
+using LoweredDistributions: ctmc, jump_problem
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = jump_problem(model, (0.0, 5.0))

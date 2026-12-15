@@ -175,6 +175,7 @@ still throws — see [`lower`](@ref) for that case.
 
 ```jldoctest
 using LoweredDistributions, Distributions
+using LoweredDistributions: compartment_stages
 
 compartment_stages(Gamma(3.0, 1.5))
 

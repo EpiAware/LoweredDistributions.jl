@@ -6,6 +6,7 @@ See [Lowering a distribution to a dynamical system](@ref lowering-backends) for 
 """
 
 using LoweredDistributions
+using LoweredDistributions: reaction_system
 using Distributions
 
 d = Gamma(3.0, 1.5)

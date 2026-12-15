@@ -6,6 +6,7 @@ See [Lowering a distribution to a dynamical system](@ref lowering-backends) for 
 """
 
 using LoweredDistributions
+using LoweredDistributions: ode_problem
 using Distributions
 using CairoMakie
 using AlgebraOfGraphics

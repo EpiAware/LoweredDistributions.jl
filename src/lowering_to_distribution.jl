@@ -188,6 +188,8 @@ the same chain and the family cannot be read back from it.
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: lowering_to_distribution
+
 julia> d = lowering_to_distribution(lower(Gamma(3.0, 1.5)));
 
 julia> d isa Gamma
