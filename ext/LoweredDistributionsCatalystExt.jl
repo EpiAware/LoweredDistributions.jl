@@ -9,7 +9,8 @@ module LoweredDistributionsCatalystExt
 # genuinely branching PhaseType (the over-dispersed hyperexponential fit),
 # rather than one builder per representation.
 
-import LoweredDistributions: linear_chain_reactions, reaction_system
+import LoweredDistributions: linear_chain_reactions, reaction_system,
+    next_generation_matrices
 using LoweredDistributions: AbstractChainTrick, PhaseType, PiecewiseCTMC, lower
 using Distributions: Distribution
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
@@ -125,5 +126,54 @@ end
 function reaction_system(dist::Distribution, from, to; kwargs...)
     return reaction_system(lower(dist), from, to; kwargs...)
 end
+
+# `F` is the Jacobian, at the disease-free state, of the flow that new-infection
+# reactions put into the infected species, and `V = F - J` where `J` is the
+# Jacobian of the whole flow, so `dx/dt = J x = (F - V) x`.
+function next_generation_matrices(
+        rs::ReactionSystem, infected::AbstractVector, values::AbstractDict
+    )
+    species = Catalyst.species(rs)
+    rows = [_species_index(species, x) for x in infected]
+    net = Catalyst.netstoichmat(rs)[rows, :]
+    laws = Catalyst.oderatelaw.(Catalyst.reactions(rs))
+    isnew = _new_infection.(Ref(rs), Ref(rows), 1:length(laws))
+    flow = net * laws
+    new_flow = max.(net, 0) * (isnew .* laws)
+    zeroed = merge(Dict(x => 0.0 for x in infected), Dict(values))
+    jacobian(f) = _evaluate(Catalyst.Symbolics.jacobian(f, infected), zeroed)
+    F = jacobian(new_flow)
+    return (F = F, V = F - jacobian(flow))
+end
+
+function _species_index(species, x)
+    i = findfirst(isequal(x), species)
+    i === nothing && throw(
+        ArgumentError("the infected species $x is not a species of the network")
+    )
+    return i
+end
+
+# A reaction creates new infections when it consumes a species that is not
+# infected and changes an infected species upwards.
+function _new_infection(rs::ReactionSystem, rows, r::Int)
+    consumed = Catalyst.substoichmat(rs)[:, r] .> 0
+    consumed[rows] .= false
+    return any(consumed) && any(Catalyst.netstoichmat(rs)[rows, r] .> 0)
+end
+
+function _evaluate(M, values)
+    substituted = Catalyst.Symbolics.substitute.(M, Ref(values))
+    out = Catalyst.Symbolics.value.(substituted)
+    unresolved = unique(string.(filter(x -> !(x isa Real), out)))
+    isempty(unresolved) || throw(
+        ArgumentError(
+            "`values` must give a number for every parameter and every " *
+                "species that is not infected; got $unresolved"
+        )
+    )
+    return Float64.(out)
+end
+
 
 end

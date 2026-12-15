@@ -123,3 +123,68 @@ function reaction_system(args...; kwargs...)
         )
     )
 end
+
+@doc raw"""
+    next_generation_matrices(rs, infected, values)
+
+Split the reaction network `rs` into the new-infection matrix `F` and the transition matrix `V` of the infected species, at a disease-free state.
+
+The infected species follow `dx/dt = (F - V) x` near that state.
+`F` holds the rates at which new infections appear, and `V` is the transfer of infected individuals between the infected species and out of them.
+The reproduction number is the spectral radius of `F V^-1`.
+For a lowered delay with sub-generator `S`, `V` is `-transpose(S)`, so the same `V` also builds the [`MatrixExponential`](@ref) generation time of the model.
+
+A reaction is a *new infection* when it consumes a species that is not infected and makes an infected species.
+Its positive change to the infected species goes to `F`.
+Every other flow, including the infected species a new-infection reaction consumes, goes to `V`.
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in the `LoweredDistributionsCatalystExt` package extension.
+
+# Arguments
+
+  - `rs`: a Catalyst `ReactionSystem`.
+  - `infected`: a vector of the infected species, in the order of the rows and columns of `F` and `V`.
+  - `values`: a `Dict` giving a number for every parameter and every species that is not infected, such as the disease-free population.
+    The infected species are set to zero.
+
+# Returns
+
+A named tuple `(F, V)` of `Matrix{Float64}`.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Catalyst
+using LoweredDistributions: next_generation_matrices
+
+rs = @reaction_network begin
+    beta, S + I --> E + I
+    sigma, E --> I
+    gamma, I --> R
+end
+S, I, E, R = Catalyst.species(rs)
+beta, sigma, gamma = Catalyst.parameters(rs)
+values = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
+m = next_generation_matrices(rs, [E, I], values)
+(m.F, m.V)
+
+# output
+
+([0.0 0.5; 0.0 0.0], [0.2 0.0; -0.2 0.25])
+```
+
+# See also
+
+  - [`MatrixExponential`](@ref): the generation-time law whose normaliser is the reproduction number.
+  - [`reaction_system`](@ref): builds the reactions of a lowered delay.
+"""
+function next_generation_matrices end
+
+function next_generation_matrices(args...; kwargs...)
+    throw(
+        ArgumentError(
+            "`next_generation_matrices` needs Catalyst.jl; run " *
+                "`using Catalyst` to load the reaction-network extension."
+        )
+    )
+end

@@ -4,6 +4,9 @@
 
     @test_throws ArgumentError linear_chain_reactions(1, 2, 3)
     @test_throws ArgumentError reaction_system(1, 2, 3)
+    @test_throws ArgumentError LoweredDistributions.next_generation_matrices(
+        1, 2, 3
+    )
 end
 
 @testitem "linear_chain_reactions builds an Erlang chain of reactions" begin
@@ -96,4 +99,89 @@ end
     rs = reaction_system(Gamma(3.0, 1.5), From, To; name = :test_chain)
     @test rs isa Catalyst.ReactionSystem
     @test length(Catalyst.reactions(rs)) == 4
+end
+
+@testitem "next_generation_matrices splits an SEIR network into F and V" begin
+    using LoweredDistributions, Catalyst, LinearAlgebra
+    using LoweredDistributions: next_generation_matrices
+
+    rs = @reaction_network begin
+        beta, S + I --> E + I
+        sigma, E --> I
+        gamma, I --> R
+    end
+    S, I, E, R = Catalyst.species(rs)
+    beta, sigma, gamma = Catalyst.parameters(rs)
+    values = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
+    m = next_generation_matrices(rs, [E, I], values)
+    @test m.F == [0.0 0.5; 0.0 0.0]
+    @test m.V == [0.2 0.0; -0.2 0.25]
+    # R0 = beta S / gamma, the spectral radius of F V^-1.
+    @test maximum(abs, eigvals(m.F * inv(m.V))) ≈ 0.5 / 0.25
+    # The order of `infected` is the order of the rows and columns.
+    swapped = next_generation_matrices(rs, [I, E], values)
+    @test swapped.F == [0.0 0.0; 0.5 0.0]
+    @test swapped.V == [0.25 -0.2; 0.0 0.2]
+end
+
+@testitem "next_generation_matrices V is the negated transpose of the sub-generator" begin
+    using LoweredDistributions, Catalyst, Distributions, LinearAlgebra
+    using LoweredDistributions: next_generation_matrices, MatrixExponential
+    using LoweredDistributions: initial_distribution, subgenerator
+
+    rs = @reaction_network begin
+        beta, S + I --> E + I
+        sigma, E --> I
+        gamma, I --> R
+    end
+    S, I, E, R = Catalyst.species(rs)
+    beta, sigma, gamma = Catalyst.parameters(rs)
+    values = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
+    m = next_generation_matrices(rs, [E, I], values)
+    # The latent stage then the infectious stage, as a phase-type chain.
+    S_chain = [-0.2 0.2; 0.0 -0.25]
+    @test m.V == -transpose(S_chain)
+    # New infections enter the first stage and the infectiousness is the column
+    # sum of F, so the normaliser of the generation time is R0.
+    v = vec(sum(m.F; dims = 1))
+    d = MatrixExponential([1.0, 0.0], -transpose(m.V), v)
+    @test d.norm ≈ maximum(abs, eigvals(m.F * inv(m.V)))
+end
+
+@testitem "next_generation_matrices counts an infector consumed by infection" begin
+    using LoweredDistributions, Catalyst
+    using LoweredDistributions: next_generation_matrices
+
+    rs = @reaction_network begin
+        beta, S + I --> 2I
+        gamma, I --> R
+        mu, I --> 0
+    end
+    S, I, R = Catalyst.species(rs)
+    beta, gamma, mu = Catalyst.parameters(rs)
+    values = Dict(S => 100.0, R => 0.0, beta => 0.01, gamma => 0.2, mu => 0.05)
+    m = next_generation_matrices(rs, [I], values)
+    @test m.F == fill(1.0, 1, 1)
+    @test m.V == fill(0.25, 1, 1)
+end
+
+@testitem "next_generation_matrices rejects bad input" begin
+    using LoweredDistributions, Catalyst
+    using LoweredDistributions: next_generation_matrices
+
+    rs = @reaction_network begin
+        beta, S + I --> E + I
+        sigma, E --> I
+        gamma, I --> R
+    end
+    S, I, E, R = Catalyst.species(rs)
+    beta, sigma, gamma = Catalyst.parameters(rs)
+    partial = Dict(S => 1.0)
+    @test_throws ArgumentError next_generation_matrices(rs, [E, I], partial)
+    other = @reaction_network begin
+        k, A --> B
+    end
+    A = first(Catalyst.species(other))
+    full = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
+    @test_throws ArgumentError next_generation_matrices(rs, [A], full)
 end
