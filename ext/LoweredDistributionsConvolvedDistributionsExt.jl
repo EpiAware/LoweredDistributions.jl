@@ -26,7 +26,7 @@ function _lower_components(c::Convolved; max_phases::Int = 1_000)
     )
 end
 
-"""
+@doc raw"""
     lower(c::Convolved)
 
 Lower a `Convolved` (a sum of independent delays) to the `PhaseType` of their
@@ -46,7 +46,8 @@ end
 function lower(::Difference)
     throw(
         ArgumentError(
-            "a Difference of delays has signed support and is not a phase-type; " *
+            "a Difference of delays has signed support and is not a " *
+                "phase-type; " *
                 "LoweredDistributions cannot lower it"
         )
     )
@@ -55,7 +56,8 @@ end
 function lower(::Product)
     throw(
         ArgumentError(
-            "a Product of delays is not a convolution and is not a phase-type; " *
+            "a Product of delays is not a convolution and is not a " *
+                "phase-type; " *
                 "LoweredDistributions cannot lower it"
         )
     )

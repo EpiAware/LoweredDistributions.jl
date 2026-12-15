@@ -6,7 +6,7 @@
 # stays deliberately thin (no OrdinaryDiffEq/ModelingToolkit weakdep, just the
 # common structural interface both build on).
 
-"""
+@doc raw"""
     ode_problem(m::AbstractLowering, tspan; u0 = nothing)
 
 Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a

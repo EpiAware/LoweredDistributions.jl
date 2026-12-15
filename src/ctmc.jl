@@ -5,7 +5,7 @@
 # conversion, the panel/jump-chain `logpdf`, and `rand` stay in the
 # semi-Markov composer stack (out of scope for a Distributions-only package).
 
-"""
+@doc raw"""
 A continuous-time Markov chain generator over states.
 
 `CTMC` holds a transition-intensity (generator) matrix `Q` over an ordered set
@@ -38,7 +38,8 @@ struct CTMC{
     function CTMC(
             states::St, Q::M, init::V
         ) where {
-            St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector},
+            St <: Tuple, M <: AbstractMatrix,
+            V <: Union{Nothing, AbstractVector},
         }
         n = length(states)
         size(Q) == (n, n) || throw(
@@ -93,14 +94,15 @@ function _validate_generator(Q::AbstractMatrix)
         isapprox(Q[i, i], -rowsum; atol = 1.0e-6) || throw(
             ArgumentError(
                 "generator row $i must sum to zero (diagonal = -sum of " *
-                    "off-diagonals); got Q[$i, $i] = $(Q[i, i]), -rowsum = $(-rowsum)"
+                    "off-diagonals); got Q[$i, $i] = " *
+                    "$(Q[i, i]), -rowsum = $(-rowsum)"
             )
         )
     end
     return nothing
 end
 
-"""
+@doc raw"""
     ctmc(specs::Pair...; init = nothing)
 
 Build a [`CTMC`](@ref) from `from => (to => rate, ...)` transition-rate specs.
@@ -243,7 +245,7 @@ _ctmc_edges(p::Pair) = (p,)
 _ctmc_edges(t::Tuple) = t
 _ctmc_edges(nt::NamedTuple) = map(=>, keys(nt), values(nt))
 
-"""
+@doc raw"""
     state_index(m::CTMC, s::Symbol)
 
 The index of state `s` in `m.states`, or `nothing` if `s` is not present.
@@ -268,7 +270,7 @@ state_index(m, :ill)
 """
 state_index(m::CTMC, s::Symbol) = findfirst(==(s), m.states)
 
-"""
+@doc raw"""
 The transition-probability matrix `P(t) = exp(Q t)` of a [`CTMC`](@ref) over a
 time gap `t`.
 
@@ -314,7 +316,7 @@ function _state_index(m::CTMC, s::Symbol, role::String)
     return i
 end
 
-"""
+@doc raw"""
     absorption_probability(m::CTMC, outcome::Symbol, t::Real; from = nothing)
     absorption_probability(m::CTMC, outcome::Symbol; from = nothing)
 
@@ -484,7 +486,11 @@ function _split_noevent(m::CTMC)
                 ":noevent is."
         )
     )
-    init = m.init === nothing ? _onehot(eltype(m.Q), length(m.states), 1) : m.init
+    init = if m.init === nothing
+        _onehot(eltype(m.Q), length(m.states), 1)
+    else
+        m.init
+    end
     occurrence = sum(init[keep])
     occurrence > 0 ||
         throw(ArgumentError("the event never occurs, so there is no delay"))

@@ -52,10 +52,11 @@ function _erlang_phase_type(m::Real, scv::Real, max_phases::Int)
                     string(round(Int, phases)) : "infinitely many"
             ) phases for " *
                 "c² = $scv, above the max_phases = $max_phases limit. The " *
-                "sub-generator is dense (k x k), so this would allocate a matrix of " *
-                "that size squared. Raise `max_phases` if you really want it, or " *
-                "lower the distribution with `lower(dist)`, whose `ErlangChain` " *
-                "stores the phase count rather than the matrix."
+                "sub-generator is dense (k x k), so this would allocate a " *
+                "matrix of that size squared. Raise `max_phases` if you " *
+                "really want it, or lower the distribution with " *
+                "`lower(dist)`, whose `ErlangChain` stores the phase count " *
+                "rather than the matrix."
         )
     )
     k = max(round(Int, phases), 1)

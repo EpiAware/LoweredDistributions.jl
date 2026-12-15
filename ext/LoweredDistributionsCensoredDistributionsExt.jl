@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     LoweredDistributionsCensoredDistributionsExt
 
 Lower a censored delay by lowering the delay inside it.

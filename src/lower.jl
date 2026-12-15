@@ -1,6 +1,6 @@
 # The lower(dist) dispatch table: Distribution -> AbstractLowering.
 
-"""
+@doc raw"""
     lower(dist::Distribution)
 
 Lower a `Distribution` to a backend-agnostic dynamical-systems representation
@@ -73,7 +73,7 @@ function lower(d::Distribution)
     return _hyperexponential_fit(m, scv)
 end
 
-"""
+@doc raw"""
     lower(dist::Truncated)
 
 Refuse to lower a `Truncated` distribution.
@@ -131,7 +131,7 @@ lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
 # types that can be defective.
 _is_defective(::Any) = false
 
-"""
+@doc raw"""
     lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
 
 Lower `dist` to the canonical [`PhaseType`](@ref) `(α, S)` form, whatever its

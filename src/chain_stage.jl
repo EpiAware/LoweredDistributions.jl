@@ -5,11 +5,11 @@
 # CensoredDistributions.jl's `linear_chain.jl` (the `Sequential`-chain overload
 # stays there — this leaf package has no composer stack to feed it).
 
-"""
+@doc raw"""
 A single Erlang stage of a linear-chain delay representation.
 
-An Erlang(``k``, ``\\theta``) delay is `stages = k` Exponential sub-compartments
-in series, each leaving at `rate = 1/\\theta`. An Exponential(``\\theta``) delay
+An Erlang(``k``, ``\theta``) delay is `stages = k` Exponential sub-compartments
+in series, each leaving at `rate = 1/\theta`. An Exponential(``\theta``) delay
 is the `stages = 1` case. The mean dwell time is `stages / rate`; `name` records
 which step of a chain the stage came from (`:delay` for a single leaf).
 
@@ -44,7 +44,8 @@ function _erlang_shape(shape::Real)
     isapprox(shape, k; atol = 1.0e-8) || throw(
         ArgumentError(
             "the linear chain trick is exact only for Exponential or Erlang " *
-                "(integer-shape Gamma) delays; got shape = $shape (non-integer). " *
+                "(integer-shape Gamma) delays; got shape = $shape " *
+                "(non-integer). " *
                 "Use `moment_match = true`, or `lower`, for general delays."
         )
     )
@@ -66,7 +67,8 @@ function _leaf_stage(d)
         ArgumentError(
             "the linear chain trick needs an Exponential or Erlang " *
                 "(integer-shape Gamma) leaf; got $(typeof(d)). Pass " *
-                "`moment_match = true` to lower it to the nearest Erlang chain, or " *
+                "`moment_match = true` to lower it to the nearest Erlang " *
+                "chain, or " *
                 "use `lower` for an over-dispersed (c² > 1) delay."
         )
     )
@@ -125,7 +127,8 @@ function _moment_stage(d)
     scv <= 1 || throw(
         ArgumentError(
             "moment matching to an Erlang chain needs squared coefficient of " *
-                "variation ≤ 1 (under-dispersed); got $(round(scv; digits = 3)) for " *
+                "variation ≤ 1 (under-dispersed); got " *
+                "$(round(scv; digits = 3)) for " *
                 "$(typeof(d)). Use `lower` for an over-dispersed delay."
         )
     )
@@ -147,11 +150,11 @@ function _stage(d, moment_match::Bool)
     return _moment_stage(d)
 end
 
-"""
+@doc raw"""
 Lower a delay distribution to its compartment-stage structure.
 
-An `Exponential(θ)` leaf gives one stage at rate ``1/\\theta``; an `Erlang(k,
-θ)` leaf (an integer-shape `Gamma`) gives `k` stages at rate ``1/\\theta``.
+An `Exponential(θ)` leaf gives one stage at rate ``1/\theta``; an `Erlang(k,
+θ)` leaf (an integer-shape `Gamma`) gives `k` stages at rate ``1/\theta``.
 Exact only for Exponential / Erlang leaves; any other family throws unless
 `moment_match = true`, which lowers to the nearest Erlang chain by matching the
 mean and squared coefficient of variation `c² = var / mean²` (`stages =

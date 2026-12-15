@@ -4,7 +4,7 @@
 # so a lowered distribution has one consistent numeric core feeding every
 # backend extension.
 
-"""
+@doc raw"""
     jump_problem(m::AbstractLowering, tspan; u0 = nothing)
 
 Build a `JumpProcesses.JumpProblem` that exactly simulates a single

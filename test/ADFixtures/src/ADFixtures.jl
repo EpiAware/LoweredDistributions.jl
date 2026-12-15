@@ -26,13 +26,17 @@
 #     The solution is read with `Array(sol)`, the spelling that works for the
 #     `ODESolution` and for the array ReverseDiff returns from a solve.
 #
-#   - `adaptive_survival` / `adaptive_erlang_int` / `adaptive_erlang_noninteger`:
+#   - `adaptive_survival` / `adaptive_erlang_int` /
+# `adaptive_erlang_noninteger`:
 #     the same survival read off one-argument `lower(dist)`, with no ODE solve
-#     in the way, on both sides of the `c²` branch (`Gamma(0.5)` hyperexponential,
+#     in the way, on both sides of the `c²` branch (`Gamma(0.5)`
+# hyperexponential,
 #     `Gamma(3.0)` and `Gamma(2.5)` Erlang). Each uses a fixed (literal) shape —
 #     the fitting invariant that the phase count is fixed structure — so the
-#     value branch is decided at compile time and `lower(dist)` folds to a single
-#     concrete type. Clean on every backend, Enzyme forward and reverse included:
+#     value branch is decided at compile time and `lower(dist)` folds to a
+# single
+#     concrete type. Clean on every backend, Enzyme forward and reverse
+# included:
 #     `ChainStage` now carries its rate's element type through `Coxian` to the
 #     canonical `(α, S)`, so the `c² ≤ 1` Erlang path takes an AD
 #     dual, and `lower`'s hyperexponential arm returns a concrete `PhaseType`
@@ -79,7 +83,8 @@ const CTMC_BUILDER = "ctmc(specs...) builder + transition_probability gradient"
 const MATRIX_EXP_DIRECT = "matrix_exp/transition_probability direct gradient"
 const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
-const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, direct)"
+const ODE_SURVIVAL_DIRECT =
+    "ode_problem solve survival gradient (PhaseType, direct)"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -93,11 +98,14 @@ const PHASE_TYPE_DIST_ALPHA_LOGPDF =
     "PhaseTypeDist logpdf gradient (initial distribution fitted)"
 const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
-const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
-const ADAPTIVE_ERLANG_NONINT = "lower(dist) adaptive Erlang survival gradient (non-integer shape)"
+const ADAPTIVE_ERLANG_INT =
+    "lower(dist) adaptive Erlang survival gradient (integer shape)"
+const ADAPTIVE_ERLANG_NONINT =
+    "lower(dist) adaptive Erlang survival gradient (non-integer shape)"
 const CANONICAL_ERLANG = "lower(dist, PhaseType) survival gradient (c² ≤ 1)"
 const CANONICAL_H2 = "lower(dist, PhaseType) survival gradient (c² > 1)"
-const FIXED_K_ERLANG = "lower(dist, PhaseType; phases) fixed-count survival gradient"
+const FIXED_K_ERLANG =
+    "lower(dist, PhaseType; phases) fixed-count survival gradient"
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const UPDATE_ERLANG = "update(ErlangChain, rates) survival gradient"
@@ -173,7 +181,9 @@ function _ode_survival_direct(θ)
     S = [-3.0 zero(θ[1]); zero(θ[1]) -exp(θ[1])]
     chain = LoweredDistributions.PhaseType(α, S)
     prob = ode_problem(chain, (0.0, 5.0))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
     return sum(Array(sol)[1:2, end])
 end
 
@@ -203,7 +213,9 @@ function _piecewise_ode_absorption(θ)
     Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
     m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
     prob = ode_problem(m, (0.0, 2.5))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
     return Array(sol)[2, end]
 end
 
@@ -378,7 +390,7 @@ function _update_ctmc_transition(θ)
     )[1, 2]
 end
 
-"""
+@doc raw"""
     scenarios(; with_reference = false, category = :marginal)
 
 The AD gradient scenarios. Each is a `DIT.Scenario{:gradient, :out}` whose
@@ -394,7 +406,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         DIT.Scenario{:gradient, :out}(
             _ctmc_builder_nll, θ1;
             name = CTMC_BUILDER,
-            res1 = with_reference ? _reference(_ctmc_builder_nll, θ1, ()) : nothing
+            res1 = if with_reference
+                _reference(_ctmc_builder_nll, θ1, ())
+            end
         )
     )
 
@@ -404,7 +418,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         DIT.Scenario{:gradient, :out}(
             _matrix_exp_direct, θ2;
             name = MATRIX_EXP_DIRECT,
-            res1 = with_reference ? _reference(_matrix_exp_direct, θ2, ()) : nothing
+            res1 = if with_reference
+                _reference(_matrix_exp_direct, θ2, ())
+            end
         )
     )
 
@@ -606,7 +622,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     return out
 end
 
-"""
+@doc raw"""
     backends()
 
 The AD backends to test, as `(; name, backend)` named tuples.
@@ -641,7 +657,7 @@ end
 "Scenario names broken on every backend."
 broken_scenario_names() = String[]
 
-"""
+@doc raw"""
     backend_broken_scenarios()
 
 Per-backend broken scenario names. Empty for every backend: every scenario
@@ -659,7 +675,7 @@ function backend_broken_scenarios()
     )
 end
 
-"""
+@doc raw"""
     backend_skip_scenarios()
 
 Per-backend scenario names too unstable to run at all. Empty.

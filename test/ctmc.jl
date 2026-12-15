@@ -82,7 +82,8 @@ end
     using LoweredDistributions
     using ForwardDiff
 
-    # Mixed Pair, Tuple, and NamedTuple transition specs + duplicate edge accumulation.
+    # Mixed Pair, Tuple, and NamedTuple transition specs + duplicate edge
+    # accumulation.
     m = ctmc(
         :well => (:ill => 0.2f0),
         :ill => (well = 0.3f0, dead = 0.05f0),

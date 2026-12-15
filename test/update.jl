@@ -42,14 +42,16 @@ end
     @test ct2.Q[2, 1] == 0.6
     @test ct2.Q[2, 3] == 0.7
     @test ct2.Q[1, 1] == -0.5                          # diagonal recomputed
-    @test ct2.Q[1, 3] == 0.0                           # absent edge stays absent
+    # An absent edge stays absent.
+    @test ct2.Q[1, 3] == 0.0
 end
 
 @testitem "update carries the parameter element type" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: update, parameters
 
-    # A Float32 rate vector rebuilds a Float32-carrying object (the property that
+    # A Float32 rate vector rebuilds a Float32-carrying object (the property
+    # that
     # lets an AD dual through — differentiate-through-update covered in the AD
     # suite).
     e = update(lower(Gamma(3.0, 1.0)), Float32[0.5])
@@ -109,7 +111,10 @@ end
     # Structure fixed outside the differentiated closure; only the continuous
     # parameters carry the dual (the AD suite covers Enzyme forward/reverse and
     # the rest — this is a cheap main-suite guard).
-    surv(pt, t) = sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+    function surv(pt, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        return sum(transpose(pt.α) * E)
+    end
 
     e = lower(Gamma(3.0, 1.0))
     g_erlang = ForwardDiff.derivative(
