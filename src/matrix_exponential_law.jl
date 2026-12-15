@@ -14,6 +14,8 @@ A general `v` gives a law with the same evaluation but a different weighting of 
 
 The cdf is `α' expm1(S t) S^-1 v / (α' (-S)^-1 v)`.
 Moments come from powers of `(-S)^-1`.
+The moment generating function is `α' (-S - t I)^-1 v / (α' (-S)^-1 v)`, finite for `t` below the decay rate of the stages, and the characteristic function is the same with `-S - i t I`.
+The Laplace transform `E[exp(-r T)]` is `mgf(d, -r)`.
 `rand` inverts the cdf by bisection.
 
 # Arguments
@@ -34,6 +36,9 @@ true
 
 julia> cdf(d, 0.0)
 0.0
+
+julia> mgf(d, 1.0) ≈ 4.0
+true
 ```
 """
 struct MatrixExponential{
@@ -144,4 +149,24 @@ end
 
 function Base.rand(rng::AbstractRNG, d::MatrixExponential)
     return Distributions.quantile(d, rand(rng))
+end
+
+# `E[exp(t T)]`. It is finite for `t` below the decay rate `-λ`, where `λ` is
+# the largest eigenvalue of `S`: `-S - t I` is then a nonsingular M-matrix,
+# which is exactly when every pivot of its elimination is positive. The Laplace
+# transform `E[exp(-r T)]` is `mgf(d, -r)`, defined for every `r ≥ 0`.
+function Distributions.mgf(d::MatrixExponential, t::Real)
+    x, finite = _solve_pivots(-d.S - t * I, d.v)
+    finite || throw(
+        DomainError(
+            t, "the moment generating function diverges at t = $t; it needs " *
+                "t below the decay rate of the stages"
+        )
+    )
+    return sum(d.α .* x) / d.norm
+end
+
+# `E[exp(i t T)]`, defined for every real `t`.
+function Distributions.cf(d::MatrixExponential, t::Real)
+    return sum(d.α .* _solve(-d.S - (im * t) * I, d.v)) / d.norm
 end

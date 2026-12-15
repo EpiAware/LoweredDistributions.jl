@@ -69,7 +69,7 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, logpdf, mean
+using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
@@ -88,6 +88,8 @@ const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
 const ODE_SURVIVAL_DIRECT =
     "ode_problem solve survival gradient (PhaseType, direct)"
+const MATRIX_EXPONENTIAL_MGF = "MatrixExponential mgf gradient"
+const MATRIX_EXPONENTIAL_CF = "MatrixExponential cf gradient (real part)"
 const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
 const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
 const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
@@ -246,6 +248,19 @@ end
 _phase_type_dist_alpha_cdf(θ) = cdf(_phase_type_dist_alpha(θ), 0.1)
 _phase_type_dist_alpha_cdf_long(θ) = cdf(_phase_type_dist_alpha(θ), 1.7)
 _phase_type_dist_alpha_logpdf(θ) = logpdf(_phase_type_dist_alpha(θ), 1.7)
+
+# A matrix-exponential law with a general exit vector, fitted in the two stage
+# rates and the first stage's infectiousness.
+function _matrix_exponential(θ)
+    T = eltype(θ)
+    a, b = exp(θ[1]), exp(θ[2])
+    S = T[-a a; zero(T) -b]
+    return LoweredDistributions.MatrixExponential(
+        T[0.6, 0.4], S, T[exp(θ[3]), one(T)]
+    )
+end
+_matrix_exponential_mgf(θ) = mgf(_matrix_exponential(θ), 0.4)
+_matrix_exponential_cf(θ) = real(cf(_matrix_exponential(θ), 0.8))
 
 # The generation time of a Coxian lowering with a per-stage infectiousness,
 # fitted in the two stage rates and the first stage's infectiousness. The
@@ -493,6 +508,20 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             DIT.Scenario{:gradient, :out}(
                 fn, θ7; name = nm,
                 res1 = with_reference ? _reference(fn, θ7, ()) : nothing
+            )
+        )
+    end
+
+    θ3 = [log(1.2), log(0.7), 0.1]
+    for (nm, fn) in (
+            (MATRIX_EXPONENTIAL_MGF, _matrix_exponential_mgf),
+            (MATRIX_EXPONENTIAL_CF, _matrix_exponential_cf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ3; name = nm,
+                res1 = with_reference ? _reference(fn, θ3, ()) : nothing
             )
         )
     end

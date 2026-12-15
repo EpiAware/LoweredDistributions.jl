@@ -311,3 +311,51 @@ end
     @test_throws ArgumentError MatrixExponential([1.0, 0.0], S, [-1.0, 1.0])
     @test_throws ArgumentError MatrixExponential([1.0, 0.0], S, [0.0, 0.0])
 end
+
+@testitem "MatrixExponential moment generating function matches Gamma" begin
+    using LoweredDistributions, Distributions
+
+    # Only the second stage transmits, so the law is Gamma(2, 1/2).
+    d = MatrixExponential([1.0, 0.0], [-2.0 2.0; 0.0 -2.0], [0.0, 1.0])
+    ref = Gamma(2.0, 0.5)
+    @test mgf(d, 0.0) ≈ 1.0
+    for t in (-3.0, -0.5, 0.4, 1.5)
+        @test mgf(d, t) ≈ mgf(ref, t)
+    end
+    for t in (-2.0, 0.3, 4.0)
+        @test cf(d, t) ≈ cf(ref, t)
+    end
+    @test cf(d, 0.0) ≈ 1.0
+end
+
+@testitem "MatrixExponential mgf with a general exit vector" begin
+    using LoweredDistributions, Distributions
+
+    S = [-3.0 1.0; 0.5 -2.0]
+    d = MatrixExponential([0.6, 0.4], S, [0.2, 1.0])
+    # Trapezoid rule on the density, which the mgf must integrate against.
+    h = 1.0e-3
+    ts = 0.0:h:40.0
+    for t in (-1.0, 0.5)
+        w = [pdf(d, x) * exp(t * x) for x in ts]
+        @test mgf(d, t) ≈ h * (sum(w) - (first(w) + last(w)) / 2) rtol = 1.0e-5
+    end
+    # The derivative at zero is the mean.
+    δ = 1.0e-5
+    @test (mgf(d, δ) - mgf(d, -δ)) / (2δ) ≈ mean(d) rtol = 1.0e-6
+    # The exit-rate vector gives the phase-type law, here Gamma(2, 1/2).
+    S2 = [-2.0 2.0; 0.0 -2.0]
+    e = MatrixExponential([1.0, 0.0], S2, -S2 * ones(2))
+    @test mgf(e, 0.3) ≈ mgf(Gamma(2.0, 0.5), 0.3)
+end
+
+@testitem "MatrixExponential mgf diverges at the decay rate" begin
+    using LoweredDistributions, Distributions
+
+    d = MatrixExponential([1.0, 0.0], [-2.0 2.0; 0.0 -2.0], [0.0, 1.0])
+    @test_throws DomainError mgf(d, 2.0)
+    @test_throws DomainError mgf(d, 3.0)
+    @test isfinite(mgf(d, 1.999))
+    # The Laplace transform exists for every non-negative rate.
+    @test 0 < mgf(d, -50.0) < 1
+end
