@@ -58,3 +58,38 @@ end
     s2 = solve(p2, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
     @test s2[:, end] ≈ vec(transition_probability(m, 4.0)[2, :]) rtol = 1.0e-7
 end
+
+@testitem "jump_problem of a PiecewiseCTMC matches the transition probability" begin
+    using LoweredDistributions, JumpProcesses, Random
+
+    m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 3.0])
+    prob = jump_problem(m, (0.0, 2.0))
+    @test prob isa JumpProcesses.JumpProblem
+    Random.seed!(11)
+    N = 4000
+    done = count(1:N) do _
+        sol = solve(prob, SSAStepper())
+        sol.u[end][2] == 1
+    end
+    @test done / N ≈ absorption_probability(m, :done, 2.0) atol = 0.03
+    # An unknown start is refused through the shared default-count check.
+    @test_throws ArgumentError jump_problem(
+        PiecewiseCTMC(ctmc(:on => (:done => 1.0); init = (on = 0.5, done = 0.5)), [1.0], [1.0, 2.0]),
+        (0.0, 1.0)
+    )
+end
+
+@testitem "linear_chain_reactions of a PiecewiseCTMC is one time-varying reaction" begin
+    using LoweredDistributions, Catalyst
+
+    t = Catalyst.default_t()
+    @species From(t) To(t)
+    m = PiecewiseCTMC(ctmc(:on => (:done => 2.0)), [1.0], [1.0, 3.0])
+    built = linear_chain_reactions(m, From, To)
+    @test length(built.reactions) == 1
+    rs = reaction_system(m, From, To)
+    @test rs isa Catalyst.ReactionSystem
+    # A chain with more than one transient state has no single pipe.
+    big = PiecewiseCTMC(ctmc(:a => (:b => 1.0), :b => (:c => 1.0)), [1.0], [1.0, 2.0])
+    @test_throws ArgumentError linear_chain_reactions(big, From, To)
+end
