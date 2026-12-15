@@ -157,6 +157,11 @@ function _generator(m::PiecewiseCTMC)
     )
 end
 
+# The transient block and the start distribution are those of the base chain;
+# the multipliers scale the generator in time and do not change either.
+subgenerator(m::PiecewiseCTMC) = subgenerator(m.chain)
+initial_distribution(m::PiecewiseCTMC) = initial_distribution(m.chain)
+
 function parameters(m::PiecewiseCTMC)
     return (; rates = parameters(m.chain).rates, multipliers = m.multipliers)
 end

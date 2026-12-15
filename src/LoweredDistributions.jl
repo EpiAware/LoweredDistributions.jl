@@ -92,6 +92,7 @@ include("update.jl")
 include("reaction_compartments.jl")
 include("generator.jl")
 include("piecewise.jl")
+include("piecewise_matrix_exponential.jl")
 include("ode.jl")
 include("petri.jl")
 include("jump.jl")
@@ -100,7 +101,7 @@ export lower
 export ChainStage
 export ErlangChain, Coxian, PhaseType
 export PiecewiseCTMC, CTMC
-export PhaseTypeDist, MatrixExponential
+export PhaseTypeDist, MatrixExponential, PiecewiseMatrixExponential
 
 # Public API - functions that are part of the public interface but not
 # exported (Julia 1.11+).
