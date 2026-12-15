@@ -20,7 +20,8 @@ for f in (:_matrix_exp, :_matrix_expm1)
         end
 
         function frule(
-                (_, dA)::Tuple{Any, Any}, ::typeof($f), A::AbstractMatrix{<:Real}
+                (_, dA)::Tuple{Any, Any}, ::typeof($f),
+                A::AbstractMatrix{<:Real}
             )
             return $f(A), _exp_frechet(A, unthunk(dA))
         end

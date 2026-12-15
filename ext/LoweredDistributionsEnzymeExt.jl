@@ -9,8 +9,8 @@ module LoweredDistributionsEnzymeExt
 
 using LoweredDistributions: _matrix_exp, _matrix_expm1, _exp_frechet
 using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
-using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig, RevConfigWidth,
-    needs_primal, needs_shadow
+using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
+    RevConfigWidth, needs_primal, needs_shadow
 
 # `expm1(A) = exp(A) - I` has the same derivative as `exp(A)`.
 for f in (:_matrix_exp, :_matrix_expm1)
@@ -38,8 +38,8 @@ for f in (:_matrix_exp, :_matrix_expm1)
 end
 
 function EnzymeRules.forward(
-        config::FwdConfig, func::Const{typeof(_matrix_expm1)}, ::Type{<:Duplicated},
-        A::Duplicated
+        config::FwdConfig, func::Const{typeof(_matrix_expm1)},
+        ::Type{<:Duplicated}, A::Duplicated
     )
     Y = _matrix_expm1(A.val)
     dY = _exp_frechet(A.val, A.dval)
@@ -49,12 +49,14 @@ function EnzymeRules.forward(
 end
 
 function EnzymeRules.forward(
-        config::FwdConfig, func::Const{typeof(_matrix_expm1)}, ::Type{<:BatchDuplicated},
-        A::BatchDuplicated
+        config::FwdConfig, func::Const{typeof(_matrix_expm1)},
+        ::Type{<:BatchDuplicated}, A::BatchDuplicated
     )
     Y = _matrix_expm1(A.val)
     dY = map(d -> _exp_frechet(A.val, d), A.dval)
-    needs_primal(config) && needs_shadow(config) && return BatchDuplicated(Y, dY)
+    if needs_primal(config) && needs_shadow(config)
+        return BatchDuplicated(Y, dY)
+    end
     needs_shadow(config) && return dY
     return needs_primal(config) ? Y : nothing
 end

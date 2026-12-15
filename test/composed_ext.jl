@@ -141,11 +141,14 @@ end
     @test absorption_probability(m, :fast) ≈ 1.0 / (1.0 + 0.25)
     @test absorption_probability(m, :slow) ≈ 0.25 / (1.0 + 0.25)
 
-    # The outcomes together are the time to the first exit, as in the phase-type.
+    # The outcomes together are the time to the first exit, as in the
+    # phase-type.
     pt = lower(d)
     for t in (0.3, 1.0, 3.0)
-        total = absorption_probability(m, :fast, t) + absorption_probability(m, :slow, t)
-        @test total ≈ 1 - sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+        total = absorption_probability(m, :fast, t) +
+            absorption_probability(m, :slow, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        @test total ≈ 1 - sum(transpose(pt.α) * E)
     end
 
     # Multi-phase causes race through their joint phases.
@@ -175,8 +178,10 @@ end
     # The outcomes together match the mixture phase-type.
     pt = lower(d)
     for t in (0.5, 2.0)
-        total = absorption_probability(m, :ok, t) + absorption_probability(m, :bad, t)
-        @test total ≈ 1 - sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+        total = absorption_probability(m, :ok, t) +
+            absorption_probability(m, :bad, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        @test total ≈ 1 - sum(transpose(pt.α) * E)
     end
 end
 
@@ -243,12 +248,15 @@ end
     m2 = lower(sequential(Exponential(2.0), thin(Gamma(2.0, 1.0), 0.5)))
     @test absorption_probability(m2, :noevent) ≈ 0.5
     @test mean(lowering_to_distribution(m2)) ≈ 2.0 + 2.0
-    m3 = lower(sequential(thin(Exponential(2.0), 0.8), thin(Gamma(2.0, 1.0), 0.5)))
+    m3 = lower(
+        sequential(thin(Exponential(2.0), 0.8), thin(Gamma(2.0, 1.0), 0.5))
+    )
     @test absorption_probability(m3, :noevent) ≈ 0.6
     @test absorption_probability(m3, :absorbed) ≈ 0.4
 
     # The event time is the plain convolution given that it happens.
-    plain = lowering_to_distribution(lower(sequential(Exponential(2.0), Gamma(2.0, 1.0))))
+    plain_chain = lower(sequential(Exponential(2.0), Gamma(2.0, 1.0)))
+    plain = lowering_to_distribution(plain_chain)
     d3 = lowering_to_distribution(m3)
     for t in (0.5, 2.0, 8.0)
         @test cdf(d3, t) ≈ 0.4 * cdf(plain, t)

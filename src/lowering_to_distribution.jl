@@ -29,15 +29,21 @@ and a single phase as an `Exponential` instead, since those names are exact.
 
   - [`lowering_to_distribution`](@ref): the verb that returns this.
 """
-struct PhaseTypeDist{P <: PhaseType, T <: Real} <: ContinuousUnivariateDistribution
+struct PhaseTypeDist{P <: PhaseType, T <: Real} <:
+    ContinuousUnivariateDistribution
     "The phase-type representation of the delay, given that the event occurs."
     pt::P
-    "The probability that the event occurs at all; below one for a defective law."
+    "The probability that the event occurs at all; below one for a " *
+        "defective law."
     occurrence::T
 
-    function PhaseTypeDist(pt::P, occurrence::T) where {P <: PhaseType, T <: Real}
+    function PhaseTypeDist(
+            pt::P, occurrence::T
+        ) where {P <: PhaseType, T <: Real}
         0 < occurrence <= 1 || throw(
-            ArgumentError("the occurrence probability must be in (0, 1]; got $occurrence")
+            ArgumentError(
+                "the occurrence probability must be in (0, 1]; got $occurrence"
+            )
         )
         return new{P, T}(pt, occurrence)
     end
@@ -60,7 +66,8 @@ _exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
 
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    return d.occurrence * only(transpose(d.pt.α) * _matrix_exp(d.pt.S .* t) * _exit_rates(d.pt))
+    E = _matrix_exp(d.pt.S .* t)
+    return d.occurrence * only(transpose(d.pt.α) * E * _exit_rates(d.pt))
 end
 
 # Taken in log space so the right tail, where the density underflows, stays
@@ -226,7 +233,8 @@ function lowering_to_distribution(m::CTMC)
     sink = state_index(m, :noevent)
     sink === nothing && return lowering_to_distribution(PhaseType(m))
     pt, occurrence = _split_noevent(m)
-    return occurrence ≈ 1 ? lowering_to_distribution(pt) : PhaseTypeDist(pt, occurrence)
+    occurrence ≈ 1 && return lowering_to_distribution(pt)
+    return PhaseTypeDist(pt, occurrence)
 end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where

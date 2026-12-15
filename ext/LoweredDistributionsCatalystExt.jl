@@ -88,7 +88,8 @@ function linear_chain_reactions(
     length(m.chain.states) == 2 || throw(
         ArgumentError(
             "only a single exponential phase has a `from -> to` pipe form; a " *
-                "$(length(m.chain.states))-state PiecewiseCTMC does not lower to a " *
+                "$(length(m.chain.states))-state PiecewiseCTMC does not " *
+                "lower to a " *
                 "reaction pipe"
         )
     )
@@ -99,10 +100,15 @@ function linear_chain_reactions(
         multiplier = ifelse(t < m.breaks[k], m.multipliers[k], multiplier)
     end
     reaction = Reaction(rate * multiplier, [from], [to])
-    return (species = Any[], reactions = [reaction], entry = [reaction], internal = Reaction[])
+    return (
+        species = Any[], reactions = [reaction], entry = [reaction],
+        internal = Reaction[],
+    )
 end
 
-function reaction_system(m::PiecewiseCTMC, from, to; name::Symbol = :lowered, kwargs...)
+function reaction_system(
+        m::PiecewiseCTMC, from, to; name::Symbol = :lowered, kwargs...
+    )
     built = linear_chain_reactions(m, from, to; kwargs...)
     return ReactionSystem(built.reactions, default_t(); name)
 end

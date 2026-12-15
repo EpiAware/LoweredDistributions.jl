@@ -18,10 +18,10 @@ module LoweredDistributionsModifiedDistributionsExt
 
 import LoweredDistributions
 import LoweredDistributions: lower
-using LoweredDistributions: _as_ctmc, _thinned, CTMC, PiecewiseCTMC, ErlangChain, Coxian,
-    PhaseType, ChainStage
-using ModifiedDistributions: Affine, Weighted, Transformed, Modified, PiecewiseEffect,
-    ThinOp, CumulativeOp, LogLink, IdentityLink,
+using LoweredDistributions: _as_ctmc, _thinned, CTMC, PiecewiseCTMC,
+    ErlangChain, Coxian, PhaseType, ChainStage
+using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
+    PiecewiseEffect, ThinOp, CumulativeOp, LogLink, IdentityLink,
     get_dist, get_scale, get_shift, get_effect,
     get_link, get_op, get_factor, is_defective
 using Distributions: Exponential, scale
@@ -49,9 +49,12 @@ function _check_unshifted(d::Affine)
     iszero(get_shift(d)) || throw(
         ArgumentError(
             "lowering an affine transform is exact only for a pure positive " *
-                "rescaling (shift = 0). A deterministic shift adds a fixed delay, " *
-                "which is not phase-type — no finite Markov chain has a deterministic " *
-                "holding time. Got shift = $(get_shift(d)). Erlang-approximate the " *
+                "rescaling (shift = 0). A deterministic shift adds a fixed " *
+                "delay, " *
+                "which is not phase-type — no finite Markov chain has a " *
+                "deterministic " *
+                "holding time. Got shift = $(get_shift(d)). " *
+                "Erlang-approximate the " *
                 "shift explicitly if an approximation is acceptable."
         )
     )
@@ -65,7 +68,8 @@ end
 
 function lower(d::Affine, ::Type{PhaseType}; kwargs...)
     _check_unshifted(d)
-    return _rescale_rates(lower(get_dist(d), PhaseType; kwargs...), get_scale(d))
+    inner = lower(get_dist(d), PhaseType; kwargs...)
+    return _rescale_rates(inner, get_scale(d))
 end
 
 # Divide every transition rate of a lowering by `s > 0` (stretch holding times
@@ -93,9 +97,12 @@ lower(d::Transformed, ::Type{PhaseType}; kwargs...) = PhaseType(lower(d))
 function lower(d::Weighted)
     throw(
         ArgumentError(
-            "cannot lower a Weighted distribution: the weight is part of what " *
-                "was declared and a lowering would drop it. Lower the inner law " *
-                "with `lower(get_dist(d))` if the delay alone is what is wanted."
+            "cannot lower a Weighted distribution: the weight is part of " *
+                "what " *
+                "was declared and a lowering would drop it. Lower the inner " *
+                "law " *
+                "with `lower(get_dist(d))` if the delay alone is what is " *
+                "wanted."
         )
     )
 end
@@ -115,16 +122,20 @@ function lower(d::Transformed)
     elseif op isa CumulativeOp
         throw(
             ArgumentError(
-                "cumulative() accumulates a downstream count series; a running " *
-                    "sum is a series operation with no rate-structure image, so it " *
+                "cumulative() accumulates a downstream count series; a " *
+                    "running " *
+                    "sum is a series operation with no rate-structure " *
+                    "image, so it " *
                     "does not lower to a dynamical system."
             )
         )
     else
         throw(
             ArgumentError(
-                "series_transform carries an arbitrary series map ($(typeof(op))); " *
-                    "an arbitrary map of a count series has no rate-structure image, " *
+                "series_transform carries an arbitrary series map " *
+                    "($(typeof(op))); " *
+                    "an arbitrary map of a count series has no " *
+                    "rate-structure image, " *
                     "so it does not lower to a dynamical system."
             )
         )
@@ -140,8 +151,8 @@ end
 #   - log link (proportional hazards): `h* = exp(effect) · λ`, so the modified
 #     leaf is `Exponential(θ · exp(-effect))`;
 #   - identity link (additive hazards): `h* = λ + effect` (the constructor
-#     refuses a negative effect that makes the law defective), the modified leaf is
-#     `Exponential(1 / (λ + effect))`.
+#     refuses a negative effect that makes the law defective), the modified
+#     leaf is `Exponential(1 / (λ + effect))`.
 #
 # On any non-Exponential leaf the base hazard varies with time, so the modified
 # object is not phase-type (it would need time-varying rates); that is refused.
@@ -164,9 +175,12 @@ function _piecewise_ctmc(d::Modified)
     inner = get_dist(d)
     inner isa Exponential || throw(
         ArgumentError(
-            "lowering a piecewise hazard is exact only on an Exponential base. " *
-                "Got a $(typeof(inner)) base: scaling its sub-generator on each " *
-                "interval would change the time scale (hazard m h(m t)), not the " *
+            "lowering a piecewise hazard is exact only on an Exponential " *
+                "base. " *
+                "Got a $(typeof(inner)) base: scaling its sub-generator on " *
+                "each " *
+                "interval would change the time scale (hazard m h(m t)), " *
+                "not the " *
                 "proportional hazard (m h(t)), so it is refused."
         )
     )
@@ -178,11 +192,16 @@ function _hazard_modified_exponential(d::Modified)
     inner = get_dist(d)
     inner isa Exponential || throw(
         ArgumentError(
-            "lowering a Modified (hazard-modified) distribution is exact only on " *
-                "a constant-hazard Exponential leaf: proportional/additive hazards " *
-                "are exact rate-scaling only when the base hazard is constant. Got a " *
-                "$(typeof(inner)) leaf, whose hazard varies with time, so the " *
-                "modified object is not phase-type (it would need time-varying " *
+            "lowering a Modified (hazard-modified) distribution is exact " *
+                "only on " *
+                "a constant-hazard Exponential leaf: proportional/additive " *
+                "hazards " *
+                "are exact rate-scaling only when the base hazard is " *
+                "constant. Got a " *
+                "$(typeof(inner)) leaf, whose hazard varies with time, so " *
+                "the " *
+                "modified object is not phase-type (it would need " *
+                "time-varying " *
                 "rates). Refusing rather than mis-lowering."
         )
     )
@@ -190,7 +209,8 @@ function _hazard_modified_exponential(d::Modified)
     effect isa Real || throw(
         ArgumentError(
             "lowering a Modified needs a constant hazard effect; got a " *
-                "$(typeof(effect)) (a function or piecewise effect, as in gate), " *
+                "$(typeof(effect)) (a function or piecewise effect, as in " *
+                "gate), " *
                 "which has no time-homogeneous rate-structure image."
         )
     )
@@ -210,10 +230,14 @@ function _hazard_modified_exponential(d::Modified)
     else
         throw(
             ArgumentError(
-                "lowering a Modified under a $(link) link is not supported: only " *
-                    "the log (proportional-hazards) and identity (additive-hazards) " *
-                    "links have a rate-structure image. A logit link is discrete-time " *
-                    "and other links need numeric cumulative-hazard integration, so " *
+                "lowering a Modified under a $(link) link is not supported: " *
+                    "only " *
+                    "the log (proportional-hazards) and identity " *
+                    "(additive-hazards) " *
+                    "links have a rate-structure image. A logit link is " *
+                    "discrete-time " *
+                    "and other links need numeric cumulative-hazard " *
+                    "integration, so " *
                     "neither lowers to a CTMC."
             )
         )

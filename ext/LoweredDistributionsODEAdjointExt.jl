@@ -3,13 +3,21 @@ module LoweredDistributionsODEAdjointExt
 # Reverse-mode derivative of an `ode_problem` solve, so ReverseDiff, Mooncake
 # and Enzyme differentiate `solve` without SciMLSensitivity.
 
-using LoweredDistributions: _kolmogorov!, _exp_frechet, _matrix_exp, _PiecewiseKolmogorov
+using LoweredDistributions: _kolmogorov!, _exp_frechet, _matrix_exp,
+    _PiecewiseKolmogorov
 using ChainRulesCore: NoTangent
 using SciMLBase: SciMLBase, ODEFunction, ODEProblem, FullSpecialize
 
 # `FullSpecialize` keeps `typeof(_kolmogorov!)` visible in the problem type
 # (the default `AutoSpecialize` wraps the function), so the adjoint below
 # dispatches on a function this package owns.
+# The ordinary forward solve, with the effective `u0` and `p` of the call.
+function _primal_solve(prob, u0, p, alg, args...; kwargs...)
+    return SciMLBase.solve(
+        SciMLBase.remake(prob; u0 = u0, p = p), alg, args...; kwargs...
+    )
+end
+
 const _KolmogorovProblem = ODEProblem{
     <:Any, <:Any, true, <:Any,
     <:ODEFunction{true, FullSpecialize, typeof(_kolmogorov!)},
@@ -24,7 +32,7 @@ function SciMLBase._concrete_solve_adjoint(
         prob::_KolmogorovProblem, alg, sensealg, u0, p, originator, args...;
         kwargs...
     )
-    sol = SciMLBase.solve(SciMLBase.remake(prob; u0 = u0, p = p), alg, args...; kwargs...)
+    sol = _primal_solve(prob, u0, p, alg, args...; kwargs...)
     ts = sol.t
     function pullback(Δ)
         Δu = _state_cotangents(Δ, length(ts))
@@ -54,7 +62,7 @@ function SciMLBase._concrete_solve_adjoint(
         prob::_PiecewiseProblem, alg, sensealg, u0, p, originator, args...;
         kwargs...
     )
-    sol = SciMLBase.solve(SciMLBase.remake(prob; u0 = u0, p = p), alg, args...; kwargs...)
+    sol = _primal_solve(prob, u0, p, alg, args...; kwargs...)
     ts = sol.t
     f = prob.f.f
     n = f.n

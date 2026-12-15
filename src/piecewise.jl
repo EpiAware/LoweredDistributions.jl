@@ -35,8 +35,9 @@ true
 
 See also [`transition_probability`](@ref) and [`absorption_probability`](@ref).
 """
-struct PiecewiseCTMC{C <: CTMC, B <: AbstractVector{<:Real}, M <: AbstractVector{<:Real}} <:
-    AbstractLowering
+struct PiecewiseCTMC{
+        C <: CTMC, B <: AbstractVector{<:Real}, M <: AbstractVector{<:Real},
+    } <: AbstractLowering
     "The base chain, at multiplier one."
     chain::C
     "Strictly increasing, positive break times."
@@ -46,30 +47,43 @@ struct PiecewiseCTMC{C <: CTMC, B <: AbstractVector{<:Real}, M <: AbstractVector
 
     function PiecewiseCTMC(
             chain::C, breaks::B, multipliers::M
-        ) where {C <: CTMC, B <: AbstractVector{<:Real}, M <: AbstractVector{<:Real}}
+        ) where {
+            C <: CTMC, B <: AbstractVector{<:Real}, M <: AbstractVector{<:Real},
+        }
         length(multipliers) == length(breaks) + 1 || throw(
             ArgumentError(
-                "a piecewise chain needs one more multiplier than breaks; got " *
-                    "$(length(breaks)) breaks and $(length(multipliers)) multipliers"
+                "a piecewise chain needs one more multiplier than breaks; " *
+                    "got " *
+                    "$(length(breaks)) breaks and $(length(multipliers)) " *
+                    "multipliers"
             )
         )
         all(>(0), breaks) && issorted(breaks; lt = <=) || throw(
-            ArgumentError("the breaks must be positive and strictly increasing; got $breaks")
+            ArgumentError(
+                "the breaks must be positive and strictly increasing; " *
+                    "got $breaks"
+            )
         )
         all(>=(0), multipliers) || throw(
-            ArgumentError("the multipliers must be non-negative; got $multipliers")
+            ArgumentError(
+                "the multipliers must be non-negative; got $multipliers"
+            )
         )
         return new{C, B, M}(chain, breaks, multipliers)
     end
 end
 
 function Base.show(io::IO, m::PiecewiseCTMC)
-    print(io, "PiecewiseCTMC(", length(m.chain.states), " states, ", length(m.multipliers), " intervals)")
+    print(
+        io, "PiecewiseCTMC(", length(m.chain.states), " states, ",
+        length(m.multipliers), " intervals)"
+    )
     return nothing
 end
 
 function Base.:(==)(a::PiecewiseCTMC, b::PiecewiseCTMC)
-    return a.chain == b.chain && a.breaks == b.breaks && a.multipliers == b.multipliers
+    return a.chain == b.chain && a.breaks == b.breaks &&
+        a.multipliers == b.multipliers
 end
 
 # The transition probabilities over `[0, t]`: the product of the matrix
@@ -83,7 +97,8 @@ function transition_probability(m::PiecewiseCTMC, t::Real)
     for k in eachindex(m.multipliers)
         upper = k <= length(m.breaks) ? min(T(m.breaks[k]), T(t)) : T(t)
         if upper > lower
-            P = P * _matrix_exp(m.chain.Q .* (m.multipliers[k] * (upper - lower)))
+            step = m.multipliers[k] * (upper - lower)
+            P = P * _matrix_exp(m.chain.Q .* step)
             lower = upper
         end
         lower >= t && break
@@ -92,7 +107,8 @@ function transition_probability(m::PiecewiseCTMC, t::Real)
 end
 
 function absorption_probability(
-        m::PiecewiseCTMC, outcome::Symbol, t::Real; from::Union{Nothing, Symbol} = nothing
+        m::PiecewiseCTMC, outcome::Symbol, t::Real;
+        from::Union{Nothing, Symbol} = nothing,
     )
     j = _checked_outcome(m.chain, outcome)
     return _weighted_start(m.chain, from, transition_probability(m, t)[:, j])
@@ -121,21 +137,27 @@ function (f::_PiecewiseKolmogorov)(du, u, p, t)
 end
 
 # The flattened parameters `ode_problem` hands the solver.
-_piecewise_parameters(m::PiecewiseCTMC) = vcat(vec(permutedims(m.chain.Q)), m.multipliers)
+function _piecewise_parameters(m::PiecewiseCTMC)
+    return vcat(vec(permutedims(m.chain.Q)), m.multipliers)
+end
 
 # A time-varying generator has no single `Q`, so the backends that read one
 # refuse instead of lowering the base chain.
 function _generator(m::PiecewiseCTMC)
     throw(
         ArgumentError(
-            "a PiecewiseCTMC has a time-varying generator; this backend reads " *
+            "a PiecewiseCTMC has a time-varying generator; this backend " *
+                "reads " *
                 "a single generator and does not support it. Use " *
-                "`transition_probability(m, t)` or `absorption_probability(m, outcome, t)`."
+                "`transition_probability(m, t)` or " *
+                "`absorption_probability(m, outcome, t)`."
         )
     )
 end
 
-parameters(m::PiecewiseCTMC) = (; rates = parameters(m.chain).rates, multipliers = m.multipliers)
+function parameters(m::PiecewiseCTMC)
+    return (; rates = parameters(m.chain).rates, multipliers = m.multipliers)
+end
 
 function update(m::PiecewiseCTMC, nt::NamedTuple)
     return PiecewiseCTMC(update(m.chain, nt.rates), m.breaks, nt.multipliers)
@@ -146,7 +168,8 @@ function update(m::PiecewiseCTMC, x::AbstractVector)
     length(x) == r + length(m.multipliers) || throw(
         ArgumentError(
             "a piecewise chain with $r rate(s) and $(length(m.multipliers)) " *
-                "multiplier(s) needs $(r + length(m.multipliers)) entries; got $(length(x))"
+                "multiplier(s) needs $(r + length(m.multipliers)) entries; " *
+                "got $(length(x))"
         )
     )
     return PiecewiseCTMC(update(m.chain, x[1:r]), m.breaks, x[(r + 1):end])

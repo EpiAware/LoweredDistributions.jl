@@ -24,18 +24,22 @@ Build it with [`ctmc`](@ref).
   - [`ctmc`](@ref): the constructor verb.
   - [`transition_probability`](@ref): the `exp(Q t)` kernel.
 """
-struct CTMC{St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector}} <:
-    AbstractLowering
+struct CTMC{
+        St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector},
+    } <: AbstractLowering
     "Ordered state names; the `Q` rows / columns follow this order."
     states::St
     "The generator matrix (rows sum to zero)."
     Q::M
-    "The initial distribution over the states, or `nothing` to start in the first state."
+    "The initial distribution over the states, or `nothing` to start in the " *
+        "first state."
     init::V
 
     function CTMC(
             states::St, Q::M, init::V
-        ) where {St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector}}
+        ) where {
+            St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector},
+        }
         n = length(states)
         size(Q) == (n, n) || throw(
             ArgumentError(
@@ -55,12 +59,18 @@ end
 _validate_init(::Nothing, n::Int) = nothing
 function _validate_init(init::AbstractVector, n::Int)
     length(init) == n || throw(
-        ArgumentError("the initial distribution needs $n entries; got $(length(init))")
+        ArgumentError(
+            "the initial distribution needs $n entries; got $(length(init))"
+        )
     )
     all(>=(0), init) ||
         throw(ArgumentError("the initial distribution must be non-negative"))
     isapprox(sum(init), 1; atol = 1.0e-8) ||
-        throw(ArgumentError("the initial distribution must sum to one; got $(sum(init))"))
+        throw(
+        ArgumentError(
+            "the initial distribution must sum to one; got $(sum(init))"
+        )
+    )
     return nothing
 end
 
@@ -158,7 +168,9 @@ function _init_vector(init, states)
     for (name, p) in entries
         i = findfirst(==(name), states)
         i === nothing && throw(
-            ArgumentError("the initial distribution names `:$name`, which is not a state")
+            ArgumentError(
+                "the initial distribution names `:$name`, which is not a state"
+            )
         )
         v[i] += p
     end
@@ -295,7 +307,9 @@ end
 function _state_index(m::CTMC, s::Symbol, role::String)
     i = state_index(m, s)
     i === nothing && throw(
-        ArgumentError("$role `:$s` is not a state of this CTMC; states are $(m.states)")
+        ArgumentError(
+            "$role `:$s` is not a state of this CTMC; states are $(m.states)"
+        )
     )
     return i
 end
@@ -340,9 +354,11 @@ true
   - [`state_index`](@ref): the row and column of a named state.
 """
 function absorption_probability(
-        m::CTMC, outcome::Symbol, t::Real; from::Union{Nothing, Symbol} = nothing
+        m::CTMC, outcome::Symbol, t::Real;
+        from::Union{Nothing, Symbol} = nothing,
     )
-    t >= 0 || throw(ArgumentError("the time horizon must be non-negative; got $t"))
+    t >= 0 ||
+        throw(ArgumentError("the time horizon must be non-negative; got $t"))
     j = _checked_outcome(m, outcome)
     return _weighted_start(m, from, transition_probability(m, t)[:, j])
 end
@@ -378,8 +394,10 @@ function _long_run_absorption(m::CTMC, j::Int)
         e isa SingularException || rethrow()
         throw(
             ArgumentError(
-                "the long-run absorption probability needs absorption to be certain " *
-                    "from every transient state; this chain has a closed class that " *
+                "the long-run absorption probability needs absorption to be " *
+                    "certain " *
+                    "from every transient state; this chain has a closed " *
+                    "class that " *
                     "never absorbs. Give a time horizon `t` instead."
             )
         )
@@ -392,7 +410,8 @@ function _checked_outcome(m::CTMC, outcome::Symbol)
     j = _state_index(m, outcome, "the outcome")
     j in _absorbing_states(m) || throw(
         ArgumentError(
-            "the outcome `:$outcome` is not absorbing: an outcome is an absorbing " *
+            "the outcome `:$outcome` is not absorbing: an outcome is an " *
+                "absorbing " *
                 "state, one with no outgoing transitions."
         )
     )
@@ -429,18 +448,25 @@ end
 # `:noevent` state, added if the chain has none, and a chain thinned twice keeps
 # one sink.
 function _thinned(m::CTMC, p::Real)
-    0 <= p <= 1 || throw(ArgumentError("a thinning probability must be in [0, 1]; got $p"))
+    0 <= p <= 1 || throw(
+        ArgumentError("a thinning probability must be in [0, 1]; got $p")
+    )
     n = length(m.states)
     T = promote_type(eltype(m.Q), typeof(p), Float64)
     init0 = T[i == 1 ? one(T) : zero(T) for i in 1:n]
     m.init === nothing || (init0 = T[m.init[i] for i in 1:n])
     sink = state_index(m, :noevent)
     if sink === nothing
-        Q = T[i <= n && j <= n ? m.Q[i, j] : zero(T) for i in 1:(n + 1), j in 1:(n + 1)]
+        Q = T[
+            i <= n && j <= n ? m.Q[i, j] : zero(T)
+                for i in 1:(n + 1), j in 1:(n + 1)
+        ]
         init = T[i <= n ? p * init0[i] : one(T) - p for i in 1:(n + 1)]
         return CTMC((m.states..., :noevent), Q, init)
     end
-    init = T[i == sink ? p * init0[i] + (one(T) - p) : p * init0[i] for i in 1:n]
+    init = T[
+        i == sink ? p * init0[i] + (one(T) - p) : p * init0[i] for i in 1:n
+    ]
     return CTMC(m.states, m.Q, init)
 end
 
@@ -454,12 +480,14 @@ function _split_noevent(m::CTMC)
     any(>(0), m.Q[keep, sink]) && throw(
         ArgumentError(
             "a transient state leaks into :noevent, so the delay is not a " *
-                "defective phase-type; only a start-time split into :noevent is."
+                "defective phase-type; only a start-time split into " *
+                ":noevent is."
         )
     )
     init = m.init === nothing ? _onehot(eltype(m.Q), length(m.states), 1) : m.init
     occurrence = sum(init[keep])
-    occurrence > 0 || throw(ArgumentError("the event never occurs, so there is no delay"))
+    occurrence > 0 ||
+        throw(ArgumentError("the event never occurs, so there is no delay"))
     inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
     return PhaseType(inner), occurrence
 end
@@ -472,10 +500,13 @@ end
 function Base.show(io::IO, ::MIME"text/plain", m::CTMC)
     println(io, "CTMC continuous-time Markov chain")
     println(io, "  states: ", join(string.(m.states), ", "))
-    m.init === nothing || println(
-        io, "  initial: ",
-        join(["$(s) @ $(round(p; digits = 4))" for (s, p) in zip(m.states, m.init) if p > 0], ", ")
-    )
+    if m.init !== nothing
+        shown = [
+            "$s @ $(round(p; digits = 4))"
+                for (s, p) in zip(m.states, m.init) if p > 0
+        ]
+        println(io, "  initial: ", join(shown, ", "))
+    end
     for i in 1:length(m.states), j in 1:length(m.states)
 
         i != j && m.Q[i, j] > 0 &&
@@ -504,10 +535,13 @@ absorption. That is the shape `lower(::Parallel)` and `lower(::Choose)` produce,
 and it throws here rather than returning a meaningless law.
 """
 function _transient_init(m::CTMC, transient, ::Type{T}) where {T}
-    m.init === nothing && return [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
+    if m.init === nothing
+        return [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
+    end
     sum(m.init[transient]) ≈ 1 || throw(
         ArgumentError(
-            "the chain starts in an absorbing state with positive probability, " *
+            "the chain starts in an absorbing state with positive " *
+                "probability, " *
                 "so it is not a proper phase-type (the event may never happen)."
         )
     )

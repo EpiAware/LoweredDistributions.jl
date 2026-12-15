@@ -6,7 +6,8 @@
     for t in (0.0, 0.7, 1.0, 3.0, 8.0)
         @test transition_probability(m, t) ≈ transition_probability(base, t)
     end
-    @test absorption_probability(m, :dead, 3.0) ≈ absorption_probability(base, :dead, 3.0)
+    @test absorption_probability(m, :dead, 3.0) ≈
+        absorption_probability(base, :dead, 3.0)
 end
 
 @testitem "PiecewiseCTMC matches the closed form on an exponential base" begin
@@ -51,7 +52,9 @@ end
     base = ctmc(:well => (:ill => 0.4, :dead => 0.1), :ill => (:dead => 0.3))
     m = PiecewiseCTMC(base, [1.0, 2.5], [1.0, 2.0, 0.5])
     prob = ode_problem(m, (0.0, 4.0))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
     @test sol[:, end] ≈ vec(transition_probability(m, 4.0)[1, :]) rtol = 1.0e-7
     # A start state other than the first is honoured through `u0`.
     p2 = ode_problem(m, (0.0, 4.0); u0 = [0.0, 1.0, 0.0])
@@ -74,7 +77,10 @@ end
     @test done / N ≈ absorption_probability(m, :done, 2.0) atol = 0.03
     # An unknown start is refused through the shared default-count check.
     @test_throws ArgumentError jump_problem(
-        PiecewiseCTMC(ctmc(:on => (:done => 1.0); init = (on = 0.5, done = 0.5)), [1.0], [1.0, 2.0]),
+        PiecewiseCTMC(
+            ctmc(:on => (:done => 1.0); init = (on = 0.5, done = 0.5)),
+            [1.0], [1.0, 2.0]
+        ),
         (0.0, 1.0)
     )
 end
@@ -90,6 +96,7 @@ end
     rs = reaction_system(m, From, To)
     @test rs isa Catalyst.ReactionSystem
     # A chain with more than one transient state has no single pipe.
-    big = PiecewiseCTMC(ctmc(:a => (:b => 1.0), :b => (:c => 1.0)), [1.0], [1.0, 2.0])
+    chain = ctmc(:a => (:b => 1.0), :b => (:c => 1.0))
+    big = PiecewiseCTMC(chain, [1.0], [1.0, 2.0])
     @test_throws ArgumentError linear_chain_reactions(big, From, To)
 end

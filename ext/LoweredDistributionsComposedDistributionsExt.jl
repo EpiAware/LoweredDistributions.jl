@@ -114,8 +114,10 @@ Collapse the leaf with `update` and lower the concrete delay instead.
 function lower(d::Uncertain)
     throw(
         ArgumentError(
-            "cannot lower an Uncertain leaf: its parameters are distributions, " *
-                "and lowering would silently use the template values. Collapse it " *
+            "cannot lower an Uncertain leaf: its parameters are " *
+                "distributions, " *
+                "and lowering would silently use the template values. " *
+                "Collapse it " *
                 "with `update` and lower the concrete delay."
         )
     )
@@ -132,7 +134,8 @@ function lower(d::Varying)
     throw(
         ArgumentError(
             "cannot lower a Varying leaf: it depends on a covariate context. " *
-                "Instantiate it with `instantiate(d, context)` and lower the result."
+                "Instantiate it with `instantiate(d, context)` and lower " *
+                "the result."
         )
     )
 end
@@ -155,7 +158,9 @@ function _refuse_deferred(leaf)
     return nothing
 end
 _refuse_deferred(leaf::Union{Uncertain, Varying}) = lower(leaf)
-function _refuse_deferred(d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared})
+function _refuse_deferred(
+        d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared}
+    )
     foreach(_refuse_deferred, node_children(d))
     return nothing
 end
@@ -288,7 +293,8 @@ function lower(d::Resolve, ::Type{CTMC})
     weights = collect(float.(d.branch_probs))
     pairs = [x isa NoEvent ? nothing : _canonical(x) for x in d.delays]
     m = length(pairs)
-    T = _promoted(typeof(first(weights)), map(p -> p === nothing ? Float64 : _pair_eltype(p), pairs)...)
+    pair_types = map(p -> p === nothing ? Float64 : _pair_eltype(p), pairs)
+    T = _promoted(typeof(first(weights)), pair_types...)
     ks = [p === nothing ? 0 : length(first(p)) for p in pairs]
     offsets = cumsum([0; ks])
     nt = last(offsets)
