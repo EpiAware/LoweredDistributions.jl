@@ -130,6 +130,7 @@ end
 
 @testitem "Composed extension: Compete lowers to a CTMC with one outcome per cause" begin
     using LoweredDistributions
+    using LoweredDistributions: absorption_probability
     using ComposedDistributions: compete
     using Distributions
 
@@ -165,6 +166,7 @@ end
 
 @testitem "Composed extension: Resolve lowers to a CTMC with one outcome per branch" begin
     using LoweredDistributions
+    using LoweredDistributions: absorption_probability
     using ComposedDistributions: resolve
     using Distributions
 
@@ -187,6 +189,7 @@ end
 
 @testitem "Composed extension: a no-event branch becomes an absorbing outcome" begin
     using LoweredDistributions
+    using LoweredDistributions: absorption_probability
     using ComposedDistributions: resolve, NoEvent
     using Distributions
 
@@ -231,6 +234,7 @@ end
 
 @testitem "A Sequential with a thinned leaf lowers to a CTMC with a shared sink" begin
     using LoweredDistributions, Distributions, ComposedDistributions
+    using LoweredDistributions: absorption_probability, lowering_to_distribution
     using ModifiedDistributions: thin
 
     # A plain sequential is unchanged: a phase type with no sink.
@@ -265,6 +269,7 @@ end
 
 @testitem "lower(tree, PhaseType) refuses a tree holding a thinned leaf" begin
     using LoweredDistributions, Distributions, ComposedDistributions
+    using LoweredDistributions: state_index, absorption_probability
     using ModifiedDistributions: thin
 
     d = sequential(thin(Exponential(2.0), 0.8), Gamma(2.0, 1.0))

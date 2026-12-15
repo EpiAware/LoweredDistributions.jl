@@ -23,7 +23,7 @@ Add the method wherever `MyDistribution` is defined.
 
 This is the path we expect most people to take, and the one we prefer.
 
-Each backend entry point is a stub function declared and exported here with no method attached — [`ode_problem`](@ref), [`petri_net`](@ref), [`jump_problem`](@ref), [`reaction_system`](@ref), [`linear_chain_reactions`](@ref).
+Each backend entry point is a stub function declared here with no method attached and marked `public` — [`ode_problem`](@ref), [`petri_net`](@ref), [`jump_problem`](@ref), [`reaction_system`](@ref), [`linear_chain_reactions`](@ref).
 They are part of the public API before any backend package is loaded, precisely so a downstream package can supply the method.
 
 From your own package:
@@ -55,7 +55,7 @@ It wraps `_generator`'s `Q`/`u0` as an `ODEProblem` in about a dozen lines.
 The in-tree checklist is then:
 
 1. Add the target package as a `[weakdeps]` entry and register the extension in `[extensions]` in this package's `Project.toml`.
-2. Declare and export a stub function with a docstring in `src/`.
+2. Declare a stub function with a docstring in `src/` and mark it `public` in `src/public.jl`.
 3. Write `ext/LoweredDistributions<Backend>Ext.jl`, building on `_generator`, or on [`PhaseType`](@ref)/[`CTMC`](@ref) directly if the backend needs the phase-type view rather than the full generator.
 4. Add a tutorial under `docs/src/tutorials/`, mirroring the existing four backend tutorials, and register it in `docs/pages.jl`.
 5. Check the new backend's output against the source distribution on the same delay every other backend tutorial uses.

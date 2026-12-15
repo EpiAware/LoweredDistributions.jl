@@ -1,5 +1,6 @@
 @testitem "linear_chain_reactions needs Catalyst" begin
     using LoweredDistributions
+    using LoweredDistributions: linear_chain_reactions, reaction_system
 
     @test_throws ArgumentError linear_chain_reactions(1, 2, 3)
     @test_throws ArgumentError reaction_system(1, 2, 3)
@@ -7,6 +8,7 @@ end
 
 @testitem "linear_chain_reactions builds an Erlang chain of reactions" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: compartment_stages, linear_chain_reactions
 
     t = Catalyst.default_t()
     @species From(t) To(t)
@@ -26,6 +28,7 @@ end
 
 @testitem "linear_chain_reactions dispatches a Distribution through lower" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: linear_chain_reactions
 
     t = Catalyst.default_t()
     @species From(t) To(t)
@@ -41,6 +44,7 @@ end
 
 @testitem "linear_chain_reactions handles a branching PhaseType" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: linear_chain_reactions
 
     t = Catalyst.default_t()
     @species From(t) To(t)
@@ -64,6 +68,7 @@ end
 
 @testitem "linear_chain_reactions entry race is correct when phase 1 has α = 0" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: linear_chain_reactions
 
     t = Catalyst.default_t()
     @species From(t) To(t)
@@ -84,6 +89,7 @@ end
 
 @testitem "reaction_system wraps linear_chain_reactions into a ReactionSystem" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: reaction_system
 
     t = Catalyst.default_t()
     @species From(t) To(t)

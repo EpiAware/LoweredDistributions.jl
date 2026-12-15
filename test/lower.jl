@@ -1,5 +1,6 @@
 @testitem "lower(::Exponential) is a degenerate two-state CTMC" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: transition_probability
 
     d = Exponential(2.0)
     m = lower(d)
@@ -13,6 +14,7 @@ end
 
 @testitem "lower(::Gamma) picks ErlangChain for c² ≤ 1" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     m = lower(Gamma(3.0, 1.5))
     @test m isa ErlangChain
@@ -60,6 +62,7 @@ end
 
 @testitem "lower guards against a distribution with no mean method" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     # A minimal Distribution with no `mean`/`var` method: without the guard,
     # moment fitting falls through to Statistics' generic iterable `mean`/`var`,
@@ -203,6 +206,7 @@ end
 
 @testitem "a canonically-lowered PhaseType feeds the backends" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     # The point of the canonical form is that it is still a lowering: it must
     # drive the backend extensions exactly as the adaptive one does. The ODE's

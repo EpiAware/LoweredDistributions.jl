@@ -71,6 +71,8 @@ using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
 using LoweredDistributions: update, parameters  # public, not exported
+using LoweredDistributions: ctmc, transition_probability, absorption_probability
+using LoweredDistributions: ode_problem
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios

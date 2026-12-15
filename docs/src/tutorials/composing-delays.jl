@@ -7,6 +7,7 @@ Both land on the same phase-type shape, so `lower` folds either one into the ser
 """
 
 using LoweredDistributions
+using LoweredDistributions: ode_problem
 using Distributions
 using ConvolvedDistributions
 using LinearAlgebra

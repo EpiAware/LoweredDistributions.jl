@@ -1,5 +1,6 @@
 @testitem "an exact lowering reads back as its named family" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     # The three shapes `lower` emits exactly keep their Distributions.jl name.
     @test lowering_to_distribution(lower(Exponential(2.0))) ==
@@ -16,6 +17,7 @@ end
 
 @testitem "a law with no family name comes back as a PhaseTypeDist" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     # c² > 1 fits a branching PhaseType, which has no named family.
     d = Gamma(0.5, 1.0)
@@ -30,6 +32,7 @@ end
 
 @testitem "PhaseTypeDist behaves as a continuous distribution" begin
     using LoweredDistributions, Distributions, Random
+    using LoweredDistributions: lowering_to_distribution
 
     pd = lowering_to_distribution(lower(Gamma(0.5, 1.0)))
 
@@ -56,6 +59,7 @@ end
 
 @testitem "projecting onto a named family is idempotent under lower" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     # The honest contract: re-lowering a projection returns the same lowering.
     # `lowering_to_distribution(lower(d), F) == d` is NOT a law and is checked
@@ -78,6 +82,7 @@ end
 
 @testitem "a target family recovers the source when both moments survive" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     # c² > 1 takes the hyperexponential branch, which preserves mean and
     # variance exactly, so any two-moment-identified family comes back exactly.
@@ -92,6 +97,7 @@ end
 
 @testitem "an absorbing CTMC reads as a phase type, a joint one does not" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: ctmc
 
     # lower(::Exponential) is a two-state absorbing chain.
     pt = PhaseType(lower(Exponential(2.0)))
@@ -105,6 +111,7 @@ end
 
 @testitem "PhaseTypeDist reports its own bounds and a compact show" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     pd = lowering_to_distribution(lower(Gamma(0.5, 1.0)))
 
@@ -119,6 +126,7 @@ end
 
 @testitem "a multi-phase Coxian samples by jumping between phases" begin
     using LoweredDistributions, Distributions, Random
+    using LoweredDistributions: lowering_to_distribution
 
     # Phase 1 exits at rate 2.0, splitting 50/50 between absorbing and moving
     # to phase 2 (rate 1.0, always absorbing). That inter-phase move is a
@@ -140,6 +148,7 @@ end
 
 @testitem "_from_moments projects onto Exponential, Normal and LogNormal" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     # A c² > 1 lowering has no family name of its own; project it onto the
     # three closed-form families not exercised by the Gamma round-trip tests
@@ -165,6 +174,7 @@ end
 @testitem "lowering_to_distribution reads a CTMC and a single-phase \
            PhaseType directly" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: ctmc, lowering_to_distribution
 
     # lower(::Exponential) is the only public producer of both shapes, so the
     # CTMC and single-phase PhaseType methods are otherwise only exercised
@@ -192,6 +202,7 @@ end
 
 @testitem "A defective PhaseTypeDist carries its occurrence probability" begin
     using LoweredDistributions, Distributions, Random
+    using LoweredDistributions: ctmc, lowering_to_distribution
     using ConvolvedDistributions: occurrence_probability
 
     # Thin a one-phase chain: the event occurs with probability 0.4.
@@ -254,6 +265,7 @@ end
 
 @testitem "MatrixExponential reduces to PhaseTypeDist for the exit-rate vector" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: lowering_to_distribution
 
     pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
     v = -pt.S * ones(2)
