@@ -50,11 +50,10 @@ struct MatrixExponential{
     norm::T
 
     function MatrixExponential(
-            α::A, S::M, v::V
-        ) where {
-            A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real},
-            V <: AbstractVector{<:Real},
-        }
+            α0::AbstractVector{<:Real}, S0::AbstractMatrix{<:Real},
+            v0::AbstractVector{<:Real}
+        )
+        α, S, v = _dense(α0), _dense(S0), _dense(v0)
         k = length(α)
         size(S) == (k, k) || throw(
             ArgumentError("S must be $(k)x$(k) for $(k) stages; got $(size(S))")
@@ -69,14 +68,14 @@ struct MatrixExponential{
         all(x -> x >= 0, v) ||
             throw(ArgumentError("v entries must be non-negative"))
         _validate_subgenerator(S)
-        z = sum(α .* ((-S) \ v))
+        z = sum(α .* _solve(-S, v))
         z > 0 || throw(
             ArgumentError(
                 "the expected total infectiousness α' (-S)^-1 v must be " *
                     "positive; got $z"
             )
         )
-        return new{A, M, V, typeof(z)}(α, S, v, z)
+        return new{typeof(α), typeof(S), typeof(v), typeof(z)}(α, S, v, z)
     end
 end
 
@@ -105,7 +104,7 @@ end
 # accurate. `S^-1` commutes with `exp(S t)`, so it is applied to `v` first.
 function Distributions.cdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
-    return sum(d.α .* (_matrix_expm1(d.S .* t) * (d.S \ d.v))) / d.norm
+    return sum(d.α .* (_matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
 end
 
 function Distributions.ccdf(d::MatrixExponential, t::Real)
@@ -115,10 +114,10 @@ end
 # `E[T^k] = k! α' (-S)^-(k+1) v / norm`.
 function _me_moments(d::MatrixExponential)
     N = -d.S
-    w1 = N \ d.v
-    w2 = N \ w1
+    w1 = _solve(N, d.v)
+    w2 = _solve(N, w1)
     m1 = sum(d.α .* w2) / d.norm
-    m2 = 2 * sum(d.α .* (N \ w2)) / d.norm
+    m2 = 2 * sum(d.α .* _solve(N, w2)) / d.norm
     return m1, m2 - m1^2
 end
 

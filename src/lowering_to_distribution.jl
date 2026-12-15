@@ -123,9 +123,9 @@ end
 function _phase_moments(pt::PhaseType)
     N = -pt.S
     ones_v = ones(eltype(pt.S), length(pt.α))
-    m1v = N \ ones_v
+    m1v = _solve(N, ones_v)
     m1 = sum(pt.α .* m1v)
-    m2 = 2 * sum(pt.α .* (N \ m1v))
+    m2 = 2 * sum(pt.α .* _solve(N, m1v))
     return m1, m2 - m1^2
 end
 
