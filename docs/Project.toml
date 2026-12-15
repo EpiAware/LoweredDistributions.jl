@@ -31,6 +31,7 @@ CensoredDistributions = {url = "https://github.com/EpiAware/CensoredDistribution
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "84c323a009be3f111fd9ac2f4b3cf0bfe57b0fab"}
 ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}
 ADFixtures = {path = "../test/ADFixtures"}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f33496cca5ab44fe8cfd61a3d671889f4625d115"}
 ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "e58340b737162828bf265873216ba59aa8166fca"}
 LoweredDistributions = {path = ".."}
 
@@ -48,7 +49,7 @@ Documenter = "1"
 DocumenterCitations = "1"
 DocumenterVitepress = "0.3"
 EpiAwareADTools = "0.2.5"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
 ForwardDiff = "0.10, 1"
 JumpProcesses = "9, 10"
 Literate = "2"

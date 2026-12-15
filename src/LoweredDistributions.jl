@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     LoweredDistributions
 
 A distribution-lowering hub: [`lower`](@ref) maps a `Distributions`

@@ -4,7 +4,7 @@
 # ConvolvedDistributions lowering bridge (and, later, the Sequential composer
 # bridge) — both fold a sequence of component phase-types into one.
 
-"""
+@doc raw"""
     _convolve_phase_types(pts)
 
 Fold an iterable of [`PhaseType`](@ref)s into the single `PhaseType` of their

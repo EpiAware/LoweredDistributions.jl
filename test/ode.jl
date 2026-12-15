@@ -15,7 +15,10 @@ end
     P = transition_probability(m, 5.0)
     @test sol.u[end] ≈ P[1, :] atol = 1.0e-6
     # Probability is conserved throughout.
-    @test all(t -> isapprox(sum(sol(t)), 1; atol = 1.0e-6), range(0.0, 5.0; length = 10))
+    @test all(
+        t -> isapprox(sum(sol(t)), 1; atol = 1.0e-6),
+        range(0.0, 5.0; length = 10)
+    )
 end
 
 @testitem "ode_problem solves an ErlangChain to match the Gamma survival function" begin

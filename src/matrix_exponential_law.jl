@@ -143,4 +143,6 @@ function Distributions.quantile(d::MatrixExponential, u::Real)
     return (lo + hi) / 2
 end
 
-Base.rand(rng::AbstractRNG, d::MatrixExponential) = Distributions.quantile(d, rand(rng))
+function Base.rand(rng::AbstractRNG, d::MatrixExponential)
+    return Distributions.quantile(d, rand(rng))
+end

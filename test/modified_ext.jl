@@ -222,7 +222,9 @@ end
     using LoweredDistributions: absorption_probability
     using ModifiedDistributions: modify, piecewise_effect, gate
 
-    effect = piecewise_effect(; breaks = [1.0, 3.0], multipliers = [1.0, 2.0, 0.5])
+    effect = piecewise_effect(;
+        breaks = [1.0, 3.0], multipliers = [1.0, 2.0, 0.5]
+    )
     d = modify(Exponential(1.0), effect)
     m = lower(d)
     @test m isa PiecewiseCTMC

@@ -59,7 +59,8 @@ function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
     end
     for i in 1:k
         exit_rate = -sum(pt.S[i, :])
-        exit_rate > 0 && push!(internal, Reaction(exit_rate, [species[i]], [to]))
+        exit_rate > 0 &&
+            push!(internal, Reaction(exit_rate, [species[i]], [to]))
     end
     return (
         species = species, reactions = vcat(entry, internal),

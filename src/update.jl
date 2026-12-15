@@ -196,8 +196,8 @@ function update(m::CTMC, rates::AbstractVector)
     length(rates) == length(ix) || throw(
         ArgumentError(
             "this CTMC has $(length(ix)) transition(s); got $(length(rates)) " *
-                "rate(s). `update` edits existing transitions only — a new edge is a " *
-                "structural change, so re-`lower` for that."
+                "rate(s). `update` edits existing transitions only — a new " *
+                "edge is a structural change, so re-`lower` for that."
         )
     )
     n = length(m.states)
@@ -226,7 +226,10 @@ function update(m::CTMC, rates::AbstractVector)
         i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j)
             for i in 1:n, j in 1:n
     ]
-    Q = T[i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j] for i in 1:n, j in 1:n]
+    Q = T[
+        i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j]
+            for i in 1:n, j in 1:n
+    ]
     return CTMC(m.states, Q, m.init)
 end
 
@@ -237,9 +240,10 @@ update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
 function update(l::AbstractLowering, params)
     throw(
         ArgumentError(
-            "no `update` rule is defined for a $(typeof(l)) lowering. `update` " *
-                "is defined for ErlangChain, Coxian, PhaseType and CTMC; a new " *
-                "lowering type needs its own structure-preserving rebuild."
+            "no `update` rule is defined for a $(typeof(l)) lowering. " *
+                "`update` is defined for ErlangChain, Coxian, PhaseType and " *
+                "CTMC; a new lowering type needs its own " *
+                "structure-preserving rebuild."
         )
     )
 end

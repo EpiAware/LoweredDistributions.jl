@@ -31,5 +31,7 @@ end
 @testitem "the hyperexponential fit rejects c² ≤ 1" begin
     using LoweredDistributions
 
-    @test_throws ArgumentError LoweredDistributions._hyperexponential_fit(1.0, 0.5)
+    @test_throws ArgumentError LoweredDistributions._hyperexponential_fit(
+        1.0, 0.5
+    )
 end

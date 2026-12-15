@@ -32,7 +32,9 @@ function _generator(m::AbstractChainTrick)
     return (Q = Q, u0 = u0)
 end
 
-_onehot(::Type{T}, n::Int, i::Int) where {T} = [j == i ? one(T) : zero(T) for j in 1:n]
+function _onehot(::Type{T}, n::Int, i::Int) where {T}
+    return [j == i ? one(T) : zero(T) for j in 1:n]
+end
 
 @doc raw"""
     subgenerator(m::AbstractLowering)

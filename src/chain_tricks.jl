@@ -4,7 +4,7 @@
 # extension, or a later ODE/MTK one) can consume one shape regardless of which
 # fit produced it.
 
-"""
+@doc raw"""
 An exact or moment-matched Erlang chain: [`compartment_stages`](@ref) wrapped
 as an [`AbstractChainTrick`](@ref).
 
@@ -18,7 +18,9 @@ struct ErlangChain{S <: AbstractVector{<:ChainStage}} <: AbstractChainTrick
     stages::S
 end
 
-ErlangChain(d::Distribution; kwargs...) = ErlangChain(compartment_stages(d; kwargs...))
+function ErlangChain(d::Distribution; kwargs...)
+    return ErlangChain(compartment_stages(d; kwargs...))
+end
 
 function Base.show(io::IO, e::ErlangChain)
     k = sum(s.stages for s in e.stages)
@@ -26,7 +28,7 @@ function Base.show(io::IO, e::ErlangChain)
     return nothing
 end
 
-"""
+@doc raw"""
 A Coxian phase-type: `stages` exponential phases visited in order, each
 absorbing with probability `1 - probs[i]` instead of continuing to phase `i +
 1` (`probs[end]` is ignored — the last phase always absorbs on exit).
@@ -85,7 +87,7 @@ function Base.show(io::IO, c::Coxian)
     return nothing
 end
 
-"""
+@doc raw"""
 A general phase-type distribution: an initial distribution `α` over
 transient phases plus a sub-generator `S` (the absorbing continuous-time
 Markov chain of a finite mixture / chain of exponential phases).
@@ -146,8 +148,8 @@ function _validate_subgenerator(S::AbstractMatrix)
         end
         rowsum <= -S[i, i] + 1.0e-6 || throw(
             ArgumentError(
-                "sub-generator row $i sums to more than its exit rate allows: " *
-                    "off-diagonal sum $rowsum > $(-S[i, i])"
+                "sub-generator row $i sums to more than its exit rate " *
+                    "allows: off-diagonal sum $rowsum > $(-S[i, i])"
             )
         )
     end
@@ -158,7 +160,8 @@ function PhaseType(c::Coxian)
     k = length(c.rates)
     T = promote_type(eltype(c.rates), eltype(c.probs))
     # Build α and S with comprehensions rather than `zeros(T, dims...)`: for an
-    # abstractly-typed Coxian `T = promote_type(...)` is not a concrete type, and
+    # abstractly-typed Coxian `T = promote_type(...)` is not a concrete type,
+    # and
     # `zeros(T, k, k)` then infers to a dimensionality-uncertain `Array` (JET
     # reports a spurious `PhaseType(::Any, ::Array{Float64, 3})` no-matching-
     # method at the constructor call). A comprehension's rank is fixed by its

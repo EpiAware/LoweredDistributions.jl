@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     LoweredDistributionsComposedDistributionsExt
 
 Lower a composed distribution to a backend-agnostic dynamical-systems
@@ -82,8 +82,8 @@ function _phasetype(m::CTMC)
     n == 2 || throw(
         ArgumentError(
             "only the two-state Exponential CTMC folds into a phase-type; a " *
-                "$(n)-state CTMC from Parallel or Choose has no scalar phase-type " *
-                "form, so it cannot nest inside a scalar composition"
+                "$(n)-state CTMC from Parallel or Choose has no scalar " *
+                "phase-type form, so it cannot nest inside a scalar composition"
         )
     )
     q = m.Q[1, 1]
@@ -102,7 +102,7 @@ _exit(S) = [-sum(@view S[i, :]) for i in axes(S, 1)]
 
 # --- Deferred leaves: refused rather than lowered at their template ----------
 
-"""
+@doc raw"""
     lower(d::Uncertain)
 
 Refuse to lower a leaf whose parameters are distributions.
@@ -123,7 +123,7 @@ function lower(d::Uncertain)
     )
 end
 
-"""
+@doc raw"""
     lower(d::Varying)
 
 Refuse to lower a leaf that depends on a covariate context.
@@ -170,12 +170,14 @@ function lower(
         ::Type{PhaseType}; kwargs...
     )
     _refuse_deferred(d)
-    return invoke(lower, Tuple{Distribution, Type{PhaseType}}, d, PhaseType; kwargs...)
+    return invoke(
+        lower, Tuple{Distribution, Type{PhaseType}}, d, PhaseType; kwargs...
+    )
 end
 
 # --- Sequential: series convolution -----------------------------------------
 
-"""
+@doc raw"""
     lower(d::Sequential)
 
 Lower a chain of steps to the series phase-type that convolves the step
@@ -222,7 +224,8 @@ function _series((αa, Sa), (αb, Sb))
     α = vcat(Vector{T}(αa), zeros(T, kb))
     S = zeros(T, ka + kb, ka + kb)
     S[1:ka, 1:ka] .= Sa
-    # a's exit feeds the start of b (the outer product of the exit rates and αb).
+    # a's exit feeds the start of b (the outer product of the exit rates and
+    # αb).
     S[1:ka, (ka + 1):end] .= sa .* reshape(αb, 1, kb)
     S[(ka + 1):end, (ka + 1):end] .= Sb
     return (α, S)
@@ -235,7 +238,7 @@ end
 # one absorbing state per cause, named after it, so
 # `absorption_probability(m, :cause)` reads the answer off by name.
 
-"""
+@doc raw"""
     lower(d::Compete, ::Type{CTMC})
 
 Lower a race between causes to a `CTMC` with one absorbing state per cause.
@@ -278,7 +281,7 @@ function lower(d::Compete, ::Type{CTMC})
     return CTMC(states, Q, init)
 end
 
-"""
+@doc raw"""
     lower(d::Resolve, ::Type{CTMC})
 
 Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per
@@ -328,7 +331,7 @@ end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------
 
-"""
+@doc raw"""
     lower(d::Resolve)
 
 Lower a fixed-probability one_of node to the hyper-phase-type that mixes the
@@ -338,9 +341,9 @@ probability.
 function lower(d::Resolve)
     any(x -> x isa NoEvent, d.delays) && throw(
         ArgumentError(
-            "a Resolve with a no-event branch is defective (it places mass at no " *
-                "event) and has no phase-type lowering; its initial distribution " *
-                "cannot sum to one"
+            "a Resolve with a no-event branch is defective (it places " *
+                "mass at no event) and has no phase-type lowering; its " *
+                "initial distribution cannot sum to one"
         )
     )
     weights = collect(float.(d.branch_probs))
@@ -362,7 +365,7 @@ end
 
 # --- Compete: competing-risks minimum ---------------------------------------
 
-"""
+@doc raw"""
     lower(d::Compete)
 
 Lower a racing-hazard one_of node to the competing-risks phase-type. The
@@ -399,7 +402,7 @@ end
 
 # --- Shared: transparent tie ------------------------------------------------
 
-"""
+@doc raw"""
     lower(d::Shared)
 
 Lower a shared-parameter leaf by lowering its wrapped distribution. The tie is a
@@ -409,7 +412,7 @@ lower(d::Shared) = lower(d.dist)
 
 # --- Parallel: independent joint CTMC ---------------------------------------
 
-"""
+@doc raw"""
     lower(d::Parallel)
 
 Lower independent branches to the joint continuous-time Markov chain whose
@@ -423,7 +426,7 @@ end
 
 # --- Choose: selector-switched block-diagonal CTMC --------------------------
 
-"""
+@doc raw"""
     lower(d::Choose)
 
 Lower a selector switch to the block-diagonal continuous-time Markov chain that

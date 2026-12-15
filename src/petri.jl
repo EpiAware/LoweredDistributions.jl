@@ -4,7 +4,7 @@
 # lowered distribution has one consistent numeric core feeding every backend
 # extension.
 
-"""
+@doc raw"""
     petri_net(m::AbstractLowering; prefix = :state)
 
 Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space

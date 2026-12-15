@@ -21,7 +21,8 @@
     ) !== nothing
 
     # Phase-type absorption-time moments: m = (-S)^{-1} 1 is the expected time
-    # in each phase, so the mean is α ⋅ m and the second moment is 2 α (-S)^{-2} 1.
+    # in each phase, so the mean is α ⋅ m and the second moment is 2 α (-S)^{-2}
+    # 1.
     function pt_moments(p::PhaseType)
         A = -Matrix(p.S)
         m1 = A \ ones(length(p.α))

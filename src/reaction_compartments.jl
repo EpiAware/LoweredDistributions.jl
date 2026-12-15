@@ -6,7 +6,7 @@
 # MTK/OrdinaryDiffEq, AlgebraicPetri, or JumpProcesses backend extension can
 # dispatch from, alongside or instead of Catalyst.
 
-"""
+@doc raw"""
     linear_chain_reactions(chain::AbstractChainTrick, from, to; prefix = :stage)
     linear_chain_reactions(dist::Distribution, from, to; kwargs...)
 
@@ -67,7 +67,7 @@ function linear_chain_reactions(args...; kwargs...)
     )
 end
 
-"""
+@doc raw"""
     reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
     reaction_system(dist::Distribution, from, to; kwargs...)
 
