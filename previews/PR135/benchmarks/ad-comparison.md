@@ -214,6 +214,8 @@ no_data_text = "No measurements are available for this build.";
 MarkdownOutput(status_note)
 ```
 
+**Partial measurements.** The published benchmark run carried no gradient numbers for ReverseDiff (compiled), so it is absent from the tables and plots below rather than shown as zero. That can mean the benchmark suite does not cover that backend, or that it names it differently from the registry. It says nothing about whether that backend differentiates these scenarios, which the gradient tests cover separately.
+
 ### Summary
 
 Geometric mean of the relative cost across the scenarios each backend can handle. `Scenarios` reports coverage, since a partial backend averages only over the scenarios it differentiates.
@@ -225,12 +227,12 @@ have_data ? markdown_table(summarise(rel, n_total)) :
 
 | Backend            | Relative time | Relative allocations | Scenarios |
 |:------------------ | -------------:| --------------------:| ---------:|
-| ForwardDiff        |           1.0 |                  1.0 |     17/17 |
-| Enzyme forward     |          2.54 |                 1.48 |     15/17 |
-| Enzyme reverse     |         12.28 |                 4.12 |     15/17 |
-| ReverseDiff (tape) |         17.11 |                  6.3 |     15/17 |
-| Mooncake forward   |         33.29 |                13.17 |     17/17 |
-| Mooncake reverse   |          42.3 |                15.57 |     15/17 |
+| ForwardDiff        |           1.0 |                  1.0 |     17/22 |
+| Enzyme forward     |          2.54 |                 1.48 |     15/22 |
+| Enzyme reverse     |         12.28 |                 4.12 |     15/22 |
+| ReverseDiff (tape) |         17.11 |                  6.3 |     15/22 |
+| Mooncake forward   |         33.29 |                13.17 |     17/22 |
+| Mooncake reverse   |          42.3 |                15.57 |     15/22 |
 
 ### Spread across scenarios
 

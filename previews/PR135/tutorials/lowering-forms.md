@@ -125,7 +125,8 @@ lowering_to_distribution(lower(Gamma(0.5, 1.0)))
 ```ansi
 PhaseTypeDist distribution
 Parameters:
-  pt = PhaseType(2 phases)
+  pt         = PhaseType(2 phases)
+  occurrence = 1.0
 ```
 
 The family a delay started as cannot be read back from a lowering. `lower` keeps only the mean and `c²`, so `LogNormal(0, 0.5)` and a moment-matched `Gamma` land on the same chain. Naming a target family as a second argument is the explicit request to project onto it.

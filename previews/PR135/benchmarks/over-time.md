@@ -368,9 +368,9 @@ end
 ```
 
 ```ansi
-k = 3: construction ratio (lowered/native) = 0.949, solve ratio = 1.019
-k = 10: construction ratio (lowered/native) = 0.989, solve ratio = 0.991
-k = 25: construction ratio (lowered/native) = 0.977, solve ratio = 0.976
+k = 3: construction ratio (lowered/native) = 0.975, solve ratio = 1.154
+k = 10: construction ratio (lowered/native) = 0.993, solve ratio = 1.042
+k = 25: construction ratio (lowered/native) = 0.986, solve ratio = 1.035
 ```
 
 A ratio near 1 means the generic path costs about the same as writing the chain by hand. Construction runs a flat few percent slower — the extra allocations from the generic phase-species-building loop — and does not grow with the phase count; the ODE solve is at parity, since by the time the system reaches the solver both paths have produced the same list of reactions.

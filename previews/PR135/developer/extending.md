@@ -6,7 +6,7 @@ The lowering type hierarchy is locked. [`AbstractLowering`](@ref), [`AbstractCha
 
 ## Giving a distribution an exact lowering
 
-[`lower`](/lib/public#LoweredDistributions.lower) dispatches on the `Distribution`'s type, with a moment-matched [`phase_type`](/lib/public#LoweredDistributions.phase_type) fit as the fallback (`lower(d::Distribution) = phase_type(d)` in `src/lower.jl`). A distribution with a known exact chain representation gets its own method, following `lower(d::Gamma)` and `lower(d::Exponential)`:
+[`lower`](/lib/public#LoweredDistributions.lower) dispatches on the `Distribution`'s type, with a moment-matched fit as the fallback (`lower(d::Distribution)` in `src/lower.jl`). A distribution with a known exact chain representation gets its own method, following `lower(d::Gamma)` and `lower(d::Exponential)`:
 
 ```julia
 LoweredDistributions.lower(d::MyDistribution) = ErlangChain(d; kwargs...)

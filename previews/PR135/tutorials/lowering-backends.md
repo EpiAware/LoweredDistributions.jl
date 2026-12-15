@@ -39,7 +39,7 @@ CTMC continuous-time Markov chain
 
 ```
 
-A distribution with no exact chain representation is fitted by matching its first two moments: an under- or exactly-dispersed delay fits an `ErlangChain`, an over-dispersed one a branching (mixture) `PhaseType`. See `phase_type` for the full dispersion criterion.
+A distribution with no exact chain representation is fitted by matching its first two moments: an under- or exactly-dispersed delay fits an `ErlangChain`, an over-dispersed one a branching (mixture) `PhaseType`. See `lower` for the full dispersion criterion.
 
 ```julia
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1 -> ErlangChain
@@ -113,7 +113,7 @@ draw(
 )
 ```
 
-![](ahsncxz.png){width=600px height=450px}
+![](cpmwdxd.png){width=600px height=450px}
 
 `Gamma(0.5, 1.0)` is over-dispersed (`c² = 2`), so it fits a branching `PhaseType` by matching only the first two moments, not the whole density. The exact density is singular at zero, which no finite phase-type can reproduce; away from that edge the moment-matched curve tracks the exact one reasonably, and the two share the same mean and variance by construction.
 
@@ -138,7 +138,7 @@ draw(
 )
 ```
 
-![](eacffrg.png){width=600px height=450px}
+![](btfyksf.png){width=600px height=450px}
 
 The two means agree exactly by construction; only an over-dispersed delay's shape is approximated.
 
@@ -164,4 +164,4 @@ Each backend page takes the same `Gamma(3, 1.5)` lowering and turns it into that
 ## Where next
 - [Public API](/lib/public#public-api) for the full interface, including `ctmc` for building a chain by hand rather than by lowering a distribution.
 
-- `phase_type` for the two-moment fit on its own, and `compartment_stages` for the raw `(rate, stages)` structure behind an `ErlangChain`.
+- `compartment_stages` for the raw `(rate, stages)` structure behind an `ErlangChain`.

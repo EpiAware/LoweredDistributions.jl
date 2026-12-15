@@ -16,10 +16,15 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `ChainStage`: A single Erlang stage of a linear-chain delay representation.
 - `Coxian`: A Coxian phase-type: `stages` exponential phases visited in order, each absorbing with probability `1 - probs[i]` instead of continuing to phase `i + 1` (`probs[end]` is ignored — the last phase always absorbs on exit).
 - `ErlangChain`: An exact or moment-matched Erlang chain: `compartment_stages` wrapped as an `AbstractChainTrick`.
+- `MatrixExponential`: The law with density proportional to `α' exp(S t) v` on `t ≥ 0`.
 - `PhaseType`: A general phase-type distribution: an initial distribution `α` over transient phases plus a sub-generator `S` (the absorbing continuous-time Markov chain of a finite mixture / chain of exponential phases).
 - `PhaseTypeDist`: A phase-type law as a `Distributions.Distribution`.
+- `PiecewiseCTMC`: A `CTMC` whose generator is scaled by a multiplier that is constant on each interval.
+- `absorption_probability`: The probability that the chain, started in state `from`, is absorbed in the named `outcome` state by time `t`, or eventually when `t` is omitted.
 - `compartment_stages`: Lower a delay distribution to its compartment-stage structure.
 - `ctmc`: Build a `CTMC` from `from => (to => rate, ...)` transition-rate specs.
+- `final_size`: The distribution of the total number infected in a household of `n` people that starts with one infectious case.
+- `initial_distribution`: The probability of starting in each transient state of `m`, in the order of `subgenerator`.
 - `jump_problem`: Build a `JumpProcesses.JumpProblem` that exactly simulates a single individual jumping between `m`'s states at its generator rates (a Gillespie/Doob sample path of the underlying continuous-time Markov chain).
 - `linear_chain_reactions`: Build the Catalyst reactions threading `from`, through one species per phase of `chain` (or `lower(dist)`), to `to`.
 - `lower`: Lower a `Distribution` to a backend-agnostic dynamical-systems representation (an `AbstractLowering`).
@@ -27,9 +32,9 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `ode_problem`: Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a `SciMLBase.ODEProblem`, ready to `solve` with any OrdinaryDiffEq-compatible algorithm.
 - `parameters`: The continuous parameters of a lowered object as a `NamedTuple`, its structure held fixed.
 - `petri_net`: Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space generator, plus the name-indexed rate and initial-condition `Dict`s `AlgebraicPetri.vectorfield`'s own mass-action ODE function needs (it indexes `u`/`p` by species/transition name, not position).
-- `phase_type`: Adaptively fit a phase-type representation to `d` by matching its first two moments.
 - `reaction_system`: Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the `from` and `to` species — `linear_chain_reactions` wrapped into a complete model, ready for the Catalyst/ModelingToolkit ODE, SDE, or jump conversion.
 - `state_index`: The index of state `s` in `m.states`, or `nothing` if `s` is not present.
+- `subgenerator`: The generator of `m` restricted to its transient states.
 - `transition_probability`: The transition-probability matrix `P(t) = exp(Q t)` of a `CTMC` over a time gap `t`.
 - `update`: Rebuild a lowered object with new continuous `params`, preserving its structure (phase count, transition topology, state set).
 

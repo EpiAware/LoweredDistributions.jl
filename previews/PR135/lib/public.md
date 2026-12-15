@@ -14,10 +14,9 @@ Two branches populate the hierarchy:
     canonical `PhaseType(α, S)` view;
   - the memoryless generator, [`CTMC`](@ref), built with [`ctmc`](@ref).
 
-[`lower`](@ref) dispatches a `Distribution` to one of these; [`phase_type`](@ref)
-is the adaptive two-moment fit ([`ErlangChain`](@ref) for `c² ≤ 1`,
-[`PhaseType`](@ref) for `c² > 1`) `lower` uses for anything without an exact
-lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
+[`lower`](@ref) dispatches a `Distribution` to one of these, matching the first
+two moments ([`ErlangChain`](@ref) for `c² ≤ 1`, [`PhaseType`](@ref) for
+`c² > 1`) for anything without an exact lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
 into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 [`linear_chain_reactions`](@ref), or a full `ReactionSystem` via
 [`reaction_system`](@ref)), SciMLBase.jl (the linear forward-Kolmogorov
@@ -67,6 +66,9 @@ diagonal is `Q[i, i] = -sum_{j != i} Q[i, j]`. Holding times are exponential,
 so the transition-probability matrix is `P(t) = exp(Q t)` in closed form (see
 [`transition_probability`](@ref)).
 
+The chain starts in the first state unless `init` gives an initial
+distribution over the states.
+
 Build it with [`ctmc`](@ref).
 
 # See also
@@ -99,7 +101,7 @@ A sequential (never-branching) chain like this can only reach a squared
 coefficient of variation `c² ≤ 1` (the same regime as [`ErlangChain`](@ref),
 which it generalises to heterogeneous per-phase rates); an over-dispersed `c² >
 1` delay needs the branching a general [`PhaseType`](@ref) allows (see
-[`phase_type`](@ref)).
+[`lower`](@ref)).
 
 # See also
 
@@ -114,7 +116,44 @@ as an [`AbstractChainTrick`](@ref).
 # See also
 
   - [`compartment_stages`](@ref): builds the wrapped stage vector.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² ≤ 1`.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² ≤ 1`.
+
+## `MatrixExponential`
+
+    MatrixExponential(α, S, v)
+
+The law with density proportional to `α' exp(S t) v` on `t ≥ 0`.
+
+This is the generation time implied by a compartmental model with stages.
+`S` is the sub-generator of the infected stages, `α` the initial distribution over them and `v` the per-stage infectiousness.
+The density is normalised by `α' (-S)^-1 v`, the expected total infectiousness.
+
+[`PhaseTypeDist`](@ref) is the case where `v` is the exit-rate vector `-S 1`.
+A general `v` gives a law with the same evaluation but a different weighting of the stages.
+
+The cdf is `α' expm1(S t) S^-1 v / (α' (-S)^-1 v)`.
+Moments come from powers of `(-S)^-1`.
+`rand` inverts the cdf by bisection.
+
+# Arguments
+
+  - `α`: initial distribution over the stages; non-negative and summing to one.
+  - `S`: sub-generator of the stages (see [`PhaseType`](@ref)).
+  - `v`: per-stage infectiousness; non-negative with at least one positive entry reachable from `α`.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> d = MatrixExponential([1.0, 0.0], [-2.0 2.0; 0.0 -2.0], [0.0, 1.0]);
+
+julia> mean(d) ≈ 1.0
+true
+
+julia> cdf(d, 0.0)
+0.0
+```
 
 ## `PhaseType`
 
@@ -131,20 +170,7 @@ absorbing state).
   - [`Coxian`](@ref), [`ErlangChain`](@ref): narrower representations this
     type generalises; both convert here via `PhaseType(::Coxian)` /
     `PhaseType(::ErlangChain)`.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² > 1`.
-
-    PhaseType(m::CTMC)
-
-Read an absorbing [`CTMC`](@ref) as a canonical [`PhaseType`](@ref).
-
-The absorbing state is the one whose generator row is all zero. The remaining
-states are the transient phases, `S` is the generator restricted to them, and
-`α` starts in the first transient state — the convention `lower(::Exponential)`
-already follows.
-
-A chain with no absorbing state, or with more than one, has no scalar time to
-absorption. That is the shape `lower(::Parallel)` and `lower(::Choose)` produce,
-and it throws here rather than returning a meaningless law.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² > 1`.
 
 ## `PhaseTypeDist`
 
@@ -160,11 +186,89 @@ and a single phase as an `Exponential` instead, since those names are exact.
 
 # Fields
 
-  - `pt`: the [`PhaseType`](@ref) whose law this is.
+  - `pt`: the [`PhaseType`](@ref) of the delay given that the event occurs.
+  - `occurrence`: the probability that the event occurs. Below one the law is
+    defective: `cdf(d, Inf)` is `occurrence`, `rand` returns `missing` with the
+    remaining probability, and `mean` and `var` are conditional on occurrence.
 
 # See also
 
   - [`lowering_to_distribution`](@ref): the verb that returns this.
+
+## `PiecewiseCTMC`
+
+    PiecewiseCTMC(chain, breaks, multipliers)
+
+A [`CTMC`](@ref) whose generator is scaled by a multiplier that is constant on each interval.
+
+On the interval `[breaks[k - 1], breaks[k])` the generator is `multipliers[k] * Q`, with `breaks[0] = 0` and the last interval running to infinity.
+This is a proportional hazard on an exponential base: the states and the topology are fixed and only the speed changes, so it is index-inhomogeneous and does not collapse to one sub-generator.
+
+A phase-type base is not supported.
+Scaling its sub-generator by a multiplier changes the time scale, which is not a proportional hazard.
+
+The transition probability over `[0, t]` is the product of the matrix exponentials of the intervals it crosses.
+
+# Arguments
+
+  - `chain`: the base [`CTMC`](@ref), at multiplier one.
+  - `breaks`: strictly increasing, positive break times.
+  - `multipliers`: one more entry than `breaks`, each non-negative. A zero multiplier freezes the chain on that interval.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions
+
+julia> m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 2.0]);
+
+julia> p = absorption_probability(m, :done, 1.0);
+
+julia> p ≈ 1 - exp(-1.0)
+true
+```
+
+See also [`transition_probability`](@ref) and [`absorption_probability`](@ref).
+
+## `absorption_probability`
+
+    absorption_probability(m::CTMC, outcome::Symbol, t::Real; from = nothing)
+    absorption_probability(m::CTMC, outcome::Symbol; from = nothing)
+
+The probability that the chain, started in state `from`, is absorbed in the
+named `outcome` state by time `t`, or eventually when `t` is omitted.
+
+`outcome` must name an absorbing state, one with no outgoing transitions.
+Read it off by name instead of indexing the transition matrix by hand.
+The long-run form solves the absorption probabilities of the transient states
+directly, and assumes absorption is certain from `from`.
+
+# Arguments
+
+  - `m`: the chain.
+  - `outcome`: the name of an absorbing state.
+  - `t`: the time horizon (non-negative). Omit it for the long-run probability.
+  - `from`: the starting state. By default the chain's initial distribution, which
+    puts all mass on the first state unless `init` was given.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions
+
+m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
+p = absorption_probability(m, :recovered)  # the long-run share, 0.3 / (0.3 + 0.1)
+isapprox(p, 0.75)
+
+# output
+
+true
+```
+
+# See also
+
+  - [`transition_probability`](@ref): the full transition matrix at a time.
+  - [`state_index`](@ref): the row and column of a named state.
 
 ## `compartment_stages`
 
@@ -176,7 +280,7 @@ Exact only for Exponential / Erlang leaves; any other family throws unless
 `moment_match = true`, which lowers to the nearest Erlang chain by matching the
 mean and squared coefficient of variation `c² = var / mean²` (`stages =
 round(1 / c²)`, `rate = stages / mean`). An over-dispersed delay (`c² > 1`)
-still throws — see [`phase_type`](@ref) for that case.
+still throws — see [`lower`](@ref) for that case.
 
 # Arguments
 
@@ -206,13 +310,15 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`ChainStage`](@ref): the per-stage record.
   - [`ErlangChain`](@ref): wraps the returned vector as an
     [`AbstractChainTrick`](@ref).
-  - [`phase_type`](@ref): the adaptive fit that also covers `c² > 1`.
+  - [`lower`](@ref): the adaptive fit that also covers `c² > 1`.
 
 ## `ctmc`
 
-    ctmc(specs::Pair...)
+    ctmc(specs::Pair...; init = nothing)
 
 Build a [`CTMC`](@ref) from `from => (to => rate, ...)` transition-rate specs.
+
+Pass `init` as a `NamedTuple` or a tuple of `state => probability` pairs to start from a distribution over states instead of the first state.
 
 Each argument is `from => transitions`, where `transitions` lists the outgoing
 `to => rate` edges of state `from` (a single edge or a tuple / NamedTuple of
@@ -247,6 +353,58 @@ round.(transition_probability(model, 5.0); digits = 4)
   - [`CTMC`](@ref): the model type.
   - [`transition_probability`](@ref): the `exp(Q t)` kernel.
 
+## `final_size`
+
+    final_size(n, β, infectious_period::Exponential)
+
+The distribution of the total number infected in a household of `n` people that starts with one infectious case.
+
+The within-household epidemic is a Markov chain on `(susceptible, infectious)` counts.
+Each susceptible is infected by each infectious person at rate `β`, and each infectious person recovers at rate `1 / mean(infectious_period)`.
+The chain is built with [`ctmc`](@ref) and the probability of each final size is read off the absorbing states with [`absorption_probability`](@ref).
+
+Returns a `DiscreteNonParametric` on `1:n`: the index case counts, so the support starts at one.
+
+# Arguments
+
+  - `n`: the household size, a positive integer.
+  - `β`: the per-pair infection rate, non-negative.
+  - `infectious_period`: an `Exponential`; a general period needs extra stages and is not supported.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> fs = final_size(3, 0.0, Exponential(2.0));
+
+julia> pdf(fs, 1)
+1.0
+```
+
+# See also
+
+  - [`ctmc`](@ref) and [`absorption_probability`](@ref): the chain and the read-out this is built from.
+
+## `initial_distribution`
+
+    initial_distribution(m::AbstractLowering)
+
+The probability of starting in each transient state of `m`, in the order of [`subgenerator`](@ref).
+
+For a [`CTMC`](@ref) with an initial distribution that puts mass on an absorbing state, the entries sum to less than one.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> initial_distribution(lower(Gamma(2.0, 0.5)))
+2-element Vector{Float64}:
+ 1.0
+ 0.0
+```
+
 ## `jump_problem`
 
     jump_problem(m::AbstractLowering, tspan; u0 = nothing)
@@ -269,7 +427,7 @@ guaranteed to reach the absorbing state, and the time it first does so is one
 exact draw from the `Distribution` that `m` lowers. This does NOT hold for an
 arbitrary `m`: a hand-built [`ctmc`](@ref) need not have an absorbing state at
 all (the simulation then just runs until `tspan` ends), and a `PhaseType` with
-a genuine mixture `α` (e.g. from [`phase_type`](@ref)'s hyperexponential fit)
+a genuine mixture `α` (e.g. from [`lower`](@ref)'s hyperexponential fit)
 has no single deterministic starting state to default from — an explicit `u0`
 there fixes the simulation to start from that one state, giving a draw from
 the distribution *conditional on that starting phase*, not from the mixture
@@ -291,7 +449,7 @@ lives in the `LoweredDistributionsJumpProcessesExt` package extension.
     Defaults to a single individual in the first state, which is what every
     [`ErlangChain`](@ref)/[`Coxian`](@ref)/[`CTMC`](@ref) lowering starts
     from; a general [`PhaseType`](@ref) with a mixture initial distribution
-    `α` (e.g. from [`phase_type`](@ref)'s hyperexponential fit) has no single
+    `α` (e.g. from [`lower`](@ref)'s hyperexponential fit) has no single
     deterministic starting state, so it needs an explicit `u0` here — see
     "Distributional interpretation" above for what that `u0` does and does
     not guarantee.
@@ -333,7 +491,7 @@ The `Distribution` form needs `lower(dist) isa AbstractChainTrick`; a
 distribution lowering to a bare [`CTMC`](@ref) (e.g. `lower(::Exponential)`,
 the degenerate two-state form) is not a `from -> to` compartment pipe and is
 out of scope for this bridge — pass `ErlangChain(dist)` explicitly, or lower it
-via [`phase_type`](@ref) / [`compartment_stages`](@ref) directly, for the
+via [`lower`](@ref) / [`compartment_stages`](@ref) directly, for the
 Exponential/Erlang case.
 
 # Arguments
@@ -380,8 +538,11 @@ Lower a `Distribution` to a backend-agnostic dynamical-systems representation
     path.
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
-    [`phase_type`](@ref) fit otherwise.
-  - Any other `Distribution` lowers via the adaptive [`phase_type`](@ref) fit.
+    two-phase hyperexponential [`PhaseType`](@ref) otherwise.
+  - Any other `Distribution` lowers by matching its first two moments: an
+    [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
+    for `c² > 1`. Only the mean and the variance are matched; every other
+    feature of the law (its skewness, its tail, its family) is dropped.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural
@@ -414,7 +575,7 @@ PhaseType(2 phases)
 # See also
 
   - [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref): the hierarchy.
-  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`phase_type`](@ref): the
+  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`PhaseType`](@ref): the
     representations this dispatches to.
 
     lower(dist::Truncated)
@@ -532,7 +693,6 @@ PhaseType(1 phases)
 # See also
 
   - [`lower`](@ref): the adaptive dispatch this canonicalises.
-  - [`phase_type`](@ref): the two-moment fit both share.
   - [Fitting a lowered distribution under AD, stably](@ref fitting-ad-stable):
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
@@ -660,6 +820,8 @@ The keys are per lowered type:
     existing (structurally present) off-diagonal rates only, in row-major order.
   - [`PhaseType`](@ref): `(; α, S)` — the raw initial distribution and
     sub-generator entries.
+  - [`PhaseTypeDist`](@ref): the keys of its `PhaseType`; the occurrence
+    probability is held fixed.
 
 # Arguments
 
@@ -740,40 +902,6 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
   - [`ode_problem`](@ref), [`reaction_system`](@ref): the SciMLBase and
     Catalyst alternatives for the same lowering.
 
-## `phase_type`
-
-Adaptively fit a phase-type representation to `d` by matching its first two
-moments.
-
-Under-dispersed or exactly-dispersed (`c² = var(d) / mean(d)² ≤ 1`) delays fit
-an [`ErlangChain`](@ref) exactly on the mean (the same moment match
-[`compartment_stages`](@ref) performs). Over-dispersed delays (`c² > 1`) fit a
-two-phase hyperexponential [`PhaseType`](@ref) (a mixture of two Exponentials)
-by the balanced-means method: with `p = (1 + sqrt((c² - 1) / (c² + 1))) / 2`,
-rates `λ₁ = 2p / mean(d)` and `λ₂ = 2(1 - p) / mean(d)` give a mixture with
-`p`/`1 - p` phase weights that matches `mean(d)` and `c²` exactly. A sequential
-chain (an [`ErlangChain`](@ref) or [`Coxian`](@ref)) cannot reach `c² > 1` —
-only a branching (mixture) structure can, hence the different representation.
-
-# Examples
-
-```jldoctest
-using LoweredDistributions, Distributions
-
-phase_type(Gamma(2.5, 1.0))     # c² = 0.4 ≤ 1 -> ErlangChain
-phase_type(Gamma(0.5, 1.0))     # c² = 2 > 1   -> PhaseType (hyperexponential)
-
-# output
-
-PhaseType(2 phases)
-```
-
-# See also
-
-  - [`ErlangChain`](@ref), [`PhaseType`](@ref): the two representations this
-    returns.
-  - [`lower`](@ref): dispatches here for the over-dispersed case.
-
 ## `reaction_system`
 
     reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
@@ -843,6 +971,29 @@ state_index(m, :ill)
 
 2
 ```
+
+## `subgenerator`
+
+    subgenerator(m::AbstractLowering)
+
+The generator of `m` restricted to its transient states.
+
+For a [`PhaseType`](@ref), [`Coxian`](@ref) or [`ErlangChain`](@ref) this is the sub-generator `S`.
+For a [`CTMC`](@ref) it is `Q` without the rows and columns of the absorbing states, in the order the states were given.
+Its negative is the transition matrix of the infected compartments in a next-generation matrix.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> subgenerator(lower(Gamma(2.0, 0.5)))
+2×2 Matrix{Float64}:
+ -2.0   2.0
+  0.0  -2.0
+```
+
+See also [`initial_distribution`](@ref).
 
 ## `transition_probability`
 
