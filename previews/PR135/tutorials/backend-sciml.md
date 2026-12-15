@@ -33,10 +33,10 @@ sol.u[end]
 
 ```
 4-element Vector{Float64}:
- 4.54464539723567e-5
- 0.0004541135154684445
- 0.002269983223293789
- 0.9972304568072654
+ 4.544645277539057e-5
+ 0.0004541135121562274
+ 0.0022699832227068206
+ 0.9972304568123614
 ```
 
 The absorbed mass is not just a curve that goes up: it _is_ the CDF of the distribution we lowered. For an exact Erlang chain the agreement is to solver tolerance, which is the clearest check that the lowering is faithful.
