@@ -4,7 +4,8 @@ module LoweredDistributionsReverseDiffExt
 # so a compiled tape records one rule call and not the value-dependent
 # scaling-and-squaring loop.
 
-using LoweredDistributions: _matrix_exp, _matrix_expm1
+# `import`, not `using`: the macro below adds methods to these functions.
+import LoweredDistributions: _matrix_exp, _matrix_expm1
 using ReverseDiff: ReverseDiff, @grad_from_chainrules
 
 @grad_from_chainrules _matrix_exp(A::ReverseDiff.TrackedArray)
