@@ -85,6 +85,12 @@ const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
+const PHASE_TYPE_DIST_ALPHA_CDF =
+    "PhaseTypeDist cdf gradient (initial distribution fitted, short time)"
+const PHASE_TYPE_DIST_ALPHA_CDF_LONG =
+    "PhaseTypeDist cdf gradient (initial distribution fitted, long time)"
+const PHASE_TYPE_DIST_ALPHA_LOGPDF =
+    "PhaseTypeDist logpdf gradient (initial distribution fitted)"
 const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
 const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
@@ -200,6 +206,24 @@ function _piecewise_ode_absorption(θ)
     sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
     return Array(sol)[2, end]
 end
+
+# The same law with the initial distribution as a fitted parameter too. `α` and
+# `S` are built as arrays of the tracked element type, which is what a fit
+# through `update` produces: under ReverseDiff both are arrays of tracked
+# scalars, and `-S * ones` comes back as one tracked array. The exit rates
+# differ between the two phases, so the law does depend on `α`.
+function _phase_type_dist_alpha(θ)
+    T = eltype(θ)
+    p = inv(1 + exp(-θ[1]))
+    a, b = exp(θ[2]), exp(θ[3])
+    S = T[-a 0.5 * b; 0.25 * a -0.5 * b]
+    return LoweredDistributions.PhaseTypeDist(
+        LoweredDistributions.PhaseType(T[p, 1 - p], S), 1.0
+    )
+end
+_phase_type_dist_alpha_cdf(θ) = cdf(_phase_type_dist_alpha(θ), 0.1)
+_phase_type_dist_alpha_cdf_long(θ) = cdf(_phase_type_dist_alpha(θ), 1.7)
+_phase_type_dist_alpha_logpdf(θ) = logpdf(_phase_type_dist_alpha(θ), 1.7)
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -403,6 +427,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
         )
     )
+
+    θ7 = [0.3, 0.1, 0.1]
+    for (nm, fn) in (
+            (PHASE_TYPE_DIST_ALPHA_CDF, _phase_type_dist_alpha_cdf),
+            (PHASE_TYPE_DIST_ALPHA_CDF_LONG, _phase_type_dist_alpha_cdf_long),
+            (PHASE_TYPE_DIST_ALPHA_LOGPDF, _phase_type_dist_alpha_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ7; name = nm,
+                res1 = with_reference ? _reference(fn, θ7, ()) : nothing
+            )
+        )
+    end
 
     θ6 = [log(1.2), log(0.7)]
     for (nm, fn) in (

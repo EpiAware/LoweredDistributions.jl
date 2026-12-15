@@ -69,7 +69,7 @@ struct MatrixExponential{
         all(x -> x >= 0, v) ||
             throw(ArgumentError("v entries must be non-negative"))
         _validate_subgenerator(S)
-        z = only(transpose(α) * ((-S) \ v))
+        z = sum(α .* ((-S) \ v))
         z > 0 || throw(
             ArgumentError(
                 "the expected total infectiousness α' (-S)^-1 v must be " *
@@ -91,13 +91,13 @@ end
 
 function Distributions.pdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
-    return only(transpose(d.α) * _matrix_exp(d.S .* t) * d.v) / d.norm
+    return sum(d.α .* (_matrix_exp(d.S .* t) * d.v)) / d.norm
 end
 
 function Distributions.logpdf(d::MatrixExponential, t::Real)
     t < 0 && return oftype(float(t), -Inf)
     E, logscale = _matrix_exp_scaled(d.S .* t)
-    dens = only(transpose(d.α) * E * d.v)
+    dens = sum(d.α .* (E * d.v))
     return log(dens) + logscale - log(d.norm)
 end
 
@@ -105,7 +105,7 @@ end
 # accurate. `S^-1` commutes with `exp(S t)`, so it is applied to `v` first.
 function Distributions.cdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
-    return only(transpose(d.α) * _matrix_expm1(d.S .* t) * (d.S \ d.v)) / d.norm
+    return sum(d.α .* (_matrix_expm1(d.S .* t) * (d.S \ d.v))) / d.norm
 end
 
 function Distributions.ccdf(d::MatrixExponential, t::Real)
@@ -117,8 +117,8 @@ function _me_moments(d::MatrixExponential)
     N = -d.S
     w1 = N \ d.v
     w2 = N \ w1
-    m1 = only(transpose(d.α) * w2) / d.norm
-    m2 = 2 * only(transpose(d.α) * (N \ w2)) / d.norm
+    m1 = sum(d.α .* w2) / d.norm
+    m2 = 2 * sum(d.α .* (N \ w2)) / d.norm
     return m1, m2 - m1^2
 end
 

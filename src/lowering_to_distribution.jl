@@ -67,7 +67,7 @@ _exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
     E = _matrix_exp(d.pt.S .* t)
-    return d.occurrence * only(transpose(d.pt.α) * E * _exit_rates(d.pt))
+    return d.occurrence * sum(d.pt.α .* (E * _exit_rates(d.pt)))
 end
 
 # Taken in log space so the right tail, where the density underflows, stays
@@ -75,13 +75,13 @@ end
 function Distributions.logpdf(d::PhaseTypeDist, t::Real)
     t < 0 && return oftype(float(t), -Inf)
     E, logscale = _matrix_exp_scaled(d.pt.S .* t)
-    dens = only(transpose(d.pt.α) * E * _exit_rates(d.pt))
+    dens = sum(d.pt.α .* (E * _exit_rates(d.pt)))
     return log(d.occurrence) + log(dens) + logscale
 end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return one(float(t))
-    surv = transpose(d.pt.α) * _matrix_exp(d.pt.S .* t)
+    surv = d.pt.α .* _matrix_exp(d.pt.S .* t)
     return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
 
@@ -97,7 +97,7 @@ function Distributions.cdf(d::PhaseTypeDist, t::Real)
     value = if nrm * t <= 1
         _phase_cdf_series(pt, t)
     else
-        -sum(transpose(pt.α) * _matrix_expm1(pt.S .* t))
+        -sum(pt.α .* _matrix_expm1(pt.S .* t))
     end
     return d.occurrence * value
 end
@@ -108,7 +108,7 @@ function _phase_cdf_series(pt::PhaseType, t::Real)
     weight = T(t)
     total = zero(T)
     for k in 0:60
-        term = only(transpose(pt.α) * w) * weight
+        term = sum(pt.α .* w) * weight
         total += term
         total != 0 && abs(term) <= eps(T) * abs(total) && k > 2 && break
         w = pt.S * w
@@ -124,8 +124,8 @@ function _phase_moments(pt::PhaseType)
     N = -pt.S
     ones_v = ones(eltype(pt.S), length(pt.α))
     m1v = N \ ones_v
-    m1 = only(transpose(pt.α) * m1v)
-    m2 = 2 * only(transpose(pt.α) * (N \ m1v))
+    m1 = sum(pt.α .* m1v)
+    m2 = 2 * sum(pt.α .* (N \ m1v))
     return m1, m2 - m1^2
 end
 
