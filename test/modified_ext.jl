@@ -45,7 +45,7 @@ end
     using ModifiedDistributions: weight, get_dist
     using Distributions
 
-    # The weight is part of what was declared, so lowering would drop it: refuse.
+    # The weight is part of what was declared, so lowering would drop it.
     w = weight(Exponential(2.0), 3.0)
     err = try
         lower(w)
@@ -56,7 +56,9 @@ end
     @test err isa ArgumentError
     @test occursin("lower(get_dist(d))", err.msg)
     @test_throws ArgumentError lower(weight(Exponential(2.0)))
-    @test_throws ArgumentError lower(weight(Gamma(3.0, 1.5), 2.0), PhaseType; phases = 5)
+    @test_throws ArgumentError lower(
+        weight(Gamma(3.0, 1.5), 2.0), PhaseType; phases = 5
+    )
 
     # The inner law lowers as usual.
     @test lower(get_dist(w)).Q ≈ lower(Exponential(2.0)).Q
@@ -173,7 +175,9 @@ end
     # `phases` fixes the Erlang size and is not dropped by the bridge.
     a = lower(affine(Gamma(3.0, 1.5); scale = 2.0), PhaseType; phases = 5)
     @test size(a.S, 1) == 5
-    m = lower(modify(Exponential(2.0), log(2.0); link = log), PhaseType; phases = 3)
+    m = lower(
+        modify(Exponential(2.0), log(2.0); link = log), PhaseType; phases = 3
+    )
     @test size(m.S, 1) == 3
     @test_throws ArgumentError lower(
         affine(Gamma(3.0, 1.5); scale = 2.0), PhaseType; phases = -1
@@ -196,7 +200,9 @@ end
     # A time-varying (piecewise) effect has no time-homogeneous image, so it
     # lowers to a PiecewiseCTMC and refuses the PhaseType form.
     @test lower(gate(Exponential(2.0), 1.0, 3.0)) isa PiecewiseCTMC
-    @test_throws ArgumentError lower(gate(Exponential(2.0), 1.0, 3.0), PhaseType)
+    @test_throws ArgumentError lower(
+        gate(Exponential(2.0), 1.0, 3.0), PhaseType
+    )
     pe = piecewise_effect(; breaks = [1.0], multipliers = [0.5, 2.0])
     @test lower(modify(Exponential(2.0), pe)) isa PiecewiseCTMC
     @test_throws ArgumentError lower(modify(Exponential(2.0), pe), PhaseType)
@@ -214,7 +220,8 @@ end
     using LoweredDistributions, Distributions
     using ModifiedDistributions: modify, piecewise_effect, gate
 
-    d = modify(Exponential(1.0), piecewise_effect(; breaks = [1.0, 3.0], multipliers = [1.0, 2.0, 0.5]))
+    effect = piecewise_effect(; breaks = [1.0, 3.0], multipliers = [1.0, 2.0, 0.5])
+    d = modify(Exponential(1.0), effect)
     m = lower(d)
     @test m isa PiecewiseCTMC
     @test m.multipliers == [1.0, 2.0, 0.5]
@@ -226,10 +233,12 @@ end
     # transient state is the defective part.
     g = lower(gate(Exponential(2.0), 1.0, 4.0))
     @test g isa PiecewiseCTMC
-    @test absorption_probability(g, :absorbed, 10.0) ≈ cdf(gate(Exponential(2.0), 1.0, 4.0), 10.0)
+    @test absorption_probability(g, :absorbed, 10.0) ≈
+        cdf(gate(Exponential(2.0), 1.0, 4.0), 10.0)
 
     # Another base is refused, with the reason.
-    w = modify(Gamma(2.0, 1.0), piecewise_effect(; breaks = [1.0], multipliers = [1.0, 2.0]))
+    effect2 = piecewise_effect(; breaks = [1.0], multipliers = [1.0, 2.0])
+    w = modify(Gamma(2.0, 1.0), effect2)
     err = try
         lower(w)
         nothing

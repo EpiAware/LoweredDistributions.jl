@@ -36,8 +36,10 @@ julia> cdf(d, 0.0)
 0.0
 ```
 """
-struct MatrixExponential{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}, V <: AbstractVector{<:Real}, T <: Real} <:
-    ContinuousUnivariateDistribution
+struct MatrixExponential{
+        A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real},
+        V <: AbstractVector{<:Real}, T <: Real,
+    } <: ContinuousUnivariateDistribution
     "Initial distribution over the stages."
     α::A
     "Sub-generator of the stages."
@@ -49,7 +51,10 @@ struct MatrixExponential{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real
 
     function MatrixExponential(
             α::A, S::M, v::V
-        ) where {A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}, V <: AbstractVector{<:Real}}
+        ) where {
+            A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real},
+            V <: AbstractVector{<:Real},
+        }
         k = length(α)
         size(S) == (k, k) || throw(
             ArgumentError("S must be $(k)x$(k) for $(k) stages; got $(size(S))")
@@ -67,7 +72,8 @@ struct MatrixExponential{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real
         z = only(transpose(α) * ((-S) \ v))
         z > 0 || throw(
             ArgumentError(
-                "the expected total infectiousness α' (-S)^-1 v must be positive; got $z"
+                "the expected total infectiousness α' (-S)^-1 v must be " *
+                    "positive; got $z"
             )
         )
         return new{A, M, V, typeof(z)}(α, S, v, z)
@@ -102,7 +108,9 @@ function Distributions.cdf(d::MatrixExponential, t::Real)
     return only(transpose(d.α) * _matrix_expm1(d.S .* t) * (d.S \ d.v)) / d.norm
 end
 
-Distributions.ccdf(d::MatrixExponential, t::Real) = one(float(t)) - Distributions.cdf(d, t)
+function Distributions.ccdf(d::MatrixExponential, t::Real)
+    return one(float(t)) - Distributions.cdf(d, t)
+end
 
 # `E[T^k] = k! α' (-S)^-(k+1) v / norm`.
 function _me_moments(d::MatrixExponential)

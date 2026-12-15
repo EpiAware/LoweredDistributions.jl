@@ -41,7 +41,10 @@ end
 @testitem "initial_distribution of a CTMC drops absorbing mass" begin
     using LoweredDistributions
 
-    m = ctmc(:a => (:b => 1.0, :x => 2.0), :b => (:x => 3.0); init = (a = 0.5, x = 0.5))
+    m = ctmc(
+        :a => (:b => 1.0, :x => 2.0), :b => (:x => 3.0);
+        init = (a = 0.5, x = 0.5)
+    )
     @test subgenerator(m) == [-3.0 1.0; 0.0 -3.0]
     @test initial_distribution(m) == [0.5, 0.0]
     @test sum(initial_distribution(m)) < 1

@@ -33,7 +33,10 @@ function ode_problem(m::PiecewiseCTMC, tspan; u0 = nothing)
     T = promote_type(eltype(p), eltype(u0v))
     u0v = T[T(x) for x in u0v]
     rhs = _PiecewiseKolmogorov(length(u0v), m.breaks, Ref(1))
-    set_segment!(t) = (rhs.segment[] = searchsortedlast(rhs.breaks, t) + 1; nothing)
+    function set_segment!(t)
+        rhs.segment[] = searchsortedlast(rhs.breaks, t) + 1
+        return nothing
+    end
     switch = DiscreteCallback(
         (u, t, integrator) -> t in rhs.breaks,
         integrator -> set_segment!(integrator.t);

@@ -135,7 +135,9 @@ end
     # Refusals: not a state, not absorbing, bad horizon.
     @test_throws ArgumentError absorption_probability(m, :nowhere)
     @test_throws ArgumentError absorption_probability(n, :a)
-    @test_throws ArgumentError absorption_probability(m, :recovered; from = :nowhere)
+    @test_throws ArgumentError absorption_probability(
+        m, :recovered; from = :nowhere
+    )
     @test_throws ArgumentError absorption_probability(m, :recovered, -1.0)
 
     # A closed class never absorbs, so the long-run form refuses.
@@ -153,13 +155,17 @@ end
 
     m = ctmc(:a => (:b => 1.0), :c => (:b => 2.0); init = (a = 0.25, c = 0.75))
     @test m.init == [0.25, 0.0, 0.75]
-    @test ctmc(:a => (:b => 1.0), :c => (:b => 2.0); init = (:a => 0.25, :c => 0.75)).init ==
+    @test ctmc(
+        :a => (:b => 1.0), :c => (:b => 2.0); init = (:a => 0.25, :c => 0.75)
+    ).init ==
         m.init
 
     # The distribution is checked.
     @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (nowhere = 1.0,))
     @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 0.5,))
-    @test_throws ArgumentError ctmc(:a => (:b => 1.0); init = (a = 1.5, b = -0.5))
+    @test_throws ArgumentError ctmc(
+        :a => (:b => 1.0); init = (a = 1.5, b = -0.5)
+    )
     # Built directly, the vector must match the number of states.
     Q = [-1.0 1.0; 0.0 0.0]
     @test_throws ArgumentError CTMC((:a, :b), Q, [1.0])
@@ -167,7 +173,8 @@ end
 
     # It is part of the model: equality, update and the backends see it.
     @test m != ctmc(:a => (:b => 1.0), :c => (:b => 2.0))
-    @test LoweredDistributions.update(m, LoweredDistributions.parameters(m)).init == m.init
+    params = LoweredDistributions.parameters(m)
+    @test LoweredDistributions.update(m, params).init == m.init
     prob = ode_problem(m, (0.0, 1.0))
     @test prob.u0 == [0.25, 0.0, 0.75]
     @test ode_problem(plain, (0.0, 1.0)).u0 == [1.0, 0.0]
@@ -183,7 +190,8 @@ end
     )
     @test absorption_probability(m, :done) ≈ 0.5 * 0.5 + 0.5 * 0.75
     @test absorption_probability(m, :done; from = :c) ≈ 0.75
-    @test absorption_probability(m, :done, 1.0e3) ≈ absorption_probability(m, :done)
+    @test absorption_probability(m, :done, 1.0e3) ≈
+        absorption_probability(m, :done)
 
     # A proper phase-type takes its alpha from the transient mass.
     e = ctmc(:a => (:x => 1.0), :b => (:x => 2.0); init = (a = 0.4, b = 0.6))

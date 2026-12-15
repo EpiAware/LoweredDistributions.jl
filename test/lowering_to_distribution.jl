@@ -64,7 +64,8 @@ end
         l = lower(d)
         projected = lowering_to_distribution(l, Gamma)
         again = lower(projected)
-        @test [s.rate for s in again.stages] ≈ [s.rate for s in l.stages] rtol = 1.0e-8
+        @test [s.rate for s in again.stages] ≈ [s.rate for s in l.stages] rtol =
+            1.0e-8
         @test [s.stages for s in again.stages] == [s.stages for s in l.stages]
     end
 
@@ -185,7 +186,8 @@ end
     @test var(het_dist) ≈ 1 / 4 + 2 / 1
 
     # A degenerate CTMC with only an absorbing state has no transient phases.
-    @test_throws ArgumentError PhaseType(CTMC((:absorbed,), zeros(1, 1), nothing))
+    only_absorbed = CTMC((:absorbed,), zeros(1, 1), nothing)
+    @test_throws ArgumentError PhaseType(only_absorbed)
 end
 
 @testitem "A defective PhaseTypeDist carries its occurrence probability" begin

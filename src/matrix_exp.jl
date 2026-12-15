@@ -18,7 +18,9 @@
 # relative to that entry of the sum, not on an absolute tolerance: a small entry
 # of `exp(A)`, such as the density of a multi-phase law at a short time, needs
 # its higher-order terms to keep its relative precision.
-_converged(term, E) = all(i -> abs(term[i]) <= eps(Float64) * abs(E[i]), eachindex(E))
+function _converged(term, E)
+    return all(i -> abs(term[i]) <= eps(Float64) * abs(E[i]), eachindex(E))
+end
 
 # Matrix exponential via scaling-and-squaring with a Taylor inner series, using
 # LinearAlgebra's `*` (BLAS gemm for `Matrix{Float64}`) — proven to
@@ -72,9 +74,9 @@ function _matrix_expm1(A::AbstractMatrix)
 end
 
 # `exp(A)` as `(E, logscale)` (the small-norm exponential goes through
-# `_matrix_exp`, so it shares that function's derivative rules) with `exp(A) = E * exp(logscale)` and
-# `maximum(abs, E) = 1`, rescaling after each squaring so a large time does not
-# underflow before its logarithm is taken.
+# `_matrix_exp`, so it shares that function's derivative rules) with
+# `exp(A) = E * exp(logscale)` and `maximum(abs, E) = 1`, rescaling after each
+# squaring so a large time does not underflow before its logarithm is taken.
 function _matrix_exp_scaled(A::AbstractMatrix)
     T = promote_type(eltype(A), Float64)
     nrm = maximum(sum(abs, A; dims = 2))

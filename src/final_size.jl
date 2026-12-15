@@ -33,12 +33,17 @@ julia> pdf(fs, 1)
   - [`ctmc`](@ref) and [`absorption_probability`](@ref): the chain and the read-out this is built from.
 """
 function final_size(n::Integer, β::Real, infectious_period::Exponential)
-    n >= 1 || throw(ArgumentError("the household size must be at least one; got $n"))
-    β >= 0 || throw(ArgumentError("the infection rate must be non-negative; got $β"))
+    n >= 1 ||
+        throw(ArgumentError("the household size must be at least one; got $n"))
+    β >= 0 || throw(
+        ArgumentError("the infection rate must be non-negative; got $β")
+    )
     γ = inv(mean(infectious_period))
     m = _household_chain(n, β, γ)
     probs = [absorption_probability(m, _size_state(k)) for k in 1:n]
-    return Distributions.DiscreteNonParametric(collect(1:n), probs ./ sum(probs))
+    return Distributions.DiscreteNonParametric(
+        collect(1:n), probs ./ sum(probs)
+    )
 end
 
 _size_state(k::Integer) = Symbol("size_", k)

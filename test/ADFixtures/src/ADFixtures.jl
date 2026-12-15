@@ -81,7 +81,8 @@ const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
 const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, direct)"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
-const PHASE_TYPE_DIST_CDF_SHORT = "PhaseTypeDist cdf gradient (short time series)"
+const PHASE_TYPE_DIST_CDF_SHORT =
+    "PhaseTypeDist cdf gradient (short time series)"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
 const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
@@ -151,7 +152,9 @@ end
 function _ode_survival(θ)
     chain = lower(Gamma(0.5, exp(θ[1])))
     prob = ode_problem(chain, (0.0, 5.0))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
     return sum(Array(sol)[1:2, end])
 end
 
@@ -267,9 +270,9 @@ function _fixed_k_survival(θ)
 end
 
 # The composer methods of `lower` (the ComposedDistributions extension), which
-# had no AD coverage at all until the cast was removed: every one of them canonicalised
-# each component to a concrete `Matrix{Float64}` and assembled into untyped
-# `zeros`, so a differentiated component rate hit
+# had no AD coverage at all until the cast was removed: every one of them
+# canonicalised each component to a concrete `Matrix{Float64}` and assembled
+# into untyped `zeros`, so a differentiated component rate hit
 # `MethodError: Float64(::Dual)`. Two scenarios cover the two lowering shapes.
 #
 # The scalar composers, which fold into one phase-type. `sequential` of a
