@@ -4,6 +4,7 @@ Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same star
 
 ```julia
 using LoweredDistributions
+using LoweredDistributions: ode_problem
 using Distributions
 using CairoMakie
 using AlgebraOfGraphics

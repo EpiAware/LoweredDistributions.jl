@@ -6,6 +6,7 @@ The choice is driven by the squared coefficient of variation, `cÂ² = var / meanÂ
 
 ```julia
 using LoweredDistributions, Distributions
+using LoweredDistributions: lowering_to_distribution
 ```
 
 ## Exponential delays lower to a two-state CTMC

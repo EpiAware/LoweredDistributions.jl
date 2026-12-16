@@ -18,7 +18,7 @@ This is ordinary Julia dispatch on your own type, so it needs no extension mecha
 
 This is the path we expect most people to take, and the one we prefer.
 
-Each backend entry point is a stub function declared and exported here with no method attached — [`ode_problem`](/lib/public#LoweredDistributions.ode_problem), [`petri_net`](/lib/public#LoweredDistributions.petri_net), [`jump_problem`](/lib/public#LoweredDistributions.jump_problem), [`reaction_system`](/lib/public#LoweredDistributions.reaction_system), [`linear_chain_reactions`](/lib/public#LoweredDistributions.linear_chain_reactions). They are part of the public API before any backend package is loaded, precisely so a downstream package can supply the method.
+Each backend entry point is a stub function declared here with no method attached and marked `public` — [`ode_problem`](@ref), [`petri_net`](@ref), [`jump_problem`](@ref), [`reaction_system`](@ref), [`linear_chain_reactions`](@ref). They are part of the public API before any backend package is loaded, precisely so a downstream package can supply the method.
 
 From your own package:
 1. Take `LoweredDistributions` as a dependency, and your target backend as a `[weakdeps]` entry in _your_ `Project.toml`.
@@ -44,7 +44,7 @@ Open an issue first. The question is whether the backend is general enough to ju
 If we agree to host it, `ext/LoweredDistributionsSciMLBaseExt.jl` is the shortest of the four and the best template. It wraps `_generator`'s `Q`/`u0` as an `ODEProblem` in about a dozen lines. The in-tree checklist is then:
 1. Add the target package as a `[weakdeps]` entry and register the extension in `[extensions]` in this package's `Project.toml`.
 
-2. Declare and export a stub function with a docstring in `src/`.
+2. Declare a stub function with a docstring in `src/` and mark it `public` in `src/public.jl`.
 
 3. Write `ext/LoweredDistributions<Backend>Ext.jl`, building on `_generator`, or on [`PhaseType`](/lib/public#LoweredDistributions.PhaseType)/[`CTMC`](/lib/public#LoweredDistributions.CTMC) directly if the backend needs the phase-type view rather than the full generator.
 

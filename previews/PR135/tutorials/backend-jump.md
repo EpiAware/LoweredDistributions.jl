@@ -4,6 +4,7 @@ Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same star
 
 ```julia
 using LoweredDistributions
+using LoweredDistributions: jump_problem
 using Distributions
 
 d = Gamma(3.0, 1.5)
@@ -57,7 +58,7 @@ absorption_time(jsol)
 ```
 
 ```
-3.098647313079381
+0.5835279437648827
 ```
 
 Each path is a piecewise-constant hop between states, so a handful of them plotted as step trajectories shows the individual, stochastic realisations this backend draws — several individuals jumping through the chain at different times, each absorbing on its own schedule.

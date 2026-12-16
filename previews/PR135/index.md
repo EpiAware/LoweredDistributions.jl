@@ -65,7 +65,7 @@ The [tutorial](/tutorials/lowering-backends#lowering-backends) takes one delay t
 
 - [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays; a lowering extension here lets a convolved series lower as a whole too.
 
-- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time. The modifiers that carry dynamics (an `affine` rescale, a hazard `modify` on an `Exponential`) lower. The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.
+- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time. The modifiers that carry dynamics lower: an `affine` rescale, a hazard `modify` (a piecewise one to a `PiecewiseCTMC`) on an `Exponential`, and `thin`. The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.
 
 - [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/stable/) adds primary-event and interval censoring on top of a delay distribution, upstream of any lowering.
 

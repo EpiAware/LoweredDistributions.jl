@@ -56,20 +56,7 @@ function markdown_table(df)
 end
 
 backend_entries = ADFixtures.backends()
-scenario_list = ADFixtures.scenarios()
-
-# The registry's optional bookkeeping accessors (see the ADRegistry
-# contract): a missing accessor means no broken or skipped scenarios.
-function _optional(name, default)
-    return isdefined(ADFixtures, name) ? getfield(ADFixtures, name)() : default
-end
-global_broken = Set(String.(_optional(:broken_scenario_names, String[])))
-backend_broken = _optional(
-    :backend_broken_scenarios, Dict{String, Set{String}}()
-)
-backend_skip = _optional(
-    :backend_skip_scenarios, Dict{String, Set{String}}()
-);
+scenario_list = ADFixtures.scenarios();
 ```
 
 ## Benchmark
@@ -97,10 +84,9 @@ end
 # Measure every (backend, scenario) pair here, one backend at a time.
 function measure_backends()
     parts = map(backend_entries) do entry
-        excluded = union(
-            global_broken,
-            get(backend_broken, entry.name, Set{String}()),
-            get(backend_skip, entry.name, Set{String}())
+        # What the registry declares broken or skipped on this backend.
+        excluded = EpiAwarePackageTools.ad_excluded_scenarios(
+            ADFixtures, entry.name
         )
         scens = filter(s -> !(s.name in excluded), scenario_list)
         part = DataFrame(
@@ -227,12 +213,12 @@ have_data ? markdown_table(summarise(rel, n_total)) :
 
 | Backend            | Relative time | Relative allocations | Scenarios |
 |:------------------ | -------------:| --------------------:| ---------:|
-| ForwardDiff        |           1.0 |                  1.0 |     17/22 |
-| Enzyme forward     |          2.54 |                 1.48 |     15/22 |
-| Enzyme reverse     |         12.28 |                 4.12 |     15/22 |
-| ReverseDiff (tape) |         17.11 |                  6.3 |     15/22 |
-| Mooncake forward   |         33.29 |                13.17 |     17/22 |
-| Mooncake reverse   |          42.3 |                15.57 |     15/22 |
+| ForwardDiff        |           1.0 |                  1.0 |     17/35 |
+| Enzyme forward     |          2.54 |                 1.48 |     15/35 |
+| Enzyme reverse     |         12.28 |                 4.12 |     15/35 |
+| ReverseDiff (tape) |         17.11 |                  6.3 |     15/35 |
+| Mooncake forward   |         33.29 |                13.17 |     17/35 |
+| Mooncake reverse   |          42.3 |                15.57 |     15/35 |
 
 ### Spread across scenarios
 
@@ -337,7 +323,7 @@ The numbers above are this package's scenarios, but the shape of them is general
 
 ForwardDiff is the simplest fast default below that and needs no configuration. Above it, switch to a reverse-mode backend through the sampler's `adtype`. For example, use `sample(model, NUTS(; adtype = AutoMooncake()), 1000)`. The surest choice is to benchmark the backends on your own model.
 
-Where the registry enables Enzyme, the standard configuration defers per-value activity decisions to runtime. It is set as follows.
+Where the registry enables Enzyme, the standard rows use plain `Enzyme.Forward` and `Enzyme.Reverse`, with no runtime activity. Runtime activity defers per-value activity decisions to runtime, which hides activity bugs that users on plain `AutoEnzyme` then hit. A package that needs it lists the `*_runtime` backend beside the strict one, with the reason in its broken or skip entry.
 
 ```julia
 using ADTypes, Enzyme

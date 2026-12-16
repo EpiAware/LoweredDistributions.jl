@@ -4,6 +4,7 @@ The [lowering overview](/tutorials/lowering-backends#lowering-backends) and the 
 
 ```julia
 using LoweredDistributions
+using LoweredDistributions: ode_problem
 using Distributions
 using ConvolvedDistributions
 using LinearAlgebra

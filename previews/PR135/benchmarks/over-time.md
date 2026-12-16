@@ -303,7 +303,7 @@ _Tables below show the most recent 3 revisions, columns labelled by commit date.
 ## What the suite covers
 - **Lowering**: the adaptive [`lower`](/lib/public#LoweredDistributions.lower) dispatch on both sides of the `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit), and the type-stable canonical [`lower(dist, PhaseType)`](/lib/public#LoweredDistributions.lower) form, including the AD-stable fixed-phase-count path.
 
-- **Evaluation**: the [`ctmc`](/lib/public#LoweredDistributions.ctmc) builder combined with [`transition_probability`](/lib/public#LoweredDistributions.transition_probability)'s matrix exponential, and the phase-type survival read directly off a canonical `(α, S)` — this package's closest analogue to a `logpdf`-style scoring hot path, since every representation canonicalises to a phase-type before it is scored.
+- **Evaluation**: the [`ctmc`](@ref) builder combined with [`transition_probability`](@ref)'s matrix exponential, and the phase-type survival read directly off a canonical `(α, S)` — this package's closest analogue to a `logpdf`-style scoring hot path, since every representation canonicalises to a phase-type before it is scored.
 
 - **Bridges**: turning a lowering into a framework-native problem — Catalyst's `reaction_system`, JumpProcesses' `jump_problem`, and SciMLBase's `ode_problem` — timed as construction only, not simulation.
 
@@ -323,10 +323,11 @@ benchpkg --rev=main,dirty --script=benchmark/benchmarks.jl
 
 ## Framework-specialisation check
 
-The lowering bridges above are framework-agnostic: `reaction_system` builds its Catalyst reactions off the same generic `(α, S)` phase-type walk regardless of which distribution produced it, rather than special-casing an Erlang chain. The block below checks that genericity is not a performance problem, by comparing an Erlang passage time built two ways: a hand-written Catalyst reaction chain (the framework-native form) against [`reaction_system`](/lib/public#LoweredDistributions.reaction_system) applied to [`lower`](/lib/public#LoweredDistributions.lower)'s `ErlangChain` fit of the equivalent `Gamma`. It runs live at docs-build time (a small [Chairmarks](https://github.com/LilithHafner/Chairmarks.jl) budget per point), so the numbers below always reflect the current lowering code, not a pasted snapshot.
+The lowering bridges above are framework-agnostic: `reaction_system` builds its Catalyst reactions off the same generic `(α, S)` phase-type walk regardless of which distribution produced it, rather than special-casing an Erlang chain. The block below checks that genericity is not a performance problem, by comparing an Erlang passage time built two ways: a hand-written Catalyst reaction chain (the framework-native form) against [`reaction_system`](@ref) applied to [`lower`](/lib/public#LoweredDistributions.lower)'s `ErlangChain` fit of the equivalent `Gamma`. It runs live at docs-build time (a small [Chairmarks](https://github.com/LilithHafner/Chairmarks.jl) budget per point), so the numbers below always reflect the current lowering code, not a pasted snapshot.
 
 ```julia
 using Catalyst, LoweredDistributions, Distributions, OrdinaryDiffEqTsit5
+using LoweredDistributions: reaction_system
 using Chairmarks
 
 const RATE = 1.0
@@ -368,9 +369,9 @@ end
 ```
 
 ```ansi
-k = 3: construction ratio (lowered/native) = 0.961, solve ratio = 0.972
-k = 10: construction ratio (lowered/native) = 0.988, solve ratio = 0.886
-k = 25: construction ratio (lowered/native) = 0.986, solve ratio = 0.949
+k = 3: construction ratio (lowered/native) = 0.993, solve ratio = 1.011
+k = 10: construction ratio (lowered/native) = 0.958, solve ratio = 0.975
+k = 25: construction ratio (lowered/native) = 0.983, solve ratio = 0.962
 ```
 
 A ratio near 1 means the generic path costs about the same as writing the chain by hand. Construction runs a flat few percent slower — the extra allocations from the generic phase-species-building loop — and does not grow with the phase count; the ODE solve is at parity, since by the time the system reaches the solver both paths have produced the same list of reactions.

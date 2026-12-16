@@ -46,7 +46,7 @@ PhaseType(lower(Gamma(3.0, 1.5))).S
 
 ## Which backend do I want?
 
-Four package extensions turn any lowering into a backend object: SciMLBase ([`ode_problem`](/lib/public#LoweredDistributions.ode_problem)), Catalyst ([`reaction_system`](/lib/public#LoweredDistributions.reaction_system)), JumpProcesses ([`jump_problem`](/lib/public#LoweredDistributions.jump_problem)), and AlgebraicPetri ([`petri_net`](/lib/public#LoweredDistributions.petri_net)); loading the backend package activates the matching extension. [Lowering a distribution to a dynamical system](/tutorials/lowering-backends#lowering-backends) runs all four on the same delay and checks each against the distribution it came from.
+Four package extensions turn any lowering into a backend object: SciMLBase ([`ode_problem`](@ref)), Catalyst ([`reaction_system`](@ref)), JumpProcesses ([`jump_problem`](@ref)), and AlgebraicPetri ([`petri_net`](@ref)); loading the backend package activates the matching extension. [Lowering a distribution to a dynamical system](/tutorials/lowering-backends#lowering-backends) runs all four on the same delay and checks each against the distribution it came from.
 
 ## Learning more
 - Want the full interface? See the [Public API](/lib/public#public-api).

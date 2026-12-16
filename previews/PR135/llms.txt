@@ -20,6 +20,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `PhaseType`: A general phase-type distribution: an initial distribution `α` over transient phases plus a sub-generator `S` (the absorbing continuous-time Markov chain of a finite mixture / chain of exponential phases).
 - `PhaseTypeDist`: A phase-type law as a `Distributions.Distribution`.
 - `PiecewiseCTMC`: A `CTMC` whose generator is scaled by a multiplier that is constant on each interval.
+- `PiecewiseMatrixExponential`: The law with density proportional to `α' P(τ) v` on `τ ≥ 0`, where `P(τ)` is the transition matrix of the transient states of the `PiecewiseCTMC` `chain` over `[0, τ]`.
 - `absorption_probability`: The probability that the chain, started in state `from`, is absorbed in the named `outcome` state by time `t`, or eventually when `t` is omitted.
 - `compartment_stages`: Lower a delay distribution to its compartment-stage structure.
 - `ctmc`: Build a `CTMC` from `from => (to => rate, ...)` transition-rate specs.
@@ -29,6 +30,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `linear_chain_reactions`: Build the Catalyst reactions threading `from`, through one species per phase of `chain` (or `lower(dist)`), to `to`.
 - `lower`: Lower a `Distribution` to a backend-agnostic dynamical-systems representation (an `AbstractLowering`).
 - `lowering_to_distribution`: Map a lowering back to a `Distributions.Distribution`.
+- `next_generation_matrices`: Split the reaction network `rs` into the new-infection matrix `F` and the transition matrix `V` of the infected species, at a disease-free state.
 - `ode_problem`: Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a `SciMLBase.ODEProblem`, ready to `solve` with any OrdinaryDiffEq-compatible algorithm.
 - `parameters`: The continuous parameters of a lowered object as a `NamedTuple`, its structure held fixed.
 - `petri_net`: Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space generator, plus the name-indexed rate and initial-condition `Dict`s `AlgebraicPetri.vectorfield`'s own mass-action ODE function needs (it indexes `u`/`p` by species/transition name, not position).

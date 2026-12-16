@@ -128,11 +128,15 @@ This is the generation time implied by a compartmental model with stages.
 `S` is the sub-generator of the infected stages, `α` the initial distribution over them and `v` the per-stage infectiousness.
 The density is normalised by `α' (-S)^-1 v`, the expected total infectiousness.
 
+With a [`PiecewiseCTMC`](@ref) in place of `S`, the rates change with time and the law is `α' P(τ) v` for the product `P(τ)` of the interval transition matrices, with the same normalisation.
+
 [`PhaseTypeDist`](@ref) is the case where `v` is the exit-rate vector `-S 1`.
 A general `v` gives a law with the same evaluation but a different weighting of the stages.
 
 The cdf is `α' expm1(S t) S^-1 v / (α' (-S)^-1 v)`.
 Moments come from powers of `(-S)^-1`.
+The moment generating function is `α' (-S - t I)^-1 v / (α' (-S)^-1 v)`, finite for `t` below the decay rate of the stages, and the characteristic function is the same with `-S - i t I`.
+The Laplace transform `E[exp(-r T)]` is `mgf(d, -r)`.
 `rand` inverts the cdf by bisection.
 
 # Arguments
@@ -153,6 +157,9 @@ true
 
 julia> cdf(d, 0.0)
 0.0
+
+julia> mgf(d, 1.0) ≈ 4.0
+true
 ```
 
 ## `PhaseType`
@@ -220,6 +227,8 @@ The transition probability over `[0, t]` is the product of the matrix exponentia
 ```jldoctest
 julia> using LoweredDistributions
 
+julia> using LoweredDistributions: ctmc, absorption_probability
+
 julia> m = PiecewiseCTMC(ctmc(:on => (:done => 1.0)), [1.0], [1.0, 2.0]);
 
 julia> p = absorption_probability(m, :done, 1.0);
@@ -229,6 +238,49 @@ true
 ```
 
 See also [`transition_probability`](@ref) and [`absorption_probability`](@ref).
+
+## `PiecewiseMatrixExponential`
+
+    MatrixExponential(α, chain::PiecewiseCTMC, v)
+
+The law with density proportional to `α' P(τ) v` on `τ ≥ 0`, where `P(τ)` is the transition matrix of the transient states of the [`PiecewiseCTMC`](@ref) `chain` over `[0, τ]`.
+
+It is [`MatrixExponential`](@ref) for a chain whose rate multiplier changes with time, and this is the method of `MatrixExponential` that takes a chain.
+The type it returns, `PiecewiseMatrixExponential`, is `public` and not exported.
+On the interval `[breaks[k - 1], breaks[k])` the sub-generator is `multipliers[k] * S`, and `P(τ)` is the product of the matrix exponentials of the intervals `[0, τ]` crosses.
+The density is normalised by `Z = ∫ α' P(τ) v dτ`, which is finite when the last multiplier is positive.
+With equal multipliers `c` it is `MatrixExponential(α, c * S, v)`.
+
+The time `τ` is measured from the start of the chain.
+A chain that starts later in calendar time is the same chain with its breaks moved earlier by the start time.
+
+The cdf is a sum over the intervals of `α' P(b) ∫ exp(m S u) du v`, and each integral comes with the step's transition matrix from one block-matrix exponential.
+Every derivative rule is therefore the one of the matrix exponential, and the solve for `Z` is [`MatrixExponential`](@ref)'s elimination.
+`rand` inverts the cdf by bisection.
+There are no `mean` or `var` methods.
+
+# Arguments
+
+  - `α`: initial distribution over the transient states; non-negative and summing to one.
+  - `chain`: the [`PiecewiseCTMC`](@ref); its base chain's transient block is the sub-generator.
+  - `v`: per-state weight; non-negative with at least one positive entry reachable from `α`.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> using LoweredDistributions: ctmc
+
+julia> pw = PiecewiseCTMC(ctmc(:a => (:b => 2.0), :b => (:done => 2.0)), [1.0], [1.0, 1.0]);
+
+julia> d = MatrixExponential([1.0, 0.0], pw, [0.0, 1.0]);
+
+julia> cdf(d, 1.0) ≈ cdf(Gamma(2.0, 0.5), 1.0)
+true
+```
+
+See also [`MatrixExponential`](@ref).
 
 ## `absorption_probability`
 
@@ -255,6 +307,7 @@ directly, and assumes absorption is certain from `from`.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, absorption_probability
 
 m = ctmc(:active => (:recovered => 0.3, :failed => 0.1))
 p = absorption_probability(m, :recovered)  # the long-run share, 0.3 / (0.3 + 0.1)
@@ -296,6 +349,7 @@ still throws — see [`lower`](@ref) for that case.
 
 ```jldoctest
 using LoweredDistributions, Distributions
+using LoweredDistributions: compartment_stages
 
 compartment_stages(Gamma(3.0, 1.5))
 
@@ -334,6 +388,7 @@ them). The state order is the order of first appearance (each `from`, then any
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, transition_probability
 
 model = ctmc(
     :well => (:ill => 0.2),
@@ -376,6 +431,8 @@ Returns a `DiscreteNonParametric` on `1:n`: the index case counts, so the suppor
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: final_size
+
 julia> fs = final_size(3, 0.0, Exponential(2.0));
 
 julia> pdf(fs, 1)
@@ -398,6 +455,8 @@ For a [`CTMC`](@ref) with an initial distribution that puts mass on an absorbing
 
 ```jldoctest
 julia> using LoweredDistributions, Distributions
+
+julia> using LoweredDistributions: initial_distribution
 
 julia> initial_distribution(lower(Gamma(2.0, 0.5)))
 2-element Vector{Float64}:
@@ -458,6 +517,7 @@ lives in the `LoweredDistributionsJumpProcessesExt` package extension.
 
 ```jldoctest
 using LoweredDistributions, JumpProcesses
+using LoweredDistributions: ctmc, jump_problem
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = jump_problem(model, (0.0, 5.0))
@@ -509,6 +569,7 @@ Exponential/Erlang case.
 
 ```jldoctest
 using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: linear_chain_reactions
 
 t = Catalyst.default_t()
 @species From(t) To(t)
@@ -734,6 +795,8 @@ the same chain and the family cannot be read back from it.
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: lowering_to_distribution
+
 julia> d = lowering_to_distribution(lower(Gamma(3.0, 1.5)));
 
 julia> d isa Gamma
@@ -753,6 +816,61 @@ true
 
   - [`lower`](@ref): the forward direction this reads back.
   - [`PhaseTypeDist`](@ref): the return type when the law has no family name.
+
+## `next_generation_matrices`
+
+    next_generation_matrices(rs, infected, values)
+
+Split the reaction network `rs` into the new-infection matrix `F` and the transition matrix `V` of the infected species, at a disease-free state.
+
+The infected species follow `dx/dt = (F - V) x` near that state.
+`F` holds the rates at which new infections appear, and `V` is the transfer of infected individuals between the infected species and out of them.
+The reproduction number is the spectral radius of `F V^-1`.
+For a lowered delay with sub-generator `S`, `V` is `-transpose(S)`, so the same `V` also builds the [`MatrixExponential`](@ref) generation time of the model.
+
+A reaction is a *new infection* when it consumes a species that is not infected and makes an infected species.
+Its positive change to the infected species goes to `F`.
+Every other flow, including the infected species a new-infection reaction consumes, goes to `V`.
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in the `LoweredDistributionsCatalystExt` package extension.
+
+# Arguments
+
+  - `rs`: a Catalyst `ReactionSystem`.
+  - `infected`: a vector of the infected species, in the order of the rows and columns of `F` and `V`.
+  - `values`: a `Dict` giving a number for every parameter and every species that is not infected, such as the disease-free population.
+    The infected species are set to zero.
+
+# Returns
+
+A named tuple `(F, V)` of `Matrix{Float64}`.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Catalyst
+using LoweredDistributions: next_generation_matrices
+
+rs = @reaction_network begin
+    beta, S + I --> E + I
+    sigma, E --> I
+    gamma, I --> R
+end
+S, I, E, R = Catalyst.species(rs)
+beta, sigma, gamma = Catalyst.parameters(rs)
+values = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
+m = next_generation_matrices(rs, [E, I], values)
+(m.F, m.V)
+
+# output
+
+([0.0 0.5; 0.0 0.0], [0.2 0.0; -0.2 0.25])
+```
+
+# See also
+
+  - [`MatrixExponential`](@ref): the generation-time law whose normaliser is the reproduction number.
+  - [`reaction_system`](@ref): builds the reactions of a lowered delay.
 
 ## `ode_problem`
 
@@ -787,6 +905,7 @@ depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
 
 ```jldoctest
 using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+using LoweredDistributions: ctmc, ode_problem
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = ode_problem(model, (0.0, 5.0))
@@ -883,6 +1002,7 @@ guarantee alone.
 
 ```julia
 using LoweredDistributions, Distributions, AlgebraicPetri
+using LoweredDistributions: petri_net
 
 built = petri_net(Gamma(3.0, 1.5))
 f! = vectorfield(built.petri_net)
@@ -932,6 +1052,7 @@ the `LoweredDistributionsCatalystExt` package extension.
 
 ```jldoctest
 using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: reaction_system
 
 t = Catalyst.default_t()
 @species From(t) To(t)
@@ -963,6 +1084,7 @@ The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, state_index
 
 m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 state_index(m, :ill)
@@ -987,6 +1109,8 @@ Its negative is the transition matrix of the infected compartments in a next-gen
 ```jldoctest
 julia> using LoweredDistributions, Distributions
 
+julia> using LoweredDistributions: subgenerator
+
 julia> subgenerator(lower(Gamma(2.0, 0.5)))
 2×2 Matrix{Float64}:
  -2.0   2.0
@@ -1007,6 +1131,7 @@ state `i`, marginalising over every intermediate jump.
 
 ```jldoctest
 using LoweredDistributions
+using LoweredDistributions: ctmc, transition_probability
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 P = transition_probability(model, 2.0)
