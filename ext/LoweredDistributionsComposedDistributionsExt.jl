@@ -44,7 +44,6 @@ using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
     Shared, NoEvent, Uncertain, Varying, component_names, node_children
 import LoweredDistributions
 import LoweredDistributions: lower
-using Distributions: Distribution
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, state_index, _as_ctmc, _thinned, _split_noevent
 
@@ -171,7 +170,7 @@ function lower(
     )
     _refuse_deferred(d)
     return invoke(
-        lower, Tuple{Distribution, Type{PhaseType}}, d, PhaseType; kwargs...
+        lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; kwargs...
     )
 end
 

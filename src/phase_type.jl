@@ -7,7 +7,8 @@
 
 # The `(mean, c²)` pair every two-moment fit reads, with the shared finite,
 # positive guard. `caller` names the entry point in the error message.
-function _two_moments(d::Distribution, caller::String)
+function _two_moments(d, caller::String)
+    _check_distribution_input(d, caller)
     m, v = _read_moments(d, caller)
     (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
         ArgumentError(

@@ -11,8 +11,8 @@ module LoweredDistributionsCatalystExt
 
 import LoweredDistributions: linear_chain_reactions, reaction_system,
     next_generation_matrices
-using LoweredDistributions: AbstractChainTrick, PhaseType, PiecewiseCTMC, lower
-using Distributions: Distribution
+using LoweredDistributions: AbstractChainTrick, AbstractLowering, PhaseType,
+    PiecewiseCTMC, lower
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
 
 function _phase_species(k::Int, prefix::Symbol)
@@ -75,9 +75,18 @@ function linear_chain_reactions(
     return _phasetype_reactions(PhaseType(chain), from, to, prefix)
 end
 
-function linear_chain_reactions(
-        dist::Distribution, from, to; prefix::Symbol = :stage
+function linear_chain_reactions(m::AbstractLowering, from, to; kwargs...)
+    throw(
+        ArgumentError(
+            "`linear_chain_reactions` requires an AbstractChainTrick or " *
+                "PiecewiseCTMC, got $(typeof(m)). A bare CTMC (such as " *
+                "`lower(::Exponential)`) is not a `from -> to` compartment " *
+                "pipe; pass `ErlangChain(dist)` instead."
+        )
     )
+end
+
+function linear_chain_reactions(dist, from, to; prefix::Symbol = :stage)
     return linear_chain_reactions(lower(dist), from, to; prefix)
 end
 
@@ -123,7 +132,18 @@ function reaction_system(
     return ReactionSystem(built.reactions, default_t(); name)
 end
 
-function reaction_system(dist::Distribution, from, to; kwargs...)
+function reaction_system(m::AbstractLowering, from, to; kwargs...)
+    throw(
+        ArgumentError(
+            "`reaction_system` requires an AbstractChainTrick or " *
+                "PiecewiseCTMC, got $(typeof(m)). A bare CTMC (such as " *
+                "`lower(::Exponential)`) is not a `from -> to` compartment " *
+                "pipe; pass `ErlangChain(dist)` instead."
+        )
+    )
+end
+
+function reaction_system(dist, from, to; kwargs...)
     return reaction_system(lower(dist), from, to; kwargs...)
 end
 
