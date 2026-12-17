@@ -1,10 +1,11 @@
-# The lower(dist) dispatch table: Distribution -> AbstractLowering.
+# The lower(dist) dispatch table: distribution-shaped input -> AbstractLowering.
 
 @doc raw"""
-    lower(dist::Distribution)
+    lower(dist)
 
-Lower a `Distribution` to a backend-agnostic dynamical-systems representation
-(an [`AbstractLowering`](@ref)).
+Lower a `Distribution` (or any distribution-shaped object defining
+`Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems
+representation (an [`AbstractLowering`](@ref)).
 
   - `Exponential` lowers to a two-state degenerate [`CTMC`](@ref) (`on ->
     absorbed` at the exponential's rate) — the trivial case of the CTMC fast
@@ -67,7 +68,16 @@ function lower(d::Gamma)
     return _hyperexponential_fit(mean(d), scv)
 end
 
-function lower(d::Distribution)
+function lower(m::AbstractLowering)
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; `lower` expects a " *
+                "distribution-shaped object."
+        )
+    )
+end
+
+function lower(d)
     m, scv = _two_moments(d, "lower(dist)")
     scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
     return _hyperexponential_fit(m, scv)
@@ -132,7 +142,7 @@ lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
 _is_defective(::Any) = false
 
 @doc raw"""
-    lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
+    lower(dist, ::Type{PhaseType}; phases = nothing, max_phases = 1_000)
 
 Lower `dist` to the canonical [`PhaseType`](@ref) `(α, S)` form, whatever its
 dispersion — the type-stable lowering, and the one to differentiate through.
@@ -217,11 +227,21 @@ PhaseType(1 phases)
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
 """
+function lower(m::AbstractLowering, ::Type{PhaseType}; kwargs...)
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; use `PhaseType(m)` " *
+                "to convert it to the canonical PhaseType form."
+        )
+    )
+end
+
 function lower(
-        d::Distribution, ::Type{PhaseType};
+        d, ::Type{PhaseType};
         phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
     )
     if phases !== nothing
+        _check_distribution_input(d, "lower(dist, PhaseType)")
         phases >= 1 || throw(
             ArgumentError(
                 "phases must be a positive integer; got $phases"

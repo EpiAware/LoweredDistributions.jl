@@ -87,6 +87,24 @@ end
 const _NO_MOMENTS_HINT = "A wrapper such as interval censoring has no " *
     "moments: lower the underlying delay (for example `get_dist(d)`) instead."
 
+# Guard against scalars, arrays, and already-lowered objects before calling
+# `mean`/`var` (arrays and numbers implement `Statistics.mean`, so without
+# this check they would silently enter moment matching).
+function _check_distribution_input(d, caller::String)
+    d isa AbstractLowering && throw(
+        ArgumentError(
+            "$(typeof(d)) is already an AbstractLowering; $caller expects a " *
+                "distribution-shaped object."
+        )
+    )
+    (d isa Number || d isa AbstractArray) && throw(
+        ArgumentError(
+            "$caller expects a distribution-shaped object, not $(typeof(d))."
+        )
+    )
+    return nothing
+end
+
 function _read_mean(d, caller::String)
     try
         return mean(d)
@@ -193,8 +211,9 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`lower`](@ref): the adaptive fit that also covers `c² > 1`.
 """
 function compartment_stages(
-        d::Distribution; name::Symbol = :delay, moment_match::Bool = false
+        d; name::Symbol = :delay, moment_match::Bool = false
     )
+    _check_distribution_input(d, "compartment_stages")
     s = _stage(d, moment_match)
     return [ChainStage(name, s.rate, s.stages)]
 end

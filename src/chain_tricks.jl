@@ -18,7 +18,7 @@ struct ErlangChain{S <: AbstractVector{<:ChainStage}} <: AbstractChainTrick
     stages::S
 end
 
-function ErlangChain(d::Distribution; kwargs...)
+function ErlangChain(d; kwargs...)
     return ErlangChain(compartment_stages(d; kwargs...))
 end
 

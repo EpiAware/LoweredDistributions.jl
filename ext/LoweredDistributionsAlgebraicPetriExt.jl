@@ -9,7 +9,6 @@ module LoweredDistributionsAlgebraicPetriExt
 
 import LoweredDistributions: petri_net
 using LoweredDistributions: AbstractLowering, _generator, lower
-using Distributions: Distribution
 using AlgebraicPetri: AlgebraicPetri, LabelledPetriNet
 
 function petri_net(m::AbstractLowering; prefix::Symbol = :state)
@@ -49,7 +48,7 @@ function petri_net(m::AbstractLowering; prefix::Symbol = :state)
     return (petri_net = net, rates = rates, u0 = u0)
 end
 
-function petri_net(dist::Distribution; kwargs...)
+function petri_net(dist; kwargs...)
     return petri_net(lower(dist); kwargs...)
 end
 
