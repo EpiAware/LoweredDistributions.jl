@@ -7,3 +7,4 @@ authors:
   - name: "EpiAware contributors"
 repository-code: "https://github.com/EpiAware/LoweredDistributions.jl"
 url: "https://github.com/EpiAware/LoweredDistributions.jl"
+version: "0.2.0"

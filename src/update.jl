@@ -26,6 +26,8 @@ The keys are per lowered type:
     existing (structurally present) off-diagonal rates only, in row-major order.
   - [`PhaseType`](@ref): `(; α, S)` — the raw initial distribution and
     sub-generator entries.
+  - [`PhaseTypeDist`](@ref): the keys of its `PhaseType`; the occurrence
+    probability is held fixed.
 
 # Arguments
 
@@ -155,6 +157,14 @@ function update(p::PhaseType, x::AbstractVector)
     return PhaseType(α, S)
 end
 
+# --- PhaseTypeDist: its phase type, with the occurrence held fixed -----------
+
+parameters(d::PhaseTypeDist) = parameters(d.pt)
+
+function update(d::PhaseTypeDist, params)
+    return PhaseTypeDist(update(d.pt, params), d.occurrence)
+end
+
 # --- CTMC: existing off-diagonal transition rates, row-major -----------------
 
 # The structurally present off-diagonal positions, row-major (state i outer,
@@ -186,8 +196,8 @@ function update(m::CTMC, rates::AbstractVector)
     length(rates) == length(ix) || throw(
         ArgumentError(
             "this CTMC has $(length(ix)) transition(s); got $(length(rates)) " *
-                "rate(s). `update` edits existing transitions only — a new edge is a " *
-                "structural change, so re-`lower` for that."
+                "rate(s). `update` edits existing transitions only — a new " *
+                "edge is a structural change, so re-`lower` for that."
         )
     )
     n = length(m.states)
@@ -212,9 +222,15 @@ function update(m::CTMC, rates::AbstractVector)
     #     `@inferred` type-stability guarantee the tests assert. Naming `T`
     #     pins the eltype by construction, so the result is a `Matrix{T}` on
     #     every supported version.
-    offdiag = T[i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j) for i in 1:n, j in 1:n]
-    Q = T[i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j] for i in 1:n, j in 1:n]
-    return CTMC(m.states, Q)
+    offdiag = T[
+        i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j)
+            for i in 1:n, j in 1:n
+    ]
+    Q = T[
+        i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j]
+            for i in 1:n, j in 1:n
+    ]
+    return CTMC(m.states, Q, m.init)
 end
 
 update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
@@ -224,9 +240,10 @@ update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
 function update(l::AbstractLowering, params)
     throw(
         ArgumentError(
-            "no `update` rule is defined for a $(typeof(l)) lowering. `update` " *
-                "is defined for ErlangChain, Coxian, PhaseType and CTMC; a new " *
-                "lowering type needs its own structure-preserving rebuild."
+            "no `update` rule is defined for a $(typeof(l)) lowering. " *
+                "`update` is defined for ErlangChain, Coxian, PhaseType and " *
+                "CTMC; a new lowering type needs its own " *
+                "structure-preserving rebuild."
         )
     )
 end
@@ -250,4 +267,6 @@ end
 Base.:(==)(a::ErlangChain, b::ErlangChain) = a.stages == b.stages
 Base.:(==)(a::Coxian, b::Coxian) = a.rates == b.rates && a.probs == b.probs
 Base.:(==)(a::PhaseType, b::PhaseType) = a.α == b.α && a.S == b.S
-Base.:(==)(a::CTMC, b::CTMC) = a.states == b.states && a.Q == b.Q
+function Base.:(==)(a::CTMC, b::CTMC)
+    return a.states == b.states && a.Q == b.Q && a.init == b.init
+end

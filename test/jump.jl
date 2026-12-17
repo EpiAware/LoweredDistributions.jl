@@ -1,11 +1,13 @@
 @testitem "jump_problem needs JumpProcesses" begin
     using LoweredDistributions
+    using LoweredDistributions: jump_problem
 
     @test_throws ArgumentError jump_problem(1, (0.0, 1.0))
 end
 
 @testitem "jump_problem builds a JumpProblem for a CTMC" begin
     using LoweredDistributions, JumpProcesses
+    using LoweredDistributions: ctmc, jump_problem
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     prob = jump_problem(m, (0.0, 100.0))
@@ -19,6 +21,7 @@ end
 
 @testitem "jump_problem's mass-action structure matches the CTMC generator" begin
     using LoweredDistributions, JumpProcesses
+    using LoweredDistributions: ctmc, jump_problem
 
     m = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
     prob = jump_problem(m, (0.0, 1.0))
@@ -29,6 +32,7 @@ end
 
 @testitem "jump_problem builds a JumpProblem for an ErlangChain" begin
     using LoweredDistributions, Distributions, JumpProcesses
+    using LoweredDistributions: jump_problem
 
     chain = lower(Gamma(3.0, 1.5))          # ErlangChain, 3 compartments
     prob = jump_problem(chain, (0.0, 100.0))
@@ -39,6 +43,7 @@ end
 
 @testitem "jump_problem dispatches a Distribution through lower" begin
     using LoweredDistributions, Distributions, JumpProcesses
+    using LoweredDistributions: jump_problem
 
     d = Gamma(3.0, 1.5)
     a = jump_problem(d, (0.0, 1.0))
@@ -50,15 +55,17 @@ end
 
 @testitem "jump_problem rejects a lowering with no positive-rate transitions" begin
     using LoweredDistributions
+    using LoweredDistributions: jump_problem
 
     # A degenerate single-state CTMC (an isolated, never-exiting state) has
     # no off-diagonal entries to build transitions from.
-    m = LoweredDistributions.CTMC((:a,), reshape([0.0], 1, 1))
+    m = LoweredDistributions.CTMC((:a,), reshape([0.0], 1, 1), nothing)
     @test_throws ArgumentError jump_problem(m, (0.0, 1.0))
 end
 
 @testitem "jump_problem rejects a mixture-α lowering without explicit u0" begin
     using LoweredDistributions, Distributions, JumpProcesses
+    using LoweredDistributions: jump_problem
 
     d = Gamma(0.5, 1.0)                     # over-dispersed -> PhaseType
     chain = lower(d)
@@ -69,6 +76,7 @@ end
 
 @testitem "jump_problem accepts an explicit u0 for a mixture-α lowering" begin
     using LoweredDistributions, Distributions, JumpProcesses
+    using LoweredDistributions: jump_problem
 
     d = Gamma(0.5, 1.0)
     chain = lower(d)
@@ -78,6 +86,7 @@ end
 
 @testitem "jump_problem's simulated absorption time matches the distribution mean" begin
     using LoweredDistributions, Distributions, JumpProcesses, Random, Statistics
+    using LoweredDistributions: jump_problem
 
     # An Exponential(2.0) lowers to a 2-state CTMC (on -> absorbed at rate
     # 0.5); the jump process's own absorption time is one exact draw from
@@ -99,6 +108,7 @@ end
 
 @testitem "jump_problem's explicit-u0 draw is conditional on that phase, not the α mixture" begin
     using LoweredDistributions, Distributions, JumpProcesses, Random, Statistics
+    using LoweredDistributions: jump_problem
 
     # A genuine mixture-α PhaseType: fixing u0 to phase 1 alone must NOT
     # reproduce the underlying Distribution's own mean (see the docstring's

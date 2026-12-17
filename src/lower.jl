@@ -1,18 +1,22 @@
-# The lower(dist) dispatch table: Distribution -> AbstractLowering.
+# The lower(dist) dispatch table: distribution-shaped input -> AbstractLowering.
 
-"""
-    lower(dist::Distribution)
+@doc raw"""
+    lower(dist)
 
-Lower a `Distribution` to a backend-agnostic dynamical-systems representation
-(an [`AbstractLowering`](@ref)).
+Lower a `Distribution` (or any distribution-shaped object defining
+`Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems
+representation (an [`AbstractLowering`](@ref)).
 
   - `Exponential` lowers to a two-state degenerate [`CTMC`](@ref) (`on ->
     absorbed` at the exponential's rate) — the trivial case of the CTMC fast
     path.
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
-    [`phase_type`](@ref) fit otherwise.
-  - Any other `Distribution` lowers via the adaptive [`phase_type`](@ref) fit.
+    two-phase hyperexponential [`PhaseType`](@ref) otherwise.
+  - Any other `Distribution` lowers by matching its first two moments: an
+    [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
+    for `c² > 1`. Only the mean and the variance are matched; every other
+    feature of the law (its skewness, its tail, its family) is dropped.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural
@@ -45,7 +49,7 @@ PhaseType(2 phases)
 # See also
 
   - [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref): the hierarchy.
-  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`phase_type`](@ref): the
+  - [`ctmc`](@ref), [`ErlangChain`](@ref), [`PhaseType`](@ref): the
     representations this dispatches to.
 """
 function lower(d::Exponential)
@@ -57,17 +61,88 @@ function lower(d::Gamma)
     scv = 1 / shape(d)
     scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
     # Build the hyperexponential PhaseType directly rather than via
-    # `phase_type(d)`, whose own `Union{ErlangChain, PhaseType}` return type
+    # `lower(d)`, whose own `Union{ErlangChain, PhaseType}` return type
     # would leak into this branch: with a fixed (constant) shape each branch
     # here is then a single concrete type, so the whole method folds to that
     # type and differentiates under Enzyme (see the AD-stability note below).
     return _hyperexponential_fit(mean(d), scv)
 end
 
-lower(d::Distribution) = phase_type(d)
+function lower(m::AbstractLowering)
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; `lower` expects a " *
+                "distribution-shaped object."
+        )
+    )
+end
 
+function lower(d)
+    m, scv = _two_moments(d, "lower(dist)")
+    scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
+    return _hyperexponential_fit(m, scv)
+end
+
+@doc raw"""
+    lower(dist::Truncated)
+
+Refuse to lower a `Truncated` distribution.
+
+Truncation conditions on the event being observed within a window: it
+reweights the underlying law by the probability mass inside that window,
+a change of measure over the whole path rather than a memoryless dwell
+time. A dynamical-systems lowering has no image for that — there is no
+compartment structure whose absorption time is "the untruncated delay,
+given it falls in `[lower, upper]`". Lower the untruncated delay directly
+(`lower(dist.untruncated)`) if the latent process, not the truncated
+observation, is what is wanted.
+
+# Arguments
+
+  - `dist`: the `Truncated` distribution.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> try
+           lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
+       catch e
+           e isa ArgumentError
+       end
+true
+```
+
+# See also
+
+  - [`lower`](@ref): the general dispatch this refusal specialises.
 """
-    lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
+function lower(d::Truncated)
+    throw(
+        ArgumentError(
+            "lower(::Truncated) has no dynamical-systems representation: " *
+                "truncation conditions on the event falling within a " *
+                "window, a " *
+                "change of measure over the whole path, not a memoryless " *
+                "dwell " *
+                "time a compartment structure could represent. Lower the " *
+                "untruncated delay directly (`lower(dist.untruncated)`) if " *
+                "the " *
+                "latent process is what is wanted."
+        )
+    )
+end
+
+lower(d::Truncated, ::Type{PhaseType}; kwargs...) = lower(d)
+
+# Whether a leaf is a defective law, one where the event may never happen. A
+# defective law has no `PhaseType` form; extensions add methods for the leaf
+# types that can be defective.
+_is_defective(::Any) = false
+
+@doc raw"""
+    lower(dist, ::Type{PhaseType}; phases = nothing, max_phases = 1_000)
 
 Lower `dist` to the canonical [`PhaseType`](@ref) `(α, S)` form, whatever its
 dispersion — the type-stable lowering, and the one to differentiate through.
@@ -148,22 +223,33 @@ PhaseType(1 phases)
 # See also
 
   - [`lower`](@ref): the adaptive dispatch this canonicalises.
-  - [`phase_type`](@ref): the two-moment fit both share.
   - [Fitting a lowered distribution under AD, stably](@ref fitting-ad-stable):
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
 """
+function lower(m::AbstractLowering, ::Type{PhaseType}; kwargs...)
+    throw(
+        ArgumentError(
+            "$(typeof(m)) is already an AbstractLowering; use `PhaseType(m)` " *
+                "to convert it to the canonical PhaseType form."
+        )
+    )
+end
+
 function lower(
-        d::Distribution, ::Type{PhaseType};
+        d, ::Type{PhaseType};
         phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
     )
     if phases !== nothing
+        _check_distribution_input(d, "lower(dist, PhaseType)")
         phases >= 1 || throw(
             ArgumentError(
                 "phases must be a positive integer; got $phases"
             )
         )
-        return _fixed_erlang_phase_type(mean(d), phases)
+        return _fixed_erlang_phase_type(
+            _read_mean(d, "lower(dist, PhaseType)"), phases
+        )
     end
     m, scv = _two_moments(d, "lower(dist, PhaseType)")
     scv <= 1 && return _erlang_phase_type(m, scv, max_phases)

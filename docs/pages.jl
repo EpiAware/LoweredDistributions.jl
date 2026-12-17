@@ -32,6 +32,7 @@ pages = [
     "Tutorials" => [
         "Overview" => "tutorials/index.md",
         "Lowering" => [
+            "The forms a lowering can take" => "tutorials/lowering-forms.md",
             "Lowering a distribution to a dynamical system" => "tutorials/lowering-backends.md",
             "SciMLBase: the ODE view" => "tutorials/backend-sciml.md",
             "Catalyst: reaction networks" => "tutorials/backend-catalyst.md",
@@ -47,9 +48,16 @@ pages = [
         "Extensions" => [
             "AlgebraicPetri" => "extensions/algebraic-petri.md",
             "Catalyst" => "extensions/catalyst.md",
+            "CensoredDistributions" => "extensions/censored-distributions.md",
+            "ChainRulesCore" => "extensions/chain-rules-core.md",
+            "ChainRulesCore + Enzyme" => "extensions/enzyme.md",
+            "ChainRulesCore + Mooncake" => "extensions/mooncake.md",
+            "ChainRulesCore + ReverseDiff" => "extensions/reverse-diff.md",
+            "ChainRulesCore + SciMLBase" => "extensions/odeadjoint.md",
             "ComposedDistributions" => "extensions/composed-distributions.md",
             "ConvolvedDistributions" => "extensions/convolved-distributions.md",
             "JumpProcesses" => "extensions/jump-processes.md",
+            "ModifiedDistributions" => "extensions/modified-distributions.md",
             "SciMLBase" => "extensions/sci-mlbase.md",
         ],
     ],

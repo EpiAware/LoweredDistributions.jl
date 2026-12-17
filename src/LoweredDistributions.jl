@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     LoweredDistributions
 
 A distribution-lowering hub: [`lower`](@ref) maps a `Distributions`
@@ -13,10 +13,9 @@ Two branches populate the hierarchy:
     canonical `PhaseType(α, S)` view;
   - the memoryless generator, [`CTMC`](@ref), built with [`ctmc`](@ref).
 
-[`lower`](@ref) dispatches a `Distribution` to one of these; [`phase_type`](@ref)
-is the adaptive two-moment fit ([`ErlangChain`](@ref) for `c² ≤ 1`,
-[`PhaseType`](@ref) for `c² > 1`) `lower` uses for anything without an exact
-lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
+[`lower`](@ref) dispatches a `Distribution` to one of these, matching the first
+two moments ([`ErlangChain`](@ref) for `c² ≤ 1`, [`PhaseType`](@ref) for
+`c² > 1`) for anything without an exact lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
 into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 [`linear_chain_reactions`](@ref), or a full `ReactionSystem` via
 [`reaction_system`](@ref)), SciMLBase.jl (the linear forward-Kolmogorov
@@ -41,10 +40,14 @@ module LoweredDistributions
 
 # All genuine module-scope `using`/`import` statements live here, in
 # the main module file, rather than scattered across included files.
-using Distributions: Distribution, Exponential, Gamma, scale, shape
+import Distributions
+import Statistics
+using Distributions: Distribution, ContinuousUnivariateDistribution,
+    Exponential, Gamma, LogNormal, Normal, Truncated, scale, shape
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
     TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-using LinearAlgebra: I
+using LinearAlgebra: I, SingularException, mul!
+using Random: AbstractRNG, randexp
 using Statistics: mean, var
 
 # Register the standard EpiAware docstring conventions before any
@@ -78,23 +81,27 @@ include("chain_stage.jl")
 include("chain_tricks.jl")
 include("phase_type.jl")
 include("convolve.jl")
+include("matrix_exp.jl")
+include("linear_solve.jl")
 include("ctmc.jl")
 include("lower.jl")
+include("lowering_to_distribution.jl")
+include("matrix_exponential_law.jl")
+include("final_size.jl")
 include("update.jl")
 include("reaction_compartments.jl")
 include("generator.jl")
+include("piecewise.jl")
+include("piecewise_matrix_exponential.jl")
 include("ode.jl")
 include("petri.jl")
 include("jump.jl")
 
 export lower
-export ChainStage, compartment_stages
-export ErlangChain, Coxian, PhaseType, phase_type
-export CTMC, ctmc, transition_probability, state_index
-export linear_chain_reactions, reaction_system
-export ode_problem
-export petri_net
-export jump_problem
+export ChainStage
+export ErlangChain, Coxian, PhaseType
+export PiecewiseCTMC, CTMC
+export PhaseTypeDist, MatrixExponential
 
 # Public API - functions that are part of the public interface but not
 # exported (Julia 1.11+).

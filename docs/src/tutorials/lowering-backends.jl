@@ -29,7 +29,7 @@ lower(Gamma(3.0, 1.5))
 lower(Exponential(2.0))
 
 # A distribution with no exact chain representation is fitted by matching its first two moments: an under- or exactly-dispersed delay fits an `ErlangChain`, an over-dispersed one a branching (mixture) `PhaseType`.
-# See `phase_type` for the full dispersion criterion.
+# See `lower` for the full dispersion criterion.
 
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1 -> ErlangChain
 
@@ -117,5 +117,5 @@ Each backend page takes the same `Gamma(3, 1.5)` lowering and turns it into that
 ## Where next
 
 - [Public API](@ref public-api) for the full interface, including `ctmc` for building a chain by hand rather than by lowering a distribution.
-- `phase_type` for the two-moment fit on its own, and `compartment_stages` for the raw `(rate, stages)` structure behind an `ErlangChain`.
+- `compartment_stages` for the raw `(rate, stages)` structure behind an `ErlangChain`.
 """

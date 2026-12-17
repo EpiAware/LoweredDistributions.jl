@@ -4,7 +4,7 @@
 # lowered distribution has one consistent numeric core feeding every backend
 # extension.
 
-"""
+@doc raw"""
     petri_net(m::AbstractLowering; prefix = :state)
 
 Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space
@@ -41,6 +41,7 @@ guarantee alone.
 
 ```julia
 using LoweredDistributions, Distributions, AlgebraicPetri
+using LoweredDistributions: petri_net
 
 built = petri_net(Gamma(3.0, 1.5))
 f! = vectorfield(built.petri_net)

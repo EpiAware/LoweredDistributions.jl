@@ -18,38 +18,33 @@
 #     clean on every backend.
 #   - `ode_survival`: differentiates a distribution's scale parameter THROUGH
 #     `lower` -> `ode_problem` -> an actual fixed-step `Tsit5` solve, back out
-#     to the survival probability at a fixed time — the wave-2 "differentiate
-#     through an ODE solve" row. Broken on every backend except ForwardDiff:
-#     `lower`/`phase_type`'s adaptive `ErlangChain`-or-`PhaseType` return type
-#     is a genuine `Union` on the differentiated path (the same class of break
-#     the locked design already registered for `Union{Dict, NamedTuple}`), on
-#     top of the `ode_survival_direct` limitation below.
-#   - `ode_survival_direct`: the identical ODE solve, but built from a
-#     hand-constructed, FIXED-type `PhaseType` (bypassing `lower`'s Union
-#     branch entirely). Still broken on every backend except ForwardDiff —
-#     this isolates a SECOND, independent limitation: differentiating an
-#     actual `OrdinaryDiffEq` `solve()` call (even fixed-step, even with a
-#     concrete input type) is the well-known naive-AD-through-an-ODE-
-#     integrator fragility that needs a proper adjoint/sensitivity method
-#     (SciMLSensitivity) for anything but forward-mode Dual propagation;
-#     out of leaf scope for this wave. Enzyme forward doesn't even error
-#     catchably here — it crashes the process (see `backend_skip_scenarios`).
+#     to the survival probability at a fixed time. Clean on every backend: the
+#     SciMLBase extension supplies the solve's adjoint (see
+#     `LoweredDistributionsSciMLBaseExt`).
+#   - `ode_survival_direct`: the identical ODE solve, built from a
+#     hand-constructed, fixed-type `PhaseType` instead of through `lower`.
+#     The solution is read with `Array(sol)`, the spelling that works for the
+#     `ODESolution` and for the array ReverseDiff returns from a solve.
 #
-#   - `adaptive_survival` / `adaptive_erlang_int` / `adaptive_erlang_noninteger`:
+#   - `adaptive_survival` / `adaptive_erlang_int` /
+# `adaptive_erlang_noninteger`:
 #     the same survival read off one-argument `lower(dist)`, with no ODE solve
-#     in the way, on both sides of the `c²` branch (`Gamma(0.5)` hyperexponential,
+#     in the way, on both sides of the `c²` branch (`Gamma(0.5)`
+# hyperexponential,
 #     `Gamma(3.0)` and `Gamma(2.5)` Erlang). Each uses a fixed (literal) shape —
 #     the fitting invariant that the phase count is fixed structure — so the
-#     value branch is decided at compile time and `lower(dist)` folds to a single
-#     concrete type. Clean on every backend, Enzyme forward and reverse included:
+#     value branch is decided at compile time and `lower(dist)` folds to a
+# single
+#     concrete type. Clean on every backend, Enzyme forward and reverse
+# included:
 #     `ChainStage` now carries its rate's element type through `Coxian` to the
-#     canonical `(α, S)` (issue #73), so the `c² ≤ 1` Erlang path takes an AD
+#     canonical `(α, S)`, so the `c² ≤ 1` Erlang path takes an AD
 #     dual, and `lower`'s hyperexponential arm returns a concrete `PhaseType`
 #     directly (no `phase_type` `Union` leak), so the `c² > 1` path no longer
 #     trips Enzyme's type analysis.
 #   - `composed_scalar` / `composed_joint`: the composer methods of `lower`
 #     (the ComposedDistributions extension), which had no AD coverage at all
-#     before issue #97 — the reason that issue's `Float64` hard-cast went
+#     before the `Float64` hard-cast went
 #     unnoticed. `composed_scalar` folds a `resolve` and a `compete` through a
 #     `sequential` into one phase-type and reads its survival, so the series,
 #     mixture and competing-risks assemblers are all on the differentiated
@@ -69,17 +64,26 @@
 # `lower(dist, PhaseType; phases = k)` exists for.
 module ADFixtures
 
+# Skip precompilation so overlapping Mooncake extension rules across older
+# registered deps (during benchmark comparison against `main`) do not fail
+# module loading with "Method overwriting is not permitted during Module
+# precompilation". Negligible cost — only loaded by AD tests and benchmarks.
+__precompile__(false)
+
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential
+using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
 using LoweredDistributions: update, parameters  # public, not exported
+using LoweredDistributions: initial_distribution, subgenerator
+using LoweredDistributions: ctmc, transition_probability, absorption_probability
+using LoweredDistributions: ode_problem
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
@@ -88,13 +92,40 @@ const CTMC_BUILDER = "ctmc(specs...) builder + transition_probability gradient"
 const MATRIX_EXP_DIRECT = "matrix_exp/transition_probability direct gradient"
 const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
-const ODE_SURVIVAL_DIRECT = "ode_problem solve survival gradient (PhaseType, direct)"
+const ODE_SURVIVAL_DIRECT =
+    "ode_problem solve survival gradient (PhaseType, direct)"
+const MATRIX_EXPONENTIAL_MGF = "MatrixExponential mgf gradient"
+const MATRIX_EXPONENTIAL_CF = "MatrixExponential cf gradient (real part)"
+const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
+const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
+const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
+const COXIAN_PHASE_TYPE_DIST_CDF = "PhaseTypeDist of a Coxian cdf gradient"
+const COXIAN_PHASE_TYPE_DIST_LOGPDF =
+    "PhaseTypeDist of a Coxian logpdf gradient"
+const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
+const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
+const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
+const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
+const PHASE_TYPE_DIST_CDF_SHORT =
+    "PhaseTypeDist cdf gradient (short time series)"
+const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
+const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
+const PHASE_TYPE_DIST_ALPHA_CDF =
+    "PhaseTypeDist cdf gradient (initial distribution fitted, short time)"
+const PHASE_TYPE_DIST_ALPHA_CDF_LONG =
+    "PhaseTypeDist cdf gradient (initial distribution fitted, long time)"
+const PHASE_TYPE_DIST_ALPHA_LOGPDF =
+    "PhaseTypeDist logpdf gradient (initial distribution fitted)"
+const PHASE_TYPE_DIST_LOGPDF = "PhaseTypeDist logpdf gradient"
 const ADAPTIVE_SURVIVAL = "lower(dist) adaptive-dispatch survival gradient"
-const ADAPTIVE_ERLANG_INT = "lower(dist) adaptive Erlang survival gradient (integer shape)"
-const ADAPTIVE_ERLANG_NONINT = "lower(dist) adaptive Erlang survival gradient (non-integer shape)"
+const ADAPTIVE_ERLANG_INT =
+    "lower(dist) adaptive Erlang survival gradient (integer shape)"
+const ADAPTIVE_ERLANG_NONINT =
+    "lower(dist) adaptive Erlang survival gradient (non-integer shape)"
 const CANONICAL_ERLANG = "lower(dist, PhaseType) survival gradient (c² ≤ 1)"
 const CANONICAL_H2 = "lower(dist, PhaseType) survival gradient (c² > 1)"
-const FIXED_K_ERLANG = "lower(dist, PhaseType; phases) fixed-count survival gradient"
+const FIXED_K_ERLANG =
+    "lower(dist, PhaseType; phases) fixed-count survival gradient"
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const UPDATE_ERLANG = "update(ErlangChain, rates) survival gradient"
@@ -124,7 +155,7 @@ function _matrix_exp_direct(θ)
         θ[2] -(θ[2] + θ[3]) θ[3]
         zero(θ[1]) zero(θ[1]) zero(θ[1])
     ]
-    m = CTMC((:well, :ill, :dead), Q)
+    m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(m, 5.0)[1, 2]
 end
 
@@ -155,8 +186,10 @@ end
 function _ode_survival(θ)
     chain = lower(Gamma(0.5, exp(θ[1])))
     prob = ode_problem(chain, (0.0, 5.0))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
-    return sum(sol.u[end][1:2])
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
+    return sum(Array(sol)[1:2, end])
 end
 
 # Diagnostic twin of `_ode_survival`: the SAME fixed-step ODE solve, but
@@ -168,9 +201,118 @@ function _ode_survival_direct(θ)
     S = [-3.0 zero(θ[1]); zero(θ[1]) -exp(θ[1])]
     chain = LoweredDistributions.PhaseType(α, S)
     prob = ode_problem(chain, (0.0, 5.0))
-    sol = solve(prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false)
-    return sum(sol.u[end][1:2])
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
+    return sum(Array(sol)[1:2, end])
 end
+
+# cdf and logpdf of the distribution a phase-type lowers to, through the
+# `_matrix_expm1` and `_matrix_exp_scaled` paths.
+function _phase_type_dist(θ)
+    S = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) -exp(θ[2])]
+    return LoweredDistributions.PhaseTypeDist(
+        LoweredDistributions.PhaseType([1.0, 0.0], S), 1.0
+    )
+end
+_phase_type_dist_cdf(θ) = cdf(_phase_type_dist(θ), 1.7)
+_phase_type_dist_cdf_short(θ) = cdf(_phase_type_dist(θ), 0.1)
+_phase_type_dist_logpdf(θ) = logpdf(_phase_type_dist(θ), 1.7)
+
+# The probability of absorption by a fixed time in a chain whose rate changes at
+# t = 1, through the product of the per-interval matrix exponentials.
+function _piecewise_absorption(θ)
+    Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
+    m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
+    return absorption_probability(m, :done, 2.5)
+end
+
+# The same quantity through an actual ODE solve, which differentiates the rate
+# and the multiplier through the piecewise problem's own solve adjoint.
+function _piecewise_ode_absorption(θ)
+    Q = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) zero(θ[1])]
+    m = PiecewiseCTMC(CTMC((:on, :done), Q, nothing), [1.0], [1.0, exp(θ[2])])
+    prob = ode_problem(m, (0.0, 2.5))
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
+    return Array(sol)[2, end]
+end
+
+# The same law with the initial distribution as a fitted parameter too. `α` and
+# `S` are built as arrays of the tracked element type, which is what a fit
+# through `update` produces: under ReverseDiff both are arrays of tracked
+# scalars, and `-S * ones` comes back as one tracked array. The exit rates
+# differ between the two phases, so the law does depend on `α`.
+function _phase_type_dist_alpha(θ)
+    T = eltype(θ)
+    p = inv(1 + exp(-θ[1]))
+    a, b = exp(θ[2]), exp(θ[3])
+    S = T[-a 0.5 * b; 0.25 * a -0.5 * b]
+    return LoweredDistributions.PhaseTypeDist(
+        LoweredDistributions.PhaseType(T[p, 1 - p], S), 1.0
+    )
+end
+_phase_type_dist_alpha_cdf(θ) = cdf(_phase_type_dist_alpha(θ), 0.1)
+_phase_type_dist_alpha_cdf_long(θ) = cdf(_phase_type_dist_alpha(θ), 1.7)
+_phase_type_dist_alpha_logpdf(θ) = logpdf(_phase_type_dist_alpha(θ), 1.7)
+
+# A matrix-exponential law with a general exit vector, fitted in the two stage
+# rates and the first stage's infectiousness.
+function _matrix_exponential(θ)
+    T = eltype(θ)
+    a, b = exp(θ[1]), exp(θ[2])
+    S = T[-a a; zero(T) -b]
+    return LoweredDistributions.MatrixExponential(
+        T[0.6, 0.4], S, T[exp(θ[3]), one(T)]
+    )
+end
+_matrix_exponential_mgf(θ) = mgf(_matrix_exponential(θ), 0.4)
+_matrix_exponential_cf(θ) = real(cf(_matrix_exponential(θ), 0.8))
+
+# The generation time of a Coxian lowering with a per-stage infectiousness,
+# fitted in the two stage rates and the first stage's infectiousness. The
+# initial distribution and the sub-generator are read off the lowering, so the
+# sub-generator is built element by element.
+function _coxian_matrix_exponential(θ)
+    c = LoweredDistributions.Coxian(exp.(θ[1:2]), [1.0, 1.0])
+    return LoweredDistributions.MatrixExponential(
+        initial_distribution(c), subgenerator(c), [0.3, exp(θ[3])]
+    )
+end
+_matrix_exponential_logpdf(θ) = logpdf(_coxian_matrix_exponential(θ), 6.0)
+_matrix_exponential_cdf(θ) = cdf(_coxian_matrix_exponential(θ), 1.7)
+_matrix_exponential_mean(θ) = mean(_coxian_matrix_exponential(θ))
+
+# The phase-type law of a Coxian lowering, read off element by element as
+# `lowering_to_distribution` consumers do, so the sub-generator is built from
+# scalars of mixed origin under ReverseDiff.
+function _coxian_phase_type_dist(θ)
+    c = LoweredDistributions.Coxian(exp.(θ[1:2]), [1.0, 1.0])
+    pt = LoweredDistributions.PhaseType(
+        initial_distribution(c), subgenerator(c)
+    )
+    return LoweredDistributions.PhaseTypeDist(pt, 1.0)
+end
+_coxian_phase_type_dist_cdf(θ) = cdf(_coxian_phase_type_dist(θ), 1.7)
+_coxian_phase_type_dist_logpdf(θ) = logpdf(_coxian_phase_type_dist(θ), 1.7)
+_coxian_phase_type_dist_mean(θ) = mean(_coxian_phase_type_dist(θ))
+
+# A two-stage chain whose speed changes at one break, weighted by a per-stage
+# infectiousness: the matrix-exponential law of a piecewise chain, fitted in the
+# two stage rates and the later multiplier. A time past the break makes the
+# cdf and density cross it.
+function _piecewise_matrix_exponential(θ)
+    chain = LoweredDistributions.ctmc(
+        :a => (:b => exp(θ[1])), :b => (:done => exp(θ[2]))
+    )
+    pw = LoweredDistributions.PiecewiseCTMC(chain, [1.0], [1.0, exp(θ[3])])
+    return LoweredDistributions.MatrixExponential(
+        initial_distribution(pw), pw, [0.3, 1.0]
+    )
+end
+_piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
+_piecewise_me_logpdf(θ) = logpdf(_piecewise_matrix_exponential(θ), 2.3)
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -185,7 +327,7 @@ end
 # `lower(d)`. Shape 0.5 is a literal, so `lower`'s hyperexponential arm folds to
 # a concrete `PhaseType` (it builds the fit directly, not through `phase_type`'s
 # own `Union` return), and the survival differentiates on every backend — this
-# was the issue #73 Enzyme break (`IllegalTypeAnalysisException` on the leaked
+# was the Enzyme break (`IllegalTypeAnalysisException` on the leaked
 # `Union`) before that arm was made concrete.
 function _adaptive_survival(θ)
     pt = PhaseType(lower(Gamma(0.5, exp(θ[1]))))
@@ -241,9 +383,9 @@ function _fixed_k_survival(θ)
 end
 
 # The composer methods of `lower` (the ComposedDistributions extension), which
-# had no AD coverage at all until issue #97: every one of them canonicalised
-# each component to a concrete `Matrix{Float64}` and assembled into untyped
-# `zeros`, so a differentiated component rate hit
+# had no AD coverage at all until the cast was removed: every one of them
+# canonicalised each component to a concrete `Matrix{Float64}` and assembled
+# into untyped `zeros`, so a differentiated component rate hit
 # `MethodError: Float64(::Dual)`. Two scenarios cover the two lowering shapes.
 #
 # The scalar composers, which fold into one phase-type. `sequential` of a
@@ -278,7 +420,7 @@ function _composed_joint_transition(θ)
         transition_probability(c, 5.0)[1, 2]
 end
 
-# The `update` verb (#75): a fitting loop lowers once to fix the structure,
+# The `update` verb: a fitting loop lowers once to fix the structure,
 # then rebuilds only the continuous parameters under the sampler. Every
 # scenario above differentiates `lower` itself, so none of them would catch a
 # break here. Each closure builds its structure from literals, so only the
@@ -319,13 +461,13 @@ function _update_ctmc_transition(θ)
         0.2 -0.3 0.1
         0.0 0.0 0.0
     ]
-    m = CTMC((:well, :ill, :dead), Q)
+    m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(
         update(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
     )[1, 2]
 end
 
-"""
+@doc raw"""
     scenarios(; with_reference = false, category = :marginal)
 
 The AD gradient scenarios. Each is a `DIT.Scenario{:gradient, :out}` whose
@@ -341,7 +483,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         DIT.Scenario{:gradient, :out}(
             _ctmc_builder_nll, θ1;
             name = CTMC_BUILDER,
-            res1 = with_reference ? _reference(_ctmc_builder_nll, θ1, ()) : nothing
+            res1 = if with_reference
+                _reference(_ctmc_builder_nll, θ1, ())
+            end
         )
     )
 
@@ -351,7 +495,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         DIT.Scenario{:gradient, :out}(
             _matrix_exp_direct, θ2;
             name = MATRIX_EXP_DIRECT,
-            res1 = with_reference ? _reference(_matrix_exp_direct, θ2, ()) : nothing
+            res1 = if with_reference
+                _reference(_matrix_exp_direct, θ2, ())
+            end
         )
     )
 
@@ -374,6 +520,96 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
         )
     )
+
+    θ7 = [0.3, 0.1, 0.1]
+    for (nm, fn) in (
+            (PHASE_TYPE_DIST_ALPHA_CDF, _phase_type_dist_alpha_cdf),
+            (PHASE_TYPE_DIST_ALPHA_CDF_LONG, _phase_type_dist_alpha_cdf_long),
+            (PHASE_TYPE_DIST_ALPHA_LOGPDF, _phase_type_dist_alpha_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ7; name = nm,
+                res1 = with_reference ? _reference(fn, θ7, ()) : nothing
+            )
+        )
+    end
+
+    θ3 = [log(1.2), log(0.7), 0.1]
+    for (nm, fn) in (
+            (MATRIX_EXPONENTIAL_MGF, _matrix_exponential_mgf),
+            (MATRIX_EXPONENTIAL_CF, _matrix_exponential_cf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ3; name = nm,
+                res1 = with_reference ? _reference(fn, θ3, ()) : nothing
+            )
+        )
+    end
+
+    θ3 = [log(0.2), log(0.25), log(0.5)]
+    for (nm, fn) in (
+            (MATRIX_EXPONENTIAL_LOGPDF, _matrix_exponential_logpdf),
+            (MATRIX_EXPONENTIAL_CDF, _matrix_exponential_cdf),
+            (MATRIX_EXPONENTIAL_MEAN, _matrix_exponential_mean),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ3; name = nm,
+                res1 = with_reference ? _reference(fn, θ3, ()) : nothing
+            )
+        )
+    end
+
+    θ2 = [log(0.2), log(0.25)]
+    for (nm, fn) in (
+            (COXIAN_PHASE_TYPE_DIST_CDF, _coxian_phase_type_dist_cdf),
+            (COXIAN_PHASE_TYPE_DIST_LOGPDF, _coxian_phase_type_dist_logpdf),
+            (COXIAN_PHASE_TYPE_DIST_MEAN, _coxian_phase_type_dist_mean),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ2; name = nm,
+                res1 = with_reference ? _reference(fn, θ2, ()) : nothing
+            )
+        )
+    end
+
+    θp = [log(2.0), log(1.5), log(2.0)]
+    for (nm, fn) in (
+            (PIECEWISE_ME_CDF, _piecewise_me_cdf),
+            (PIECEWISE_ME_LOGPDF, _piecewise_me_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θp; name = nm,
+                res1 = with_reference ? _reference(fn, θp, ()) : nothing
+            )
+        )
+    end
+
+    θ6 = [log(1.2), log(0.7)]
+    for (nm, fn) in (
+            (PHASE_TYPE_DIST_CDF, _phase_type_dist_cdf),
+            (PIECEWISE_ABSORPTION, _piecewise_absorption),
+            (PIECEWISE_ODE, _piecewise_ode_absorption),
+            (PHASE_TYPE_DIST_CDF_SHORT, _phase_type_dist_cdf_short),
+            (PHASE_TYPE_DIST_LOGPDF, _phase_type_dist_logpdf),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ6; name = nm,
+                res1 = with_reference ? _reference(fn, θ6, ()) : nothing
+            )
+        )
+    end
 
     θ5 = [log(1.5)]
     push!(
@@ -521,7 +757,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     return out
 end
 
-"""
+@doc raw"""
     backends()
 
 The AD backends to test, as `(; name, backend)` named tuples.
@@ -534,21 +770,21 @@ function backends()
             backend = AutoReverseDiff(compile = false),
         ),
         (
+            name = "ReverseDiff (compiled)",
+            backend = AutoReverseDiff(compile = true),
+        ),
+        (
             name = "Mooncake reverse",
             backend = AutoMooncake(config = nothing),
         ),
         (name = "Mooncake forward", backend = AutoMooncakeForward()),
         (
             name = "Enzyme reverse",
-            backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
-            ),
+            backend = AutoEnzyme(mode = Enzyme.Reverse),
         ),
         (
             name = "Enzyme forward",
-            backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Forward)
-            ),
+            backend = AutoEnzyme(mode = Enzyme.Forward),
         ),
     ]
 end
@@ -556,91 +792,31 @@ end
 "Scenario names broken on every backend."
 broken_scenario_names() = String[]
 
-"""
+@doc raw"""
     backend_broken_scenarios()
 
-Per-backend broken scenario names.
-
-[`ODE_SURVIVAL`](@ref) and [`ODE_SURVIVAL_DIRECT`](@ref) are broken on every
-backend except ForwardDiff, for two DIFFERENT, independently-diagnosed
-reasons:
-
-  - `ODE_SURVIVAL` (through `lower`): with the fixed shape `Gamma(0.5, ·)` the
-    lowering folds to a concrete `PhaseType` (issue #73), so this scenario's
-    break is no longer `lower`'s dispatch — it is the same ODE-solve fragility
-    `ODE_SURVIVAL_DIRECT` isolates below. The two now differ only in how the
-    `PhaseType` is built (through `lower` vs by hand), and break identically.
-  - `ODE_SURVIVAL_DIRECT` (a hand-built, fixed-type `PhaseType`): differentiating
-    an ACTUAL `OrdinaryDiffEq` `solve()` call — even fixed-step, even with a
-    concrete input type — is the well-known "naive AD through an ODE integrator"
-    fragility that needs a proper adjoint/sensitivity method (SciMLSensitivity)
-    for anything but forward-mode Dual propagation; out of leaf scope.
-    ReverseDiff/Mooncake/Enzyme-reverse hit a `MethodError` inside ReverseDiff's
-    own nested-ForwardDiff broadcast machinery interacting with
-    `DiffEqBase.solve`'s dynamic dispatch; Enzyme forward crashes the process
-    outright (see `backend_skip_scenarios`).
-
-Both are the ODE solve, not the lowering. Differentiating
-`ode_problem(dist_lowering, tspan)` on a non-ForwardDiff backend needs
-SciMLSensitivity; that adoption is future work, tracked as a wave-3 follow-up.
-
-[`ADAPTIVE_SURVIVAL`](@ref), [`ADAPTIVE_ERLANG_INT`](@ref) and
-[`ADAPTIVE_ERLANG_NONINT`](@ref) read the survival off one-argument
-`lower(dist)` with no ODE solver near it, and are clean on every backend,
-Enzyme forward and reverse included. They are the issue #73 fix in isolation:
-`ChainStage` carries its rate's element type through to `(α, S)` (so the
-`c² ≤ 1` Erlang branch takes an AD dual), and `lower`'s hyperexponential arm
-returns a concrete `PhaseType` (so the `c² > 1` branch no longer leaks a
-`Union` into Enzyme's type analysis). Each fixes the shape, so the value branch
-is decided at compile time; a runtime-varying shape would still leave a genuine
-`Union`, which is inherent and out of scope (a discrete phase count is not
-differentiable).
-
-[`CANONICAL_ERLANG`](@ref) and [`CANONICAL_H2`](@ref) do the same survival
-through `lower(dist, PhaseType)`, which returns one concrete type on both sides
-of the `c²` branch whatever the value — so it differentiates even when the
-structural parameter is not fixed, without relying on the branch folding.
-
-[`COMPOSED_SCALAR`](@ref) and [`COMPOSED_JOINT`](@ref) are clean on every
-backend, Enzyme forward and reverse included, once the composer lowering
-promotes its `(α, S)` element type instead of casting to `Float64` (issue #97).
-Neither goes near an ODE solve, so they isolate the composed lowering's
-differentiability the way the `adaptive_*` scenarios isolate the leaf
-lowering's.
+Per-backend broken scenario names. Empty for every backend: every scenario
+differentiates correctly on all seven.
 """
 function backend_broken_scenarios()
-    ode_broken = Set{String}([ODE_SURVIVAL, ODE_SURVIVAL_DIRECT])
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
-        "ReverseDiff (tape)" => copy(ode_broken),
-        "Mooncake reverse" => copy(ode_broken),
-        "Mooncake forward" => copy(ode_broken),
-        "Enzyme reverse" => copy(ode_broken),
-        "Enzyme forward" => Set{String}([ODE_SURVIVAL])
+        "ReverseDiff (tape)" => Set{String}(),
+        "ReverseDiff (compiled)" => Set{String}(),
+        "Mooncake reverse" => Set{String}(),
+        "Mooncake forward" => Set{String}(),
+        "Enzyme reverse" => Set{String}(),
+        "Enzyme forward" => Set{String}()
     )
 end
 
-"""
+@doc raw"""
     backend_skip_scenarios()
 
-Per-backend scenario names too unstable to run at all.
-
-[`ODE_SURVIVAL_DIRECT`](@ref) is skipped on Enzyme forward: it crashes the
-Julia process UNCATCHABLY (`signal 6`/`SIGABRT`, reproduced twice), so it
-cannot be marked `@test_broken` by running it — it must be dropped from that
-backend's run instead. The crash is a genuine upstream Enzyme compiler
-assertion failure (`GradientUtils.cpp:656: Assertion "f !=
-originalToNewFn.end()" failed`) while forward-differentiating through
-`DiffEqBase.solve`'s internal `get_concrete_problem` dynamic dispatch — not a
-bug in this package. Every other backend (ForwardDiff, ReverseDiff, both
-Mooncake modes, Enzyme reverse) differentiates this scenario correctly, so its
-gradient correctness is covered there; only Enzyme forward's own compiler
-limitation is skipped.
+Per-backend scenario names too unstable to run at all. Empty.
 """
 function backend_skip_scenarios()
-    return Dict{String, Set{String}}(
-        "Enzyme forward" => Set{String}([ODE_SURVIVAL_DIRECT])
-    )
+    return Dict{String, Set{String}}()
 end
 
 end # module ADFixtures

@@ -1,6 +1,6 @@
 @testitem "parameters/update round-trip is the identity" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     # update(l, parameters(l)) == l for every lowered type, via the NamedTuple
     # read-back and via the flat AbstractVector primitive.
@@ -22,7 +22,7 @@ end
 
 @testitem "update preserves structure and sets new parameters" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     # ErlangChain: the stage count and names are structure; only the rate moves.
     e = lower(Gamma(3.0, 1.5))
@@ -42,14 +42,16 @@ end
     @test ct2.Q[2, 1] == 0.6
     @test ct2.Q[2, 3] == 0.7
     @test ct2.Q[1, 1] == -0.5                          # diagonal recomputed
-    @test ct2.Q[1, 3] == 0.0                           # absent edge stays absent
+    # An absent edge stays absent.
+    @test ct2.Q[1, 3] == 0.0
 end
 
 @testitem "update carries the parameter element type" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
-    # A Float32 rate vector rebuilds a Float32-carrying object (the property that
+    # A Float32 rate vector rebuilds a Float32-carrying object (the property
+    # that
     # lets an AD dual through — differentiate-through-update covered in the AD
     # suite).
     e = update(lower(Gamma(3.0, 1.0)), Float32[0.5])
@@ -62,7 +64,7 @@ end
 
 @testitem "update is type-stable and infers the concrete type" begin
     using LoweredDistributions, Distributions, Test
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     e = lower(Gamma(3.0, 1.0))
     @test (@inferred update(e, [0.5])) isa ErlangChain
@@ -74,7 +76,7 @@ end
 
 @testitem "update rejects the wrong number of parameters" begin
     using LoweredDistributions, Distributions
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc
 
     @test_throws ArgumentError update(lower(Gamma(3.0, 1.0)), [0.5, 0.6])
     ct = ctmc(:a => (:b => 1.0), :b => (:a => 1.0))
@@ -104,12 +106,15 @@ end
 
 @testitem "update differentiates through on ForwardDiff (per lowered type)" begin
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
-    using LoweredDistributions: update, parameters
+    using LoweredDistributions: update, parameters, ctmc, transition_probability
 
     # Structure fixed outside the differentiated closure; only the continuous
     # parameters carry the dual (the AD suite covers Enzyme forward/reverse and
     # the rest — this is a cheap main-suite guard).
-    surv(pt, t) = sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+    function surv(pt, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        return sum(transpose(pt.α) * E)
+    end
 
     e = lower(Gamma(3.0, 1.0))
     g_erlang = ForwardDiff.derivative(
@@ -129,4 +134,31 @@ end
         θ -> surv(update(pt, vcat(pt.α, vec(pt.S) .* exp(θ))), 5.0), 0.0
     )
     @test isfinite(g_pt) && g_pt != 0
+end
+
+@testitem "parameters and update round-trip a PhaseTypeDist" begin
+    using LoweredDistributions
+    using LoweredDistributions: lowering_to_distribution
+
+    pt = PhaseType([0.6, 0.4], [-3.0 1.0; 0.5 -2.0])
+    d = lowering_to_distribution(pt)
+    p = LoweredDistributions.parameters(d)
+    @test p == LoweredDistributions.parameters(pt)
+    d2 = LoweredDistributions.update(d, p)
+    @test d2.pt == pt
+    @test d2.occurrence == d.occurrence
+    x = vcat(pt.α, vec(pt.S))
+    @test LoweredDistributions.update(d, x).pt == pt
+    d3 = LoweredDistributions.update(d, vcat([0.5, 0.5], vec(pt.S)))
+    @test d3.pt.α == [0.5, 0.5]
+end
+
+@testitem "the duplicate spellings are gone" begin
+    using LoweredDistributions
+
+    @test !isdefined(LoweredDistributions, :phase_type)
+    @test_throws MethodError CTMC((:a, :b), [-1.0 1.0; 0.0 0.0])
+    pt = PhaseType([1.0], reshape([-1.0], 1, 1))
+    @test_throws MethodError PhaseTypeDist(pt)
+    @test PhaseTypeDist(pt, 1.0) isa PhaseTypeDist
 end

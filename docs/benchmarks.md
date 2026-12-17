@@ -58,6 +58,7 @@ snapshot.
 
 ```@example benchmarks
 using Catalyst, LoweredDistributions, Distributions, OrdinaryDiffEqTsit5
+using LoweredDistributions: reaction_system
 using Chairmarks
 
 const RATE = 1.0

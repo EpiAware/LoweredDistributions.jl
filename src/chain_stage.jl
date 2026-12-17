@@ -5,11 +5,11 @@
 # CensoredDistributions.jl's `linear_chain.jl` (the `Sequential`-chain overload
 # stays there — this leaf package has no composer stack to feed it).
 
-"""
+@doc raw"""
 A single Erlang stage of a linear-chain delay representation.
 
-An Erlang(``k``, ``\\theta``) delay is `stages = k` Exponential sub-compartments
-in series, each leaving at `rate = 1/\\theta`. An Exponential(``\\theta``) delay
+An Erlang(``k``, ``\theta``) delay is `stages = k` Exponential sub-compartments
+in series, each leaving at `rate = 1/\theta`. An Exponential(``\theta``) delay
 is the `stages = 1` case. The mean dwell time is `stages / rate`; `name` records
 which step of a chain the stage came from (`:delay` for a single leaf).
 
@@ -44,8 +44,9 @@ function _erlang_shape(shape::Real)
     isapprox(shape, k; atol = 1.0e-8) || throw(
         ArgumentError(
             "the linear chain trick is exact only for Exponential or Erlang " *
-                "(integer-shape Gamma) delays; got shape = $shape (non-integer). " *
-                "Use `moment_match = true`, or `phase_type`, for general delays."
+                "(integer-shape Gamma) delays; got shape = $shape " *
+                "(non-integer). " *
+                "Use `moment_match = true`, or `lower`, for general delays."
         )
     )
     k >= 1 || throw(ArgumentError("Erlang shape must be ≥ 1, got $shape"))
@@ -66,32 +67,87 @@ function _leaf_stage(d)
         ArgumentError(
             "the linear chain trick needs an Exponential or Erlang " *
                 "(integer-shape Gamma) leaf; got $(typeof(d)). Pass " *
-                "`moment_match = true` to lower it to the nearest Erlang chain, or " *
-                "use `phase_type` for an over-dispersed (c² > 1) delay."
+                "`moment_match = true` to lower it to the nearest Erlang " *
+                "chain, or " *
+                "use `lower` for an over-dispersed (c² > 1) delay."
         )
     )
 end
 
-# Lower any leaf to its nearest Erlang `(rate, stages)` by matching the first
-# two moments. `phase_type` is the single adaptive-fit entry point that calls
-# here for the under/exactly-dispersed (c² ≤ 1) branch; it throws for
-# over-dispersed delays (c² > 1, no Erlang chain matches both moments) rather
-# than duplicating that fit — see [`phase_type`](@ref) for the c² > 1 case.
-function _moment_stage(d)
-    m = mean(d)
-    v = var(d)
-    (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
+# `mean`/`var` have no distribution-agnostic fallback to rely on: Statistics
+# also defines a fully generic `mean(itr)`/`var(itr)` for *any* argument, so
+# `applicable(mean, d)` is always true and cannot tell a distribution with a
+# real `mean` method from one without. Without a distribution-specific method,
+# that generic fallback tries to `iterate(d)`, which a `Distribution` does not
+# support, and dies with a `MethodError` naming `iterate` — a symptom, not a
+# reason. Catching the `MethodError` here and naming the actual reason keeps
+# that internal detail out of the caller's error.
+# A wrapper such as censoring has no moments of its own, and lowering it would
+# silently change the delay, so the error names the fix instead.
+const _NO_MOMENTS_HINT = "A wrapper such as interval censoring has no " *
+    "moments: lower the underlying delay (for example `get_dist(d)`) instead."
+
+# Guard against scalars, arrays, and already-lowered objects before calling
+# `mean`/`var` (arrays and numbers implement `Statistics.mean`, so without
+# this check they would silently enter moment matching).
+function _check_distribution_input(d, caller::String)
+    d isa AbstractLowering && throw(
         ArgumentError(
-            "moment matching needs a finite positive mean and variance; got " *
-                "mean = $m, var = $v for $(typeof(d))."
+            "$(typeof(d)) is already an AbstractLowering; $caller expects a " *
+                "distribution-shaped object."
         )
     )
-    scv = v / m^2
+    (d isa Number || d isa AbstractArray) && throw(
+        ArgumentError(
+            "$caller expects a distribution-shaped object, not $(typeof(d))."
+        )
+    )
+    return nothing
+end
+
+function _read_mean(d, caller::String)
+    try
+        return mean(d)
+    catch e
+        e isa MethodError || rethrow()
+        throw(
+            ArgumentError(
+                "$caller needs a distribution with a defined mean; " *
+                    "$(typeof(d)) does not define one. " *
+                    _NO_MOMENTS_HINT
+            )
+        )
+    end
+end
+
+function _read_moments(d, caller::String)
+    try
+        return mean(d), var(d)
+    catch e
+        e isa MethodError || rethrow()
+        throw(
+            ArgumentError(
+                "$caller needs a distribution with a defined mean and " *
+                    "variance; $(typeof(d)) does not define both. " *
+                    _NO_MOMENTS_HINT
+            )
+        )
+    end
+end
+
+# Lower any leaf to its nearest Erlang `(rate, stages)` by matching the first
+# two moments. `lower` is the single adaptive-fit entry point that calls
+# here for the under/exactly-dispersed (c² ≤ 1) branch; it throws for
+# over-dispersed delays (c² > 1, no Erlang chain matches both moments) rather
+# than duplicating that fit — see [`lower`](@ref) for the c² > 1 case.
+function _moment_stage(d)
+    m, scv = _two_moments(d, "moment matching")
     scv <= 1 || throw(
         ArgumentError(
             "moment matching to an Erlang chain needs squared coefficient of " *
-                "variation ≤ 1 (under-dispersed); got $(round(scv; digits = 3)) for " *
-                "$(typeof(d)). Use `phase_type` for an over-dispersed delay."
+                "variation ≤ 1 (under-dispersed); got " *
+                "$(round(scv; digits = 3)) for " *
+                "$(typeof(d)). Use `lower` for an over-dispersed delay."
         )
     )
     k = max(round(Int, inv(scv)), 1)
@@ -112,16 +168,16 @@ function _stage(d, moment_match::Bool)
     return _moment_stage(d)
 end
 
-"""
+@doc raw"""
 Lower a delay distribution to its compartment-stage structure.
 
-An `Exponential(θ)` leaf gives one stage at rate ``1/\\theta``; an `Erlang(k,
-θ)` leaf (an integer-shape `Gamma`) gives `k` stages at rate ``1/\\theta``.
+An `Exponential(θ)` leaf gives one stage at rate ``1/\theta``; an `Erlang(k,
+θ)` leaf (an integer-shape `Gamma`) gives `k` stages at rate ``1/\theta``.
 Exact only for Exponential / Erlang leaves; any other family throws unless
 `moment_match = true`, which lowers to the nearest Erlang chain by matching the
 mean and squared coefficient of variation `c² = var / mean²` (`stages =
 round(1 / c²)`, `rate = stages / mean`). An over-dispersed delay (`c² > 1`)
-still throws — see [`phase_type`](@ref) for that case.
+still throws — see [`lower`](@ref) for that case.
 
 # Arguments
 
@@ -137,6 +193,7 @@ still throws — see [`phase_type`](@ref) for that case.
 
 ```jldoctest
 using LoweredDistributions, Distributions
+using LoweredDistributions: compartment_stages
 
 compartment_stages(Gamma(3.0, 1.5))
 
@@ -151,11 +208,12 @@ compartment_stages(Gamma(3.0, 1.5))
   - [`ChainStage`](@ref): the per-stage record.
   - [`ErlangChain`](@ref): wraps the returned vector as an
     [`AbstractChainTrick`](@ref).
-  - [`phase_type`](@ref): the adaptive fit that also covers `c² > 1`.
+  - [`lower`](@ref): the adaptive fit that also covers `c² > 1`.
 """
 function compartment_stages(
-        d::Distribution; name::Symbol = :delay, moment_match::Bool = false
+        d; name::Symbol = :delay, moment_match::Bool = false
     )
+    _check_distribution_input(d, "compartment_stages")
     s = _stage(d, moment_match)
     return [ChainStage(name, s.rate, s.stages)]
 end

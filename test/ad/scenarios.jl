@@ -17,6 +17,10 @@ end
     test_working_backend("ReverseDiff (tape)")
 end
 
+@testitem "ReverseDiff (compiled) gradients (marginal)" tags = [:ad, :reversediff_compiled] setup = [ADHelpers] begin
+    test_working_backend("ReverseDiff (compiled)")
+end
+
 @testitem "Enzyme forward gradients (marginal)" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers] begin
     test_working_backend("Enzyme forward")
 end
@@ -33,7 +37,26 @@ end
     test_working_backend("Mooncake forward")
 end
 
+# A failed extension precompile only warns when the trigger package loads, and
+# the generic AD path still gives the right gradient, so the backends above
+# pass without the matrix-exponential rules.
+# This item fails on a missing extension.
+@testitem "AD rule extensions load" tags = [:ad, :forwarddiff] begin
+    using LoweredDistributions
+    using ChainRulesCore, ReverseDiff, Mooncake, Enzyme
+
+    for name in (
+            :LoweredDistributionsChainRulesCoreExt,
+            :LoweredDistributionsReverseDiffExt,
+            :LoweredDistributionsMooncakeExt,
+            :LoweredDistributionsEnzymeExt,
+        )
+        @test Base.get_extension(LoweredDistributions, name) isa Module
+    end
+end
+
 # Add latent (or other) scenario groups as the package needs, e.g.:
-# @testitem "ForwardDiff gradients (latent)" tags=[:ad, :forwarddiff] setup=[ADHelpers] begin
+# @testitem "ForwardDiff gradients (latent)" tags=[:ad, :forwarddiff]
+# setup=[ADHelpers] begin
 #     test_working_backend("ForwardDiff"; category = :latent)
 # end

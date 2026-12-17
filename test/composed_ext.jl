@@ -1,5 +1,5 @@
-# ComposedDistributions × LoweredDistributions extension (hosted here per the
-# hub-owned decision, #22/#51): the composer methods of `lower` build the
+# ComposedDistributions × LoweredDistributions extension (hosted here, not in
+# ComposedDistributions): the composer methods of `lower` build the
 # phase-type / CTMC of a composed delay structure. The scalar composers lower
 # to a phase-type whose absorption-time moments are checked against the
 # composition (series adds means and variances, a mixture is the
@@ -21,7 +21,8 @@
     ) !== nothing
 
     # Phase-type absorption-time moments: m = (-S)^{-1} 1 is the expected time
-    # in each phase, so the mean is α ⋅ m and the second moment is 2 α (-S)^{-2} 1.
+    # in each phase, so the mean is α ⋅ m and the second moment is 2 α (-S)^{-2}
+    # 1.
     function pt_moments(p::PhaseType)
         A = -Matrix(p.S)
         m1 = A \ ones(length(p.α))
@@ -126,4 +127,171 @@ end
         parallel(Exponential(1.0), Exponential(1.0))
     )
     @test_throws ArgumentError lower(nested)
+end
+
+@testitem "Composed extension: Compete lowers to a CTMC with one outcome per cause" begin
+    using LoweredDistributions
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: compete
+    using Distributions
+
+    # Two exponential causes: the race is won by the faster rate.
+    d = compete(:fast => Exponential(1.0), :slow => Exponential(4.0))
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test :fast in m.states && :slow in m.states
+    @test absorption_probability(m, :fast) ≈ 1.0 / (1.0 + 0.25)
+    @test absorption_probability(m, :slow) ≈ 0.25 / (1.0 + 0.25)
+
+    # The outcomes together are the time to the first exit, as in the
+    # phase-type.
+    pt = lower(d)
+    for t in (0.3, 1.0, 3.0)
+        total = absorption_probability(m, :fast, t) +
+            absorption_probability(m, :slow, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        @test total ≈ 1 - sum(transpose(pt.α) * E)
+    end
+
+    # Multi-phase causes race through their joint phases.
+    g = compete(:a => Gamma(3.0, 1.0), :b => Exponential(2.0))
+    mg = lower(g, CTMC)
+    @test absorption_probability(mg, :a) + absorption_probability(mg, :b) ≈ 1
+    @test 0 < absorption_probability(mg, :a) < 1
+    # A hyperexponential cause needs the initial distribution over its phases.
+    h = compete(:h => Gamma(0.5, 1.0), :e => Exponential(1.0))
+    mh = lower(h, CTMC)
+    @test sum(mh.init) ≈ 1
+    @test absorption_probability(mh, :h) + absorption_probability(mh, :e) ≈ 1
+end
+
+@testitem "Composed extension: Resolve lowers to a CTMC with one outcome per branch" begin
+    using LoweredDistributions
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: resolve
+    using Distributions
+
+    d = resolve(:ok => (Gamma(2.0, 1.0), 0.7), :bad => (Exponential(3.0), 0.3))
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test absorption_probability(m, :ok) ≈ 0.7
+    @test absorption_probability(m, :bad) ≈ 0.3
+    @test sum(m.init) ≈ 1
+
+    # The outcomes together match the mixture phase-type.
+    pt = lower(d)
+    for t in (0.5, 2.0)
+        total = absorption_probability(m, :ok, t) +
+            absorption_probability(m, :bad, t)
+        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        @test total ≈ 1 - sum(transpose(pt.α) * E)
+    end
+end
+
+@testitem "Composed extension: a no-event branch becomes an absorbing outcome" begin
+    using LoweredDistributions
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: resolve, NoEvent
+    using Distributions
+
+    # The phase-type refuses a no-event branch; the labelled CTMC keeps it.
+    d = resolve(:event => (Exponential(2.0), 0.4), :none => (NoEvent(), 0.6))
+    @test_throws ArgumentError lower(d)
+    m = lower(d, CTMC)
+    @test absorption_probability(m, :none) ≈ 0.6
+    @test absorption_probability(m, :event) ≈ 0.4
+    @test absorption_probability(m, :none, 0.0) ≈ 0.6
+    @test absorption_probability(m, :event, 1.0e3) ≈ 0.4
+end
+
+@testitem "Composed extension: Uncertain and Varying leaves are refused" begin
+    using LoweredDistributions
+    using ComposedDistributions: uncertain, varying, sequential, compete
+    using Distributions
+
+    # An uncertain leaf would lower at its template values and ignore the
+    # parameter distributions, so it is refused, alone and inside a tree.
+    u = uncertain(Gamma(2.0, 1.0); alpha = LogNormal(log(2.0), 0.2))
+    @test_throws ArgumentError lower(u)
+    @test_throws ArgumentError lower(u, PhaseType)
+    @test_throws ArgumentError lower(sequential(u, Exponential(2.0)))
+
+    # A varying leaf depends on a covariate context.
+    v = varying(t -> Gamma(2.0, 1.0 + 0.1 * t); covariate = :time)
+    @test_throws ArgumentError lower(v)
+    @test_throws ArgumentError lower(v, PhaseType)
+    @test_throws ArgumentError lower(sequential(Exponential(2.0), v))
+
+    # A tree holding one is refused under PhaseType as well, rather than
+    # moment-matched at the template values.
+    @test_throws ArgumentError lower(
+        sequential(u, Exponential(2.0)), PhaseType; phases = 3
+    )
+    @test_throws ArgumentError lower(
+        compete(:a => Exponential(1.0), :b => u), PhaseType
+    )
+    @test_throws ArgumentError lower(sequential(Exponential(2.0), v), PhaseType)
+end
+
+@testitem "A Sequential with a thinned leaf lowers to a CTMC with a shared sink" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using LoweredDistributions: absorption_probability, lowering_to_distribution
+    using ModifiedDistributions: thin
+
+    # A plain sequential is unchanged: a phase type with no sink.
+    @test lower(sequential(Exponential(2.0), Gamma(2.0, 1.0))) isa PhaseType
+
+    # A thinned first step: the event happens with probability 0.8.
+    m = lower(sequential(thin(Exponential(2.0), 0.8), Gamma(2.0, 1.0)))
+    @test m isa CTMC
+    @test absorption_probability(m, :noevent) ≈ 0.2
+    d = lowering_to_distribution(m)
+    @test d.occurrence ≈ 0.8
+    @test mean(d) ≈ 2.0 + 2.0
+
+    # A thinned later step, and two thinned steps multiply.
+    m2 = lower(sequential(Exponential(2.0), thin(Gamma(2.0, 1.0), 0.5)))
+    @test absorption_probability(m2, :noevent) ≈ 0.5
+    @test mean(lowering_to_distribution(m2)) ≈ 2.0 + 2.0
+    m3 = lower(
+        sequential(thin(Exponential(2.0), 0.8), thin(Gamma(2.0, 1.0), 0.5))
+    )
+    @test absorption_probability(m3, :noevent) ≈ 0.6
+    @test absorption_probability(m3, :absorbed) ≈ 0.4
+
+    # The event time is the plain convolution given that it happens.
+    plain_chain = lower(sequential(Exponential(2.0), Gamma(2.0, 1.0)))
+    plain = lowering_to_distribution(plain_chain)
+    d3 = lowering_to_distribution(m3)
+    for t in (0.5, 2.0, 8.0)
+        @test cdf(d3, t) ≈ 0.4 * cdf(plain, t)
+    end
+end
+
+@testitem "lower(tree, PhaseType) refuses a tree holding a thinned leaf" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using LoweredDistributions: state_index, absorption_probability
+    using ModifiedDistributions: thin
+
+    d = sequential(thin(Exponential(2.0), 0.8), Gamma(2.0, 1.0))
+    err = try
+        lower(d, PhaseType)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("lower(tree, CTMC)", err.msg)
+    @test_throws ArgumentError lower(sequential(Gamma(2.0, 1.0), d), PhaseType)
+
+    # `lower(tree, CTMC)` keeps the missing probability in a `:noevent` sink.
+    m = lower(d, CTMC)
+    @test m isa CTMC
+    @test absorption_probability(m, :noevent) ≈ 0.2
+
+    # A tree with no thinned leaf is unchanged under both forms.
+    plain = sequential(Exponential(2.0), Gamma(2.0, 1.0))
+    @test lower(plain, PhaseType) isa PhaseType
+    @test lower(plain, CTMC) isa CTMC
+    @test state_index(lower(plain, CTMC), :noevent) === nothing
 end

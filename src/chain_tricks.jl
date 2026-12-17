@@ -4,21 +4,23 @@
 # extension, or a later ODE/MTK one) can consume one shape regardless of which
 # fit produced it.
 
-"""
+@doc raw"""
 An exact or moment-matched Erlang chain: [`compartment_stages`](@ref) wrapped
 as an [`AbstractChainTrick`](@ref).
 
 # See also
 
   - [`compartment_stages`](@ref): builds the wrapped stage vector.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² ≤ 1`.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² ≤ 1`.
 """
 struct ErlangChain{S <: AbstractVector{<:ChainStage}} <: AbstractChainTrick
     "The per-step stages, in chain order."
     stages::S
 end
 
-ErlangChain(d::Distribution; kwargs...) = ErlangChain(compartment_stages(d; kwargs...))
+function ErlangChain(d; kwargs...)
+    return ErlangChain(compartment_stages(d; kwargs...))
+end
 
 function Base.show(io::IO, e::ErlangChain)
     k = sum(s.stages for s in e.stages)
@@ -26,7 +28,7 @@ function Base.show(io::IO, e::ErlangChain)
     return nothing
 end
 
-"""
+@doc raw"""
 A Coxian phase-type: `stages` exponential phases visited in order, each
 absorbing with probability `1 - probs[i]` instead of continuing to phase `i +
 1` (`probs[end]` is ignored — the last phase always absorbs on exit).
@@ -35,7 +37,7 @@ A sequential (never-branching) chain like this can only reach a squared
 coefficient of variation `c² ≤ 1` (the same regime as [`ErlangChain`](@ref),
 which it generalises to heterogeneous per-phase rates); an over-dispersed `c² >
 1` delay needs the branching a general [`PhaseType`](@ref) allows (see
-[`phase_type`](@ref)).
+[`lower`](@ref)).
 
 # See also
 
@@ -85,7 +87,7 @@ function Base.show(io::IO, c::Coxian)
     return nothing
 end
 
-"""
+@doc raw"""
 A general phase-type distribution: an initial distribution `α` over
 transient phases plus a sub-generator `S` (the absorbing continuous-time
 Markov chain of a finite mixture / chain of exponential phases).
@@ -99,7 +101,7 @@ absorbing state).
   - [`Coxian`](@ref), [`ErlangChain`](@ref): narrower representations this
     type generalises; both convert here via `PhaseType(::Coxian)` /
     `PhaseType(::ErlangChain)`.
-  - [`phase_type`](@ref): the adaptive fit that returns this for `c² > 1`.
+  - [`lower`](@ref): the adaptive dispatch that returns this for `c² > 1`.
 """
 struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
     AbstractChainTrick
@@ -108,8 +110,10 @@ struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
     "Sub-generator over the transient phases."
     S::M
 
-    function PhaseType(α::A, S::M) where
-        {A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}}
+    function PhaseType(
+            α0::AbstractVector{<:Real}, S0::AbstractMatrix{<:Real}
+        )
+        α, S = _dense(α0), _dense(S0)
         k = length(α)
         size(S) == (k, k) || throw(
             ArgumentError(
@@ -121,7 +125,7 @@ struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
         all(x -> x >= -1.0e-9, α) ||
             throw(ArgumentError("α entries must be non-negative"))
         _validate_subgenerator(S)
-        return new{A, M}(α, S)
+        return new{typeof(α), typeof(S)}(α, S)
     end
 end
 
@@ -146,8 +150,8 @@ function _validate_subgenerator(S::AbstractMatrix)
         end
         rowsum <= -S[i, i] + 1.0e-6 || throw(
             ArgumentError(
-                "sub-generator row $i sums to more than its exit rate allows: " *
-                    "off-diagonal sum $rowsum > $(-S[i, i])"
+                "sub-generator row $i sums to more than its exit rate " *
+                    "allows: off-diagonal sum $rowsum > $(-S[i, i])"
             )
         )
     end
@@ -158,7 +162,8 @@ function PhaseType(c::Coxian)
     k = length(c.rates)
     T = promote_type(eltype(c.rates), eltype(c.probs))
     # Build α and S with comprehensions rather than `zeros(T, dims...)`: for an
-    # abstractly-typed Coxian `T = promote_type(...)` is not a concrete type, and
+    # abstractly-typed Coxian `T = promote_type(...)` is not a concrete type,
+    # and
     # `zeros(T, k, k)` then infers to a dimensionality-uncertain `Array` (JET
     # reports a spurious `PhaseType(::Any, ::Array{Float64, 3})` no-matching-
     # method at the constructor call). A comprehension's rank is fixed by its

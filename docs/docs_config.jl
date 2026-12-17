@@ -14,13 +14,15 @@
 #
 # `lowering-backends.jl` is the lowering overview and `fitting-ad-stable.jl` the
 # AD-stable-fitting page: neither loads a heavy simulation backend (Catalyst /
-# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. Since
-# LD#68, `lowering-backends.jl` also loads CairoMakie + AlgebraOfGraphics +
-# DataFramesMeta for its faithfulness plots — plotting deps alone do not make
+# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. `lowering-backends.jl` also loads CairoMakie +
+# AlgebraOfGraphics + DataFramesMeta for its faithfulness plots — plotting deps alone do not make
 # a tutorial heavy, matching ModifiedDistributions.jl's `composed-chains.jl`
 # precedent. The per-backend pages that load a heavy backend are
 # `HEAVY_TUTORIALS` below.
-const LIGHT_TUTORIALS = ["lowering-backends.jl", "fitting-ad-stable.jl"]
+const LIGHT_TUTORIALS = [
+    "lowering-forms.jl", "lowering-backends.jl",
+    "fitting-ad-stable.jl",
+]
 
 # `ad-comparison.jl` under `docs/src/benchmarks/` renders the AD backend cost
 # comparison (and carries the `@id ad-backends` anchor).
@@ -52,6 +54,7 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Managed `docs/pages.jl` Diátaxis navigation entries.
 const TUTORIALS = [
     "Lowering" => [
+        "The forms a lowering can take" => "lowering-forms.md",
         "Lowering a distribution to a dynamical system" => "lowering-backends.md",
         "SciMLBase: the ODE view" => "backend-sciml.md",
         "Catalyst: reaction networks" => "backend-catalyst.md",

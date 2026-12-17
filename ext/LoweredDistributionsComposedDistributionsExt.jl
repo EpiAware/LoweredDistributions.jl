@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     LoweredDistributionsComposedDistributionsExt
 
 Lower a composed distribution to a backend-agnostic dynamical-systems
@@ -7,10 +7,9 @@ representation (a `LoweredDistributions.AbstractLowering`), so
 the whole composed delay structure that a downstream Catalyst / ODE / Petri /
 Jump backend can consume.
 
-Hosted here rather than in ComposedDistributions itself (the hub-owned
-decision, #22): the Spec/generator knowledge the composer methods of `lower`
-need is LoweredDistributions' domain, so this extension reads ComposedDistributions'
-public composer types and reports back through `lower` rather than the other
+Hosted here rather than in ComposedDistributions itself: the Spec/generator
+knowledge the composer methods of `lower` need is LoweredDistributions' domain,
+so this extension reads ComposedDistributions' public composer types and reports back through `lower` rather than the other
 way round. Composition of phase-types is closed under the algebra, so the
 scalar composers lower exactly:
 
@@ -42,10 +41,11 @@ scalar composer raises a clear error rather than a silent misrepresentation.
 module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
-    Shared, NoEvent, component_names
+    Shared, NoEvent, Uncertain, Varying, component_names, node_children
+import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
-    CTMC
+    CTMC, state_index, _as_ctmc, _thinned, _split_noevent
 
 # --- Canonical (α, S) view of a lowered component ---------------------------
 
@@ -81,8 +81,8 @@ function _phasetype(m::CTMC)
     n == 2 || throw(
         ArgumentError(
             "only the two-state Exponential CTMC folds into a phase-type; a " *
-                "$(n)-state CTMC from Parallel or Choose has no scalar phase-type " *
-                "form, so it cannot nest inside a scalar composition"
+                "$(n)-state CTMC from Parallel or Choose has no scalar " *
+                "phase-type form, so it cannot nest inside a scalar composition"
         )
     )
     q = m.Q[1, 1]
@@ -99,9 +99,84 @@ end
 # sub-generator.
 _exit(S) = [-sum(@view S[i, :]) for i in axes(S, 1)]
 
+# --- Deferred leaves: refused rather than lowered at their template ----------
+
+@doc raw"""
+    lower(d::Uncertain)
+
+Refuse to lower a leaf whose parameters are distributions.
+
+Lowering would use the template's parameter values and ignore the
+distributions, which is the wrong model.
+Collapse the leaf with `update` and lower the concrete delay instead.
+"""
+function lower(d::Uncertain)
+    throw(
+        ArgumentError(
+            "cannot lower an Uncertain leaf: its parameters are " *
+                "distributions, " *
+                "and lowering would silently use the template values. " *
+                "Collapse it " *
+                "with `update` and lower the concrete delay."
+        )
+    )
+end
+
+@doc raw"""
+    lower(d::Varying)
+
+Refuse to lower a leaf that depends on a covariate context.
+
+Instantiate the leaf at a context with `instantiate` and lower the result.
+"""
+function lower(d::Varying)
+    throw(
+        ArgumentError(
+            "cannot lower a Varying leaf: it depends on a covariate context. " *
+                "Instantiate it with `instantiate(d, context)` and lower " *
+                "the result."
+        )
+    )
+end
+
+lower(d::Union{Uncertain, Varying}, ::Type{PhaseType}; kwargs...) = lower(d)
+
+# A tree holding a deferred leaf must be refused under `PhaseType` as well,
+# or the generic moment fit would read the template values off the whole tree.
+# So must a tree holding a defective leaf (one that may never happen): a phase
+# type is a proper law, and a moment fit would silently drop the missing mass.
+function _refuse_deferred(leaf)
+    LoweredDistributions._is_defective(leaf) && throw(
+        ArgumentError(
+            "cannot lower a tree holding a defective (thinned) leaf to a " *
+                "PhaseType: the event may never happen, which a proper phase " *
+                "type cannot represent. Use `lower(tree, CTMC)`, which keeps " *
+                "the missing probability in a `:noevent` sink."
+        )
+    )
+    return nothing
+end
+_refuse_deferred(leaf::Union{Uncertain, Varying}) = lower(leaf)
+function _refuse_deferred(
+        d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared}
+    )
+    foreach(_refuse_deferred, node_children(d))
+    return nothing
+end
+
+function lower(
+        d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared},
+        ::Type{PhaseType}; kwargs...
+    )
+    _refuse_deferred(d)
+    return invoke(
+        lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; kwargs...
+    )
+end
+
 # --- Sequential: series convolution -----------------------------------------
 
-"""
+@doc raw"""
     lower(d::Sequential)
 
 Lower a chain of steps to the series phase-type that convolves the step
@@ -109,12 +184,37 @@ lowerings. Phase `i`'s exit feeds the start of phase `i + 1`, so the absorbing
 time is the sum of the step delays.
 """
 function lower(d::Sequential)
-    pair = _canonical(first(d.components))
+    pair, occurrence = _sequence_part(first(d.components))
     for c in Base.tail(d.components)
-        pair = _series(pair, _canonical(c))
+        next, p = _sequence_part(c)
+        pair = _series(pair, next)
+        occurrence = _both(occurrence, p)
     end
-    return PhaseType(pair...)
+    pt = PhaseType(pair...)
+    occurrence === nothing && return pt
+    return _thinned(_as_ctmc(pt), occurrence)
 end
+
+# The same chain as a `CTMC`: with an absorbing state for the event, and a
+# `:noevent` sink when a step is thinned.
+lower(d::Sequential, ::Type{CTMC}) = _as_ctmc(lower(d))
+
+# One step as its delay given that it happens, and the probability that it
+# happens (`nothing` for a step that always does). A thinned step lowers to a
+# chain with a `:noevent` sink; its delay is the chain without the sink.
+function _sequence_part(c)
+    l = lower(c)
+    if l isa CTMC && state_index(l, :noevent) !== nothing
+        pt, p = _split_noevent(l)
+        return _pair(pt), p
+    end
+    return _pair(_phasetype(l)), nothing
+end
+
+_both(::Nothing, ::Nothing) = nothing
+_both(a, ::Nothing) = a
+_both(::Nothing, b) = b
+_both(a, b) = a * b
 
 function _series((αa, Sa), (αb, Sb))
     ka, kb = length(αa), length(αb)
@@ -123,15 +223,114 @@ function _series((αa, Sa), (αb, Sb))
     α = vcat(Vector{T}(αa), zeros(T, kb))
     S = zeros(T, ka + kb, ka + kb)
     S[1:ka, 1:ka] .= Sa
-    # a's exit feeds the start of b (the outer product of the exit rates and αb).
+    # a's exit feeds the start of b (the outer product of the exit rates and
+    # αb).
     S[1:ka, (ka + 1):end] .= sa .* reshape(αb, 1, kb)
     S[(ka + 1):end, (ka + 1):end] .= Sb
     return (α, S)
 end
 
+# --- Labelled outcomes: a CTMC with one absorbing state per cause -----------
+
+# `lower(d)` merges every cause of a `Compete` or `Resolve` into one
+# absorbing state, so which cause fired is lost. Lowering to a `CTMC` keeps
+# one absorbing state per cause, named after it, so
+# `absorption_probability(m, :cause)` reads the answer off by name.
+
+@doc raw"""
+    lower(d::Compete, ::Type{CTMC})
+
+Lower a race between causes to a `CTMC` with one absorbing state per cause.
+
+The transient states are the joint phases of all the causes, and the first
+cause to exit decides which absorbing state the chain ends in.
+Absorbing states are named after the causes.
+"""
+function lower(d::Compete, ::Type{CTMC})
+    names = collect(component_names(d))
+    pairs = map(_canonical, d.delays)
+    ks = map(p -> length(first(p)), pairs)
+    m = length(pairs)
+    T = _promoted(map(_pair_eltype, pairs)...)
+    joint = vec(collect(Iterators.product(map(k -> 1:k, ks)...)))
+    row = Dict(idx => r for (r, idx) in enumerate(joint))
+    nt = length(joint)
+    n = nt + m
+    Q = zeros(T, n, n)
+    init = zeros(T, n)
+    for (r, idx) in enumerate(joint)
+        init[r] = prod(pairs[c][1][idx[c]] for c in 1:m)
+        for c in 1:m
+            S = pairs[c][2]
+            i = idx[c]
+            for jp in 1:ks[c]
+                jp == i && continue
+                S[i, jp] > 0 || continue
+                moved = Base.setindex(idx, jp, c)
+                Q[r, row[moved]] += S[i, jp]
+            end
+            Q[r, nt + c] += _exit(S)[i]
+        end
+        Q[r, r] = -sum(Q[r, :])
+    end
+    states = (
+        [Symbol("p", join(idx, "_")) for idx in joint]...,
+        Symbol.(names)...,
+    )
+    return CTMC(states, Q, init)
+end
+
+@doc raw"""
+    lower(d::Resolve, ::Type{CTMC})
+
+Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per
+outcome.
+
+The chain starts in outcome `k`'s phases with probability `branch_probs[k]`,
+and ends in the absorbing state named after that outcome.
+A no-event outcome starts, and stays, in its absorbing state.
+"""
+function lower(d::Resolve, ::Type{CTMC})
+    names = collect(component_names(d))
+    weights = collect(float.(d.branch_probs))
+    pairs = [x isa NoEvent ? nothing : _canonical(x) for x in d.delays]
+    m = length(pairs)
+    pair_types = map(p -> p === nothing ? Float64 : _pair_eltype(p), pairs)
+    T = _promoted(typeof(first(weights)), pair_types...)
+    ks = [p === nothing ? 0 : length(first(p)) for p in pairs]
+    offsets = cumsum([0; ks])
+    nt = last(offsets)
+    n = nt + m
+    Q = zeros(T, n, n)
+    init = zeros(T, n)
+    for c in 1:m
+        if pairs[c] === nothing
+            init[nt + c] = weights[c]
+            continue
+        end
+        α, S = pairs[c]
+        ex = _exit(S)
+        for i in 1:ks[c]
+            r = offsets[c] + i
+            init[r] = weights[c] * α[i]
+            for jp in 1:ks[c]
+                jp == i && continue
+                S[i, jp] > 0 && (Q[r, offsets[c] + jp] += S[i, jp])
+            end
+            Q[r, nt + c] += ex[i]
+            Q[r, r] = -sum(Q[r, :])
+        end
+    end
+    states = (
+        [Symbol(names[c], "_", i) for c in 1:m for i in 1:ks[c]]...,
+        Symbol.(names)...,
+    )
+    return CTMC(states, Q, init)
+end
+
 # --- Resolve: hyper-phase-type mixture --------------------------------------
 
-"""
+@doc raw"""
     lower(d::Resolve)
 
 Lower a fixed-probability one_of node to the hyper-phase-type that mixes the
@@ -141,9 +340,9 @@ probability.
 function lower(d::Resolve)
     any(x -> x isa NoEvent, d.delays) && throw(
         ArgumentError(
-            "a Resolve with a no-event branch is defective (it places mass at no " *
-                "event) and has no phase-type lowering; its initial distribution " *
-                "cannot sum to one"
+            "a Resolve with a no-event branch is defective (it places " *
+                "mass at no event) and has no phase-type lowering; its " *
+                "initial distribution cannot sum to one"
         )
     )
     weights = collect(float.(d.branch_probs))
@@ -165,7 +364,7 @@ end
 
 # --- Compete: competing-risks minimum ---------------------------------------
 
-"""
+@doc raw"""
     lower(d::Compete)
 
 Lower a racing-hazard one_of node to the competing-risks phase-type. The
@@ -202,7 +401,7 @@ end
 
 # --- Shared: transparent tie ------------------------------------------------
 
-"""
+@doc raw"""
     lower(d::Shared)
 
 Lower a shared-parameter leaf by lowering its wrapped distribution. The tie is a
@@ -212,7 +411,7 @@ lower(d::Shared) = lower(d.dist)
 
 # --- Parallel: independent joint CTMC ---------------------------------------
 
-"""
+@doc raw"""
     lower(d::Parallel)
 
 Lower independent branches to the joint continuous-time Markov chain whose
@@ -226,7 +425,7 @@ end
 
 # --- Choose: selector-switched block-diagonal CTMC --------------------------
 
-"""
+@doc raw"""
     lower(d::Choose)
 
 Lower a selector switch to the block-diagonal continuous-time Markov chain that
@@ -260,7 +459,7 @@ function _kron_sum_ctmc(blocks)
     for (nb, Gb) in Base.tail(blocks)
         names, G = _kron_sum((names, G), (nb, Gb))
     end
-    return CTMC(Tuple(names), G)
+    return CTMC(Tuple(names), G, nothing)
 end
 
 function _kron_sum((na, Ga), (nb, Gb))
@@ -293,7 +492,7 @@ function _blockdiag_ctmc(blocks)
         G[(offset + 1):(offset + k), (offset + 1):(offset + k)] .= Gb
         offset += k
     end
-    return CTMC(Tuple(names), G)
+    return CTMC(Tuple(names), G, nothing)
 end
 
 # --- small Base-only array helpers ------------------------------------------

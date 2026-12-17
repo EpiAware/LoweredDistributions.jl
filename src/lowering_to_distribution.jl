@@ -1,0 +1,271 @@
+# The return path: a lowering back to a `Distributions.Distribution`.
+#
+# `lower` is many-to-one. It keeps a delay's mean and squared coefficient of
+# variation and discards everything else, including which family the delay came
+# from, so the family cannot be recovered from a lowering alone. Two verbs would
+# be one too many for that: the single `lowering_to_distribution` recovers the
+# lowering's own law exactly, and naming a target family as a second argument is
+# the explicit request to project onto it.
+
+@doc """
+A phase-type law as a `Distributions.Distribution`.
+
+Wraps a [`PhaseType`](@ref)'s `(α, S)` so a lowering can be sampled and
+evaluated directly. The density is `α' exp(S t) s`, where `s = -S 1` collects
+the per-phase exit rates, and the survival is `α' exp(S t) 1`.
+
+Returned by [`lowering_to_distribution`](@ref) whenever the lowering's law has
+no named `Distributions.jl` family. A homogeneous chain comes back as a `Gamma`
+and a single phase as an `Exponential` instead, since those names are exact.
+
+# Fields
+
+  - `pt`: the [`PhaseType`](@ref) of the delay given that the event occurs.
+  - `occurrence`: the probability that the event occurs. Below one the law is
+    defective: `cdf(d, Inf)` is `occurrence`, `rand` returns `missing` with the
+    remaining probability, and `mean` and `var` are conditional on occurrence.
+
+# See also
+
+  - [`lowering_to_distribution`](@ref): the verb that returns this.
+"""
+struct PhaseTypeDist{P <: PhaseType, T <: Real} <:
+    ContinuousUnivariateDistribution
+    "The phase-type representation of the delay, given that the event occurs."
+    pt::P
+    "The probability that the event occurs at all; below one for a " *
+        "defective law."
+    occurrence::T
+
+    function PhaseTypeDist(
+            pt::P, occurrence::T
+        ) where {P <: PhaseType, T <: Real}
+        0 < occurrence <= 1 || throw(
+            ArgumentError(
+                "the occurrence probability must be in (0, 1]; got $occurrence"
+            )
+        )
+        return new{P, T}(pt, occurrence)
+    end
+end
+
+# A law that certainly occurs: the phase type with no defective mass.
+_certain(pt::PhaseType) = PhaseTypeDist(pt, one(eltype(pt.α)))
+
+Base.minimum(::PhaseTypeDist) = 0.0
+Base.maximum(::PhaseTypeDist) = Inf
+Distributions.insupport(::PhaseTypeDist, x::Real) = x >= 0
+
+function Base.show(io::IO, d::PhaseTypeDist)
+    print(io, "PhaseTypeDist(", length(d.pt.α), " phases)")
+    return nothing
+end
+
+# The per-phase exit rates: each row's shortfall against its own diagonal.
+_exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
+
+function Distributions.pdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return zero(float(t))
+    E = _matrix_exp(d.pt.S .* t)
+    return d.occurrence * sum(d.pt.α .* (E * _exit_rates(d.pt)))
+end
+
+# Taken in log space so the right tail, where the density underflows, stays
+# finite.
+function Distributions.logpdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return oftype(float(t), -Inf)
+    E, logscale = _matrix_exp_scaled(d.pt.S .* t)
+    dens = sum(d.pt.α .* (E * _exit_rates(d.pt)))
+    return log(d.occurrence) + log(dens) + logscale
+end
+
+function Distributions.ccdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return one(float(t))
+    surv = d.pt.α .* _matrix_exp(d.pt.S .* t)
+    return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
+end
+
+# `1 - ccdf` would lose the left tail. For a short time the cdf is the series
+# `Σ t^(k+1) / (k+1)! α' S^k s` in the exit rates `s`, whose terms are built
+# from matrix-vector products and keep structural zeros exact, so a multi-phase
+# law keeps its relative precision where `-(exp(S t) - I)` would cancel to the
+# rounding error of its largest term. Otherwise the cdf sums `-(exp(S t) - I)`.
+function Distributions.cdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return zero(float(t))
+    pt = d.pt
+    nrm = maximum(sum(abs, pt.S; dims = 2))
+    value = if nrm * t <= 1
+        _phase_cdf_series(pt, t)
+    else
+        -sum(pt.α .* _matrix_expm1(pt.S .* t))
+    end
+    return d.occurrence * value
+end
+
+function _phase_cdf_series(pt::PhaseType, t::Real)
+    w = _exit_rates(pt)
+    T = promote_type(eltype(w), eltype(pt.α), typeof(float(t)))
+    weight = T(t)
+    total = zero(T)
+    for k in 0:60
+        term = sum(pt.α .* w) * weight
+        total += term
+        total != 0 && abs(term) <= eps(T) * abs(total) && k > 2 && break
+        w = pt.S * w
+        weight = weight * t / (k + 2)
+    end
+    return total
+end
+
+# Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
+# `m2 = 2 α' (-S)^-2 1`. The dense solve is confined here — the named-family
+# branches of `lowering_to_distribution` never reach it.
+function _phase_moments(pt::PhaseType)
+    N = -pt.S
+    ones_v = ones(eltype(pt.S), length(pt.α))
+    m1v = _solve(N, ones_v)
+    m1 = sum(pt.α .* m1v)
+    m2 = 2 * sum(pt.α .* _solve(N, m1v))
+    return m1, m2 - m1^2
+end
+
+Statistics.mean(d::PhaseTypeDist) = first(_phase_moments(d.pt))
+Statistics.var(d::PhaseTypeDist) = last(_phase_moments(d.pt))
+
+# Sample by walking the phases: draw a start from `α`, hold an exponential time
+# in each phase, and jump until the exit competes successfully.
+function Base.rand(rng::AbstractRNG, d::PhaseTypeDist)
+    rand(rng) < d.occurrence || return missing
+    pt = d.pt
+    k = length(pt.α)
+    phase = rand(rng, Distributions.Categorical(collect(pt.α ./ sum(pt.α))))
+    total = 0.0
+    while true
+        rate = -pt.S[phase, phase]
+        rate > 0 || return total
+        total += randexp(rng) / rate
+        weights = [i == phase ? 0.0 : max(pt.S[phase, i], 0.0) for i in 1:k]
+        moved = sum(weights)
+        rand(rng) * rate >= moved && return total
+        phase = rand(rng, Distributions.Categorical(weights ./ moved))
+    end
+    return
+end
+
+@doc """
+    lowering_to_distribution(l)
+    lowering_to_distribution(l, ::Type{F})
+
+Map a lowering back to a `Distributions.Distribution`.
+
+The one-argument form returns the lowering's own law, exactly. A homogeneous
+[`ErlangChain`](@ref) is a `Gamma`, a single phase an `Exponential`, and
+anything else a [`PhaseTypeDist`](@ref), whose density is closed form.
+
+The two-argument form projects onto the named family `F` by matching the first
+two moments. This is the only way back to the family a delay started as:
+[`lower`](@ref) keeps a delay's mean and squared coefficient of variation and
+nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
+the same chain and the family cannot be read back from it.
+
+!!! note "The round trip is not the identity"
+    `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
+    the recovered variance sits on the `1 / k` grid while the mean stays exact.
+    `lowering_to_distribution(lower(d), F) == d` does not hold in general.
+    For a positive-support two-moment family (`Gamma`, `LogNormal`),
+    `lower(lowering_to_distribution(lower(d), F))` is the same chain as
+    `lower(d)` up to floating point.
+
+# Arguments
+
+  - `l`: the lowering to read back.
+  - `F`: a distribution family to project onto. `Exponential`, `Gamma`,
+    `LogNormal` and `Normal` invert their moments in closed form; another
+    family throws an `ArgumentError`.
+
+# Examples
+
+```jldoctest
+julia> using LoweredDistributions, Distributions
+
+julia> using LoweredDistributions: lowering_to_distribution
+
+julia> d = lowering_to_distribution(lower(Gamma(3.0, 1.5)));
+
+julia> d isa Gamma
+true
+
+julia> lowering_to_distribution(lower(Exponential(2.0))) isa Exponential
+true
+
+julia> lowering_to_distribution(lower(Gamma(0.5, 1.0))) isa LoweredDistributions.PhaseTypeDist
+true
+
+julia> lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal) isa LogNormal
+true
+```
+
+# See also
+
+  - [`lower`](@ref): the forward direction this reads back.
+  - [`PhaseTypeDist`](@ref): the return type when the law has no family name.
+"""
+function lowering_to_distribution end
+
+# A chain whose stages all share one rate is exactly Gamma(total, 1 / rate).
+function lowering_to_distribution(e::ErlangChain)
+    rates = [s.rate for s in e.stages]
+    k = sum(s.stages for s in e.stages)
+    allequal(rates) || return _certain(PhaseType(e))
+    return k == 1 ? Exponential(inv(first(rates))) :
+        Gamma(k, inv(first(rates)))
+end
+
+function lowering_to_distribution(c::Coxian)
+    length(c.rates) == 1 && return Exponential(inv(first(c.rates)))
+    return _certain(PhaseType(c))
+end
+
+function lowering_to_distribution(p::PhaseType)
+    length(p.α) == 1 && return Exponential(inv(-only(p.S)))
+    return _certain(p)
+end
+
+function lowering_to_distribution(m::CTMC)
+    sink = state_index(m, :noevent)
+    sink === nothing && return lowering_to_distribution(PhaseType(m))
+    pt, occurrence = _split_noevent(m)
+    occurrence ≈ 1 && return lowering_to_distribution(pt)
+    return PhaseTypeDist(pt, occurrence)
+end
+
+function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where
+    {F <: Distribution}
+    d = lowering_to_distribution(l)
+    return _from_moments(F, mean(d), var(d))
+end
+
+@doc """
+    _from_moments(::Type{F}, m, v)
+
+Return the member of family `F` with mean `m` and variance `v`.
+
+Closed form for the families whose two moments identify them uniquely.
+"""
+function _from_moments(::Type{F}, m, v) where {F <: Distribution}
+    throw(
+        ArgumentError(
+            "no closed-form moment inversion for $F; use Exponential, Gamma, " *
+                "LogNormal or Normal"
+        )
+    )
+end
+
+_from_moments(::Type{Exponential}, m, _) = Exponential(m)
+_from_moments(::Type{Gamma}, m, v) = Gamma(m^2 / v, v / m)
+_from_moments(::Type{Normal}, m, v) = Normal(m, sqrt(v))
+
+function _from_moments(::Type{LogNormal}, m, v)
+    σ² = log1p(v / m^2)
+    return LogNormal(log(m) - σ² / 2, sqrt(σ²))
+end

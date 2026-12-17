@@ -1,5 +1,6 @@
 @testitem "lower(::Exponential) is a degenerate two-state CTMC" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: transition_probability
 
     d = Exponential(2.0)
     m = lower(d)
@@ -13,6 +14,7 @@ end
 
 @testitem "lower(::Gamma) picks ErlangChain for c² ≤ 1" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     m = lower(Gamma(3.0, 1.5))
     @test m isa ErlangChain
@@ -23,18 +25,59 @@ end
     @test m2 isa ErlangChain
 end
 
-@testitem "lower(::Gamma) picks phase_type for c² > 1" begin
+@testitem "lower(::Gamma) fits a hyperexponential for c² > 1" begin
     using LoweredDistributions, Distributions
 
     d = Gamma(0.5, 1.0)                   # scv = 2 > 1
     m = lower(d)
-    p = phase_type(d)
+    p = lower(d)
     @test m isa PhaseType
     @test m.α == p.α
     @test m.S == p.S
 end
 
-@testitem "lower falls back to phase_type for a general Distribution" begin
+@testitem "lower(::Truncated) refuses rather than dying inside mean" begin
+    using LoweredDistributions, Distributions
+
+    # Lower used to die inside Statistics.mean's generic iterable fallback with
+    # a MethodError naming `iterate`, which told a caller nothing. Truncation
+    # has no dynamical-systems image (it conditions on the event, a change of
+    # measure over the whole path), so both adaptive and canonical lower refuse
+    # explicitly instead — including families where Truncated defines moments.
+    @test_throws ArgumentError lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
+    @test_throws ArgumentError lower(
+        truncated(Exponential(2.0); lower = 0.5, upper = 5.0)
+    )
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType
+    )
+    @test_throws ArgumentError lower(
+        truncated(Normal(5.0, 1.0); lower = 0.0, upper = 10.0), PhaseType
+    )
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3
+    )
+    @test_throws ArgumentError lower(truncated(Exponential(2.0); upper = 5.0))
+end
+
+@testitem "lower guards against a distribution with no mean method" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
+
+    # A minimal Distribution with no `mean`/`var` method: without the guard,
+    # moment fitting falls through to Statistics' generic iterable `mean`/`var`,
+    # which fails inside `iterate` rather than naming the real reason.
+    struct _NoMomentsDist <: ContinuousUnivariateDistribution end
+    # The error names the fix for a wrapper such as interval censoring.
+    @test_throws "underlying delay" lower(_NoMomentsDist())
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType)
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType; phases = 3)
+    @test_throws ArgumentError compartment_stages(
+        _NoMomentsDist(); moment_match = true
+    )
+end
+
+@testitem "lower falls back to the moment fit for a general Distribution" begin
     using LoweredDistributions, Distributions
     import LoweredDistributions: AbstractChainTrick
 
@@ -102,14 +145,16 @@ end
 
     # The AD suite differentiates this on every backend; this main-suite guard
     # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff,
-    # which the concrete-Float64 ChainStage rate used to block outright (issue
-    # #73). The gradient must agree with the type-stable canonical lowering.
+    # which the concrete-Float64 ChainStage rate used to block outright. The
+    # gradient must agree with the type-stable canonical lowering.
     # The package's matrix exponential (AD-friendly, unlike Base `exp` on a
-    # dual-valued matrix) gives the phase-type survival P(T > t) = sum(α'e^{St}).
+    # dual-valued matrix) gives the phase-type survival P(T > t) =
+    # sum(α'e^{St}).
     _mexp = LoweredDistributions._matrix_exp
     survival(pt, t) = sum(transpose(pt.α) * _mexp(pt.S .* t))
     adaptive(shape) = θ -> survival(PhaseType(lower(Gamma(shape, exp(θ)))), 5.0)
-    canonical(shape) = θ -> survival(lower(Gamma(shape, exp(θ)), PhaseType), 5.0)
+    canonical(shape) =
+        θ -> survival(lower(Gamma(shape, exp(θ)), PhaseType), 5.0)
 
     # Integer shape (exact Erlang) and non-integer shape (moment-matched, still
     # c² ≤ 1); the literal shape fixes the structure so lower(d) folds concrete.
@@ -143,7 +188,9 @@ end
     @test size(tight.S) == (100, 100)
 
     # ... and rejected when the cap is set below what the fit needs.
-    @test_throws ArgumentError lower(Normal(5.0, 0.5), PhaseType; max_phases = 50)
+    @test_throws ArgumentError lower(
+        Normal(5.0, 0.5), PhaseType; max_phases = 50
+    )
 
     # The over-dispersed branch is always two phases, so the cap never bites.
     @test length(lower(Gamma(0.5, 1.0), PhaseType; max_phases = 1).α) == 2
@@ -163,6 +210,7 @@ end
 
 @testitem "a canonically-lowered PhaseType feeds the backends" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     # The point of the canonical form is that it is still a lowering: it must
     # drive the backend extensions exactly as the adaptive one does. The ODE's
