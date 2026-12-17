@@ -539,7 +539,7 @@ sum(sol.u[end])
 ## `linear_chain_reactions`
 
     linear_chain_reactions(chain::AbstractChainTrick, from, to; prefix = :stage)
-    linear_chain_reactions(dist::Distribution, from, to; kwargs...)
+    linear_chain_reactions(dist, from, to; kwargs...)
 
 Build the Catalyst reactions threading `from`, through one species per phase of
 `chain` (or `lower(dist)`), to `to`.
@@ -589,10 +589,11 @@ length(built.species)
 
 ## `lower`
 
-    lower(dist::Distribution)
+    lower(dist)
 
-Lower a `Distribution` to a backend-agnostic dynamical-systems representation
-(an [`AbstractLowering`](@ref)).
+Lower a `Distribution` (or any distribution-shaped object defining
+`Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems
+representation (an [`AbstractLowering`](@ref)).
 
   - `Exponential` lowers to a two-state degenerate [`CTMC`](@ref) (`on ->
     absorbed` at the exponential's rate) — the trivial case of the CTMC fast
@@ -673,7 +674,7 @@ true
 
   - [`lower`](@ref): the general dispatch this refusal specialises.
 
-    lower(dist::Distribution, ::Type{PhaseType}; max_phases = 1_000)
+    lower(dist, ::Type{PhaseType}; phases = nothing, max_phases = 1_000)
 
 Lower `dist` to the canonical [`PhaseType`](@ref) `(α, S)` form, whatever its
 dispersion — the type-stable lowering, and the one to differentiate through.
@@ -1025,7 +1026,7 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
 ## `reaction_system`
 
     reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
-    reaction_system(dist::Distribution, from, to; kwargs...)
+    reaction_system(dist, from, to; kwargs...)
 
 Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the
 `from` and `to` species — [`linear_chain_reactions`](@ref) wrapped into a
