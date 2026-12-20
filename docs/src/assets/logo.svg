@@ -12,7 +12,7 @@
 
   <!-- Continuous delay distribution at the top -->
   <path d="M 94,174 H 306" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
-  <path d="M 96,174 C 122,174 138,108 172,108 C 208,108 238,174 304,174 Z" fill="#8b5cf6" fill-opacity="0.14"/>
+  <path d="M 96,174 C 122,174 138,108 172,108 C 208,108 238,174 304,174 Z" fill="#8b5cf6" fill-opacity="0.26"/>
   <path d="M 96,174 C 122,174 138,108 172,108 C 208,108 238,174 304,174" fill="none" stroke="#8b5cf6" stroke-width="4.5" stroke-linecap="round"/>
 
   <!-- Vertical dashed lowering guides from the continuous curve to the discrete stages -->
@@ -35,9 +35,9 @@
 
   <!-- Three lowered discrete compartment stages -->
   <g stroke-width="4" stroke-linejoin="round">
-    <rect x="96" y="216" width="52" height="52" rx="10" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6"/>
-    <rect x="174" y="216" width="52" height="52" rx="10" fill="#0ea5e9" fill-opacity="0.16" stroke="#0ea5e9"/>
-    <rect x="252" y="216" width="52" height="52" rx="10" fill="#10b981" fill-opacity="0.16" stroke="#10b981"/>
+    <rect x="96" y="216" width="52" height="52" rx="10" fill="#8b5cf6" fill-opacity="0.28" stroke="#8b5cf6"/>
+    <rect x="174" y="216" width="52" height="52" rx="10" fill="#0ea5e9" fill-opacity="0.28" stroke="#0ea5e9"/>
+    <rect x="252" y="216" width="52" height="52" rx="10" fill="#10b981" fill-opacity="0.28" stroke="#10b981"/>
   </g>
   <g>
     <circle cx="122" cy="242" r="7" fill="#8b5cf6"/>
