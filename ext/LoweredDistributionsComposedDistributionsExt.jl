@@ -42,10 +42,12 @@ module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
     Shared, NoEvent, Uncertain, Varying, component_names, node_children
+import ComposedDistributions: flat_dimension, reconstruct
 import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
-    CTMC, state_index, _as_ctmc, _thinned, _split_noevent
+    CTMC, PhaseTypeDist, state_index, _as_ctmc, _thinned, _split_noevent,
+    _flat, _unflatten
 
 # --- Canonical (α, S) view of a lowered component ---------------------------
 
@@ -510,5 +512,19 @@ function _blockdiag(T::Type, mats)
     end
     return out
 end
+
+# --- The flat parameter vector of a lowered object --------------------------
+
+# A lowered object is fittable through the same two functions as a composed
+# tree: `flat_dimension` is the length of its flat parameter vector and
+# `reconstruct` rebuilds it from one.
+# The flat order is the rates for an `ErlangChain`, a `Coxian` and a `CTMC`,
+# `[α; vec(S)]` for a `PhaseType`, `[rates; multipliers]` for a
+# `PiecewiseCTMC`, and that of the phase type for a `PhaseTypeDist`.
+const _Flat = Union{AbstractLowering, PhaseTypeDist}
+
+flat_dimension(l::_Flat) = length(_flat(l))
+
+reconstruct(l::_Flat, x::AbstractVector) = _unflatten(l, x)
 
 end # module LoweredDistributionsComposedDistributionsExt

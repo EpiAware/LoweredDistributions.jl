@@ -64,11 +64,14 @@ p2 = with_parameters(p, (; α = p.α, S = 2 .* p.S))   # same 5 phases, new rate
 with_parameters(p2, parameters(p2)) == p2            # the round trip
 
 md"""
-`with_parameters` takes a flat `AbstractVector` too — the form a sampler actually
-carries a proposal in, and the one whose `eltype` an AD dual flows through:
+ComposedDistributions' `reconstruct` rebuilds the same object from a flat
+vector — the form a sampler actually carries a proposal in, and the one whose
+`eltype` an AD dual flows through:
 """
 
-with_parameters(p, vcat(p.α, vec(p.S))) == p
+using ComposedDistributions: reconstruct
+
+reconstruct(p, vcat(p.α, vec(p.S))) == p
 
 md"""
 Inside a fitting loop this is the whole difference: `lower` runs once,
