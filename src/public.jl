@@ -9,9 +9,8 @@
 public AbstractLowering, AbstractChainTrick
 
 # The refit verbs. Not exported: `parameters` clashes with
-# ModelingToolkitBase's, and ComposedDistributions made the same call for its
-# own `update`. Callers qualify.
-public update, parameters
+# ModelingToolkitBase's. Callers qualify.
+public with_parameters, parameters
 
 # The accessors, solvers and backend bridges. Not exported: each is a short,
 # generic name (`final_size`, `ctmc`, `ode_problem`) that can clash on `using`

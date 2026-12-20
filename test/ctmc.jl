@@ -183,10 +183,11 @@ end
     @test_throws ArgumentError CTMC((:a, :b), Q, [1.0])
     @test CTMC((:a, :b), Q, [0.5, 0.5]).init == [0.5, 0.5]
 
-    # It is part of the model: equality, update and the backends see it.
+    # It is part of the model: equality, `with_parameters` and the backends see
+    # it.
     @test m != ctmc(:a => (:b => 1.0), :c => (:b => 2.0))
     params = LoweredDistributions.parameters(m)
-    @test LoweredDistributions.update(m, params).init == m.init
+    @test LoweredDistributions.with_parameters(m, params).init == m.init
     prob = ode_problem(m, (0.0, 1.0))
     @test prob.u0 == [0.25, 0.0, 0.75]
     @test ode_problem(plain, (0.0, 1.0)).u0 == [1.0, 0.0]

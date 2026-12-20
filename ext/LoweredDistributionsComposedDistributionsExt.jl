@@ -108,7 +108,7 @@ Refuse to lower a leaf whose parameters are distributions.
 
 Lowering would use the template's parameter values and ignore the
 distributions, which is the wrong model.
-Collapse the leaf with `update` and lower the concrete delay instead.
+Collapse the leaf with `with_parameters` and lower the concrete delay instead.
 """
 function lower(d::Uncertain)
     throw(
@@ -117,7 +117,7 @@ function lower(d::Uncertain)
                 "distributions, " *
                 "and lowering would silently use the template values. " *
                 "Collapse it " *
-                "with `update` and lower the concrete delay."
+                "with `with_parameters` and lower the concrete delay."
         )
     )
 end

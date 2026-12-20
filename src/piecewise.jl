@@ -166,11 +166,12 @@ function parameters(m::PiecewiseCTMC)
     return (; rates = parameters(m.chain).rates, multipliers = m.multipliers)
 end
 
-function update(m::PiecewiseCTMC, nt::NamedTuple)
-    return PiecewiseCTMC(update(m.chain, nt.rates), m.breaks, nt.multipliers)
+function with_parameters(m::PiecewiseCTMC, nt::NamedTuple)
+    chain = with_parameters(m.chain, nt.rates)
+    return PiecewiseCTMC(chain, m.breaks, nt.multipliers)
 end
 
-function update(m::PiecewiseCTMC, x::AbstractVector)
+function with_parameters(m::PiecewiseCTMC, x::AbstractVector)
     r = length(parameters(m.chain).rates)
     length(x) == r + length(m.multipliers) || throw(
         ArgumentError(
@@ -179,5 +180,6 @@ function update(m::PiecewiseCTMC, x::AbstractVector)
                 "got $(length(x))"
         )
     )
-    return PiecewiseCTMC(update(m.chain, x[1:r]), m.breaks, x[(r + 1):end])
+    chain = with_parameters(m.chain, x[1:r])
+    return PiecewiseCTMC(chain, m.breaks, x[(r + 1):end])
 end
