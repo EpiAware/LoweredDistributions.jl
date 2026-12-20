@@ -49,7 +49,10 @@ end
 
 absorption_time(jsol)
 
-# Each path is a piecewise-constant hop between states, so a handful of them plotted as step trajectories shows the individual, stochastic realisations this backend draws — several individuals jumping through the chain at different times, each absorbing on its own schedule.
+# Each path is a piecewise-constant hop between states.
+# A handful of them plotted as step trajectories shows the stochastic realisations this backend draws.
+# Several individuals jump through the chain at different times.
+# Each absorbs on its own schedule.
 
 Random.seed!(20_260_701)
 function path_df(p)
