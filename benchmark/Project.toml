@@ -20,8 +20,8 @@ SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
-ComposedDistributions = {rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
-ConvolvedDistributions = {rev = "d16ce0c96f24c3f8162881323aa5163a03ee697b", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+ComposedDistributions = {rev = "59acf0071e2d4c7364917d9c2873b8510e65f192", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
+ConvolvedDistributions = {rev = "ed3383cc98b91a8202e4f06fc4e012af143e13c9", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "de87151529e387162db59f7c0ad2455ba0dcc9a6", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LoweredDistributions = {path = ".."}
