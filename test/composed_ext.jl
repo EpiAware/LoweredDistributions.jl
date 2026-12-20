@@ -130,6 +130,7 @@ end
 end
 
 @testitem "Composed extension: Compete lowers to a CTMC with one outcome per cause" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions
     using LoweredDistributions: absorption_probability
     using ComposedDistributions: compete
@@ -149,7 +150,7 @@ end
     for t in (0.3, 1.0, 3.0)
         total = absorption_probability(m, :fast, t) +
             absorption_probability(m, :slow, t)
-        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        E = EpiAwareADTools.matrix_exp(pt.S .* t)
         @test total ≈ 1 - sum(transpose(pt.α) * E)
     end
 
@@ -166,6 +167,7 @@ end
 end
 
 @testitem "Composed extension: Resolve lowers to a CTMC with one outcome per branch" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions
     using LoweredDistributions: absorption_probability
     using ComposedDistributions: resolve
@@ -183,7 +185,7 @@ end
     for t in (0.5, 2.0)
         total = absorption_probability(m, :ok, t) +
             absorption_probability(m, :bad, t)
-        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        E = EpiAwareADTools.matrix_exp(pt.S .* t)
         @test total ≈ 1 - sum(transpose(pt.α) * E)
     end
 end

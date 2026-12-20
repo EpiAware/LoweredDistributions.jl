@@ -100,7 +100,7 @@ function transition_probability(m::PiecewiseCTMC, t::Real)
         upper = k <= length(m.breaks) ? min(T(m.breaks[k]), T(t)) : T(t)
         if upper > lower
             step = m.multipliers[k] * (upper - lower)
-            P = P * _matrix_exp(m.chain.Q .* step)
+            P = P * matrix_exp(m.chain.Q .* step)
             lower = upper
         end
         lower >= t && break

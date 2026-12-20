@@ -97,21 +97,21 @@ end
 
 function Distributions.pdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
-    return sum(d.α .* (_matrix_exp(d.S .* t) * d.v)) / d.norm
+    return sum(d.α .* (matrix_exp(d.S .* t) * d.v)) / d.norm
 end
 
 function Distributions.logpdf(d::MatrixExponential, t::Real)
     t < 0 && return oftype(float(t), -Inf)
-    E, logscale = _matrix_exp_scaled(d.S .* t)
+    E, logscale = matrix_exp_scaled(d.S .* t)
     dens = sum(d.α .* (E * d.v))
     return log(dens) + logscale - log(d.norm)
 end
 
-# `exp(S t) - I` is formed by `_matrix_expm1`, which keeps the left tail
+# `exp(S t) - I` is formed by `matrix_expm1`, which keeps the left tail
 # accurate. `S^-1` commutes with `exp(S t)`, so it is applied to `v` first.
 function Distributions.cdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
-    return sum(d.α .* (_matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
+    return sum(d.α .* (matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
 end
 
 function Distributions.ccdf(d::MatrixExponential, t::Real)

@@ -81,6 +81,7 @@ using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
 using LoweredDistributions: with_parameters, parameters  # public, not exported
+using EpiAwareADTools: EpiAwareADTools
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: ode_problem
@@ -327,7 +328,7 @@ _piecewise_me_var(θ) = var(_piecewise_matrix_exponential(θ))
 # the separate "AD through an OrdinaryDiffEq solve" limitation the two
 # ode_survival scenarios above carry.
 function _pt_survival(pt, t)
-    return sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+    return sum(transpose(pt.α) * EpiAwareADTools.matrix_exp(pt.S .* t))
 end
 
 # The adaptive dispatch on the over-dispersed (c² > 1) branch, via one-argument
