@@ -247,8 +247,9 @@ end
 
 # The chain seen from calendar time `s`: the changes at or before `s` are in
 # the past, so they are dropped, and the chain starts from the multiplier in
-# force at `s`. A change at `s` itself is already in force. The constructor
-# stays strict about non-positive breaks; this is the one step that removes them.
+# force at `s`. A change at `s` itself is already in force.
+# The constructor stays strict about non-positive breaks.
+# This is the one step that removes them.
 function shift_effect(m::PiecewiseCTMC, s::Real)
     s >= 0 || throw(
         ArgumentError(
