@@ -69,7 +69,7 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf
+using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, var
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
@@ -99,6 +99,8 @@ const COXIAN_PHASE_TYPE_DIST_LOGPDF =
 const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
 const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
 const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
+const PIECEWISE_ME_MEAN = "MatrixExponential (piecewise) mean gradient"
+const PIECEWISE_ME_VAR = "MatrixExponential (piecewise) variance gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -307,6 +309,8 @@ function _piecewise_matrix_exponential(θ)
 end
 _piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
 _piecewise_me_logpdf(θ) = logpdf(_piecewise_matrix_exponential(θ), 2.3)
+_piecewise_me_mean(θ) = mean(_piecewise_matrix_exponential(θ))
+_piecewise_me_var(θ) = var(_piecewise_matrix_exponential(θ))
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
 # canonical (α, S) with the package's own matrix exponential. No ODE solver is
@@ -578,6 +582,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     for (nm, fn) in (
             (PIECEWISE_ME_CDF, _piecewise_me_cdf),
             (PIECEWISE_ME_LOGPDF, _piecewise_me_logpdf),
+            (PIECEWISE_ME_MEAN, _piecewise_me_mean),
+            (PIECEWISE_ME_VAR, _piecewise_me_var),
         )
         push!(
             out,
