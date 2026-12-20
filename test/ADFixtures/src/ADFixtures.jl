@@ -80,7 +80,7 @@ using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
-using LoweredDistributions: update, parameters  # public, not exported
+using LoweredDistributions: with_parameters, parameters  # public, not exported
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: ode_problem
@@ -130,10 +130,13 @@ const FIXED_K_ERLANG =
     "lower(dist, PhaseType; phases) fixed-count survival gradient"
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
-const UPDATE_ERLANG = "update(ErlangChain, rates) survival gradient"
-const UPDATE_COXIAN = "update(Coxian, rates) survival gradient"
-const UPDATE_PHASE_TYPE = "update(PhaseType, [α; vec(S)]) survival gradient"
-const UPDATE_CTMC = "update(CTMC, rates) transition gradient"
+const WITH_PARAMETERS_ERLANG =
+    "with_parameters(ErlangChain, rates) survival gradient"
+const WITH_PARAMETERS_COXIAN =
+    "with_parameters(Coxian, rates) survival gradient"
+const WITH_PARAMETERS_PHASE_TYPE =
+    "with_parameters(PhaseType, [α; vec(S)]) survival gradient"
+const WITH_PARAMETERS_CTMC = "with_parameters(CTMC, rates) transition gradient"
 
 # ForwardDiff reference gradient for a scenario function.
 function _reference(f, θ, contexts)
@@ -243,9 +246,9 @@ end
 
 # The same law with the initial distribution as a fitted parameter too. `α` and
 # `S` are built as arrays of the tracked element type, which is what a fit
-# through `update` produces: under ReverseDiff both are arrays of tracked
-# scalars, and `-S * ones` comes back as one tracked array. The exit rates
-# differ between the two phases, so the law does depend on `α`.
+# through `with_parameters` produces: under ReverseDiff both are arrays of
+# tracked scalars, and `-S * ones` comes back as one tracked array. The exit
+# rates differ between the two phases, so the law does depend on `α`.
 function _phase_type_dist_alpha(θ)
     T = eltype(θ)
     p = inv(1 + exp(-θ[1]))
@@ -424,42 +427,42 @@ function _composed_joint_transition(θ)
         transition_probability(c, 5.0)[1, 2]
 end
 
-# The `update` verb: a fitting loop lowers once to fix the structure,
+# The `with_parameters` verb: a fitting loop lowers once to fix the structure,
 # then rebuilds only the continuous parameters under the sampler. Every
 # scenario above differentiates `lower` itself, so none of them would catch a
 # break here. Each closure builds its structure from literals, so only the
 # rates carry the dual.
 
 # `ErlangChain`: per-stage rates.
-function _update_erlang_survival(θ)
+function _with_parameters_erlang_survival(θ)
     e = lower(Gamma(3.0, 1.0))
-    return _pt_survival(PhaseType(update(e, [exp(θ[1])])), 5.0)
+    return _pt_survival(PhaseType(with_parameters(e, [exp(θ[1])])), 5.0)
 end
 
 # `Coxian`: per-phase rates, continue/absorb probabilities structural.
-function _update_coxian_survival(θ)
+function _with_parameters_coxian_survival(θ)
     c = Coxian([1.0, 2.0], [0.4, 0.0])
     return _pt_survival(
-        PhaseType(update(c, [exp(θ[1]), exp(θ[2])])), 5.0
+        PhaseType(with_parameters(c, [exp(θ[1]), exp(θ[2])])), 5.0
     )
 end
 
-# `PhaseType`: raw `[α; vec(S)]`. `update` reshapes S column-major, so the
-# entries run down each column to build the chain `[-r1 r1; 0 -r2]`; a
+# `PhaseType`: raw `[α; vec(S)]`. `with_parameters` reshapes S column-major, so
+# the entries run down each column to build the chain `[-r1 r1; 0 -r2]`; a
 # row-major vector would leave phase 2 unreachable and r2's gradient zero.
-function _update_phase_type_survival(θ)
+function _with_parameters_phase_type_survival(θ)
     p = PhaseType([1.0, 0.0], [-2.0 2.0; 0.0 -3.0])
     r1, r2 = exp(θ[1]), exp(θ[2])
     return _pt_survival(
-        update(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0
+        with_parameters(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0
     )
 end
 
-# `CTMC`: existing off-diagonals, row-major. `update` rebuilds Q directly, so
-# unlike `_ctmc_builder_nll` this is clean on Enzyme — hence the direct
-# `CTMC(states, Q)` constructor here, since `ctmc(specs...)` would put the
-# very construct this bypasses back on the differentiated path.
-function _update_ctmc_transition(θ)
+# `CTMC`: existing off-diagonals, row-major. `with_parameters` rebuilds Q
+# directly, so unlike `_ctmc_builder_nll` this is clean on Enzyme — hence the
+# direct `CTMC(states, Q)` constructor here, since `ctmc(specs...)` would put
+# the very construct this bypasses back on the differentiated path.
+function _with_parameters_ctmc_transition(θ)
     Q = [
         -0.5 0.5 0.0
         0.2 -0.3 0.1
@@ -467,7 +470,7 @@ function _update_ctmc_transition(θ)
     ]
     m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(
-        update(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
+        with_parameters(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
     )[1, 2]
 end
 
@@ -720,10 +723,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     push!(
         out,
         DIT.Scenario{:gradient, :out}(
-            _update_erlang_survival, θ12;
-            name = UPDATE_ERLANG,
+            _with_parameters_erlang_survival, θ12;
+            name = WITH_PARAMETERS_ERLANG,
             res1 = with_reference ?
-                _reference(_update_erlang_survival, θ12, ()) : nothing
+                _reference(_with_parameters_erlang_survival, θ12, ()) : nothing
         )
     )
 
@@ -731,10 +734,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     push!(
         out,
         DIT.Scenario{:gradient, :out}(
-            _update_coxian_survival, θ13;
-            name = UPDATE_COXIAN,
+            _with_parameters_coxian_survival, θ13;
+            name = WITH_PARAMETERS_COXIAN,
             res1 = with_reference ?
-                _reference(_update_coxian_survival, θ13, ()) : nothing
+                _reference(_with_parameters_coxian_survival, θ13, ()) : nothing
         )
     )
 
@@ -742,10 +745,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     push!(
         out,
         DIT.Scenario{:gradient, :out}(
-            _update_phase_type_survival, θ14;
-            name = UPDATE_PHASE_TYPE,
+            _with_parameters_phase_type_survival, θ14;
+            name = WITH_PARAMETERS_PHASE_TYPE,
             res1 = with_reference ?
-                _reference(_update_phase_type_survival, θ14, ()) : nothing
+                _reference(
+                    _with_parameters_phase_type_survival, θ14, ()
+                ) : nothing
         )
     )
 
@@ -753,10 +758,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     push!(
         out,
         DIT.Scenario{:gradient, :out}(
-            _update_ctmc_transition, θ15;
-            name = UPDATE_CTMC,
+            _with_parameters_ctmc_transition, θ15;
+            name = WITH_PARAMETERS_CTMC,
             res1 = with_reference ?
-                _reference(_update_ctmc_transition, θ15, ()) : nothing
+                _reference(_with_parameters_ctmc_transition, θ15, ()) : nothing
         )
     )
 
