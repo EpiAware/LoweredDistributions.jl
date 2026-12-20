@@ -66,7 +66,7 @@ _exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
 
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
-    E = _matrix_exp(d.pt.S .* t)
+    E = matrix_exp(d.pt.S .* t)
     return d.occurrence * sum(d.pt.α .* (E * _exit_rates(d.pt)))
 end
 
@@ -74,14 +74,14 @@ end
 # finite.
 function Distributions.logpdf(d::PhaseTypeDist, t::Real)
     t < 0 && return oftype(float(t), -Inf)
-    E, logscale = _matrix_exp_scaled(d.pt.S .* t)
+    E, logscale = matrix_exp_scaled(d.pt.S .* t)
     dens = sum(d.pt.α .* (E * _exit_rates(d.pt)))
     return log(d.occurrence) + log(dens) + logscale
 end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return one(float(t))
-    surv = d.pt.α .* _matrix_exp(d.pt.S .* t)
+    surv = d.pt.α .* matrix_exp(d.pt.S .* t)
     return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
 
@@ -97,7 +97,7 @@ function Distributions.cdf(d::PhaseTypeDist, t::Real)
     value = if nrm * t <= 1
         _phase_cdf_series(pt, t)
     else
-        -sum(pt.α .* _matrix_expm1(pt.S .* t))
+        -sum(pt.α .* matrix_expm1(pt.S .* t))
     end
     return d.occurrence * value
 end

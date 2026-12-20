@@ -1,4 +1,5 @@
 @testitem "duck-typed delay lowers across core entry points" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions, Distributions, ForwardDiff, Statistics, Test
     using LoweredDistributions: compartment_stages
 
@@ -51,7 +52,7 @@
     pt32 = @inferred lower(_DuckDelay(3.0f0, 3.0f0), PhaseType)
     @test pt32 isa PhaseType{Vector{Float32}, Matrix{Float32}}
     survival(pt, t) =
-        sum(transpose(pt.α) * LoweredDistributions._matrix_exp(pt.S .* t))
+        sum(transpose(pt.α) * EpiAwareADTools.matrix_exp(pt.S .* t))
     g_duck = ForwardDiff.derivative(
         θ -> survival(
             lower(_DuckDelay(3.0 * exp(θ), 3.0 * exp(2θ)), PhaseType), 5.0

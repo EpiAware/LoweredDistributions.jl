@@ -11,6 +11,7 @@
 using Catalyst
 using JumpProcesses
 using SciMLBase
+using EpiAwareADTools: EpiAwareADTools
 
 # --- lower: the adaptive dispatch, both branches of the c² split ---
 
@@ -58,7 +59,7 @@ let
         )
     )
     SUITE["Evaluation"]["phase-type matrix_exp"] =
-        @benchmarkable LoweredDistributions._matrix_exp($S)
+        @benchmarkable EpiAwareADTools.matrix_exp($S)
 end
 
 # --- Bridges: turn a lowering into a framework-native problem

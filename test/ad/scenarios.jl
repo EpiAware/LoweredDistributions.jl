@@ -43,15 +43,20 @@ end
 # This item fails on a missing extension.
 @testitem "AD rule extensions load" tags = [:ad, :forwarddiff] begin
     using LoweredDistributions
+    using EpiAwareADTools
     using ChainRulesCore, ReverseDiff, Mooncake, Enzyme
 
+    @test Base.get_extension(
+        LoweredDistributions, :LoweredDistributionsReverseDiffExt
+    ) isa Module
+    # The matrix exponential rules live in EpiAwareADTools.
     for name in (
-            :LoweredDistributionsChainRulesCoreExt,
-            :LoweredDistributionsReverseDiffExt,
-            :LoweredDistributionsMooncakeExt,
-            :LoweredDistributionsEnzymeExt,
+            :EpiAwareADToolsChainRulesCoreExt,
+            :EpiAwareADToolsReverseDiffExt,
+            :EpiAwareADToolsMooncakeExt,
+            :EpiAwareADToolsEnzymeExt,
         )
-        @test Base.get_extension(LoweredDistributions, name) isa Module
+        @test Base.get_extension(EpiAwareADTools, name) isa Module
     end
 end
 

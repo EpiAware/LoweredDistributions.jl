@@ -141,6 +141,7 @@ end
 end
 
 @testitem "one-argument lower(d) differentiates on the Erlang path" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
 
     # The AD suite differentiates this on every backend; this main-suite guard
@@ -150,7 +151,7 @@ end
     # The package's matrix exponential (AD-friendly, unlike Base `exp` on a
     # dual-valued matrix) gives the phase-type survival P(T > t) =
     # sum(α'e^{St}).
-    _mexp = LoweredDistributions._matrix_exp
+    _mexp = EpiAwareADTools.matrix_exp
     survival(pt, t) = sum(transpose(pt.α) * _mexp(pt.S .* t))
     adaptive(shape) = θ -> survival(PhaseType(lower(Gamma(shape, exp(θ)))), 5.0)
     canonical(shape) =

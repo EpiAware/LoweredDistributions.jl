@@ -1,7 +1,7 @@
 # CTMC: the memoryless generator-matrix representation. Ported from
 # CensoredDistributions.jl's `composers/recurrent/CTMCStates.jl`, trimmed to
 # the leaf-scope surface — the generator type, the `ctmc(specs...)` builder,
-# `_matrix_exp`, and `transition_probability`. The `RecurrentStates`
+# `matrix_exp`, and `transition_probability`. The `RecurrentStates`
 # conversion, the panel/jump-chain `logpdf`, and `rand` stay in the
 # semi-Markov composer stack (out of scope for a Distributions-only package).
 
@@ -300,7 +300,7 @@ true
 """
 function transition_probability(m::CTMC, t::Real)
     t >= 0 || throw(ArgumentError("the time gap must be non-negative; got $t"))
-    return _matrix_exp(m.Q .* t)
+    return matrix_exp(m.Q .* t)
 end
 
 # The indices of the absorbing states: those whose generator row is zero.
