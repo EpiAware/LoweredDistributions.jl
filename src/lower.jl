@@ -255,3 +255,51 @@ function lower(
     scv <= 1 && return _erlang_phase_type(m, scv, max_phases)
     return _hyperexponential_fit(m, scv)
 end
+
+@doc raw"""
+    Expectation
+
+The lowering target for the deterministic, expected-value form of a model.
+`lower(x, Expectation)` asks for that form, which is exact for a linear delay
+tree and mean-field once transmission feeds back.
+
+This package defines the type and no method for it: the package that owns `x`
+adds the method, for example the ComposedDistributions extension for a composed
+tree.
+Asking for it where no method exists throws an `ArgumentError` that names the
+type.
+
+# See also
+
+  - [`lower`](@ref): the verb that takes a target.
+"""
+struct Expectation end
+
+@doc raw"""
+    lower(x, target; kwargs...)
+
+Lower `x` to the form named by `target`, a type such as `PhaseType` or
+[`Expectation`](@ref).
+This method is the generic signature other packages add targets to: a package
+that owns `x` defines `lower(x::MyType, ::Type{Expectation}; kwargs...)`.
+It is the fallback, so a target with no method for `x` throws an
+`ArgumentError` that names both types.
+
+# Arguments
+
+  - `x`: the object to lower.
+  - `target`: the lowering target, as a type.
+
+# See also
+
+  - [`lower`](@ref): `lower(x)` with no target.
+"""
+function lower(x, target; kwargs...)
+    throw(
+        ArgumentError(
+            "no lowering of $(typeof(x)) to the target $(target) is " *
+                "defined; load the package that adds it, or choose another " *
+                "target."
+        )
+    )
+end
