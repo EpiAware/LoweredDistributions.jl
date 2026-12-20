@@ -110,6 +110,7 @@ end
 end
 
 @testitem "with_parameters differentiates through on ForwardDiff (per lowered type)" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
     using LoweredDistributions: with_parameters, parameters, ctmc
     using LoweredDistributions: transition_probability
@@ -118,7 +119,7 @@ end
     # parameters carry the dual (the AD suite covers Enzyme forward/reverse and
     # the rest — this is a cheap main-suite guard).
     function surv(pt, t)
-        E = LoweredDistributions._matrix_exp(pt.S .* t)
+        E = EpiAwareADTools.matrix_exp(pt.S .* t)
         return sum(transpose(pt.α) * E)
     end
 

@@ -137,7 +137,7 @@ function _piecewise_exp(S, v, m, Δ, extra::Int)
         i > n && j == i + 1 ? 1.0 : 0.0 for i in 1:(n + extra),
             j in 1:(n + extra)
     ]
-    return _matrix_exp(
+    return matrix_exp(
         J * (Δ .* (m .* S)) * transpose(J) + (J * (Δ .* v)) * first_column +
             Δ .* chain
     )

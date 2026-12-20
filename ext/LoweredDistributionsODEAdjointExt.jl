@@ -3,8 +3,8 @@ module LoweredDistributionsODEAdjointExt
 # Reverse-mode derivative of an `ode_problem` solve, so ReverseDiff, Mooncake
 # and Enzyme differentiate `solve` without SciMLSensitivity.
 
-using LoweredDistributions: _kolmogorov!, _exp_frechet, _matrix_exp,
-    _PiecewiseKolmogorov
+using EpiAwareADTools: matrix_exp, matrix_exp_frechet
+using LoweredDistributions: _kolmogorov!, _PiecewiseKolmogorov
 using ChainRulesCore: NoTangent
 using SciMLBase: SciMLBase, ODEFunction, ODEProblem, FullSpecialize
 
@@ -41,7 +41,7 @@ function SciMLBase._concrete_solve_adjoint(
         for k in eachindex(ts)
             A = p .* ts[k]
             ū0 .+= exp(A') * Δu[k]
-            Q̄ .+= ts[k] .* _exp_frechet(A', Δu[k] * u0')
+            Q̄ .+= ts[k] .* matrix_exp_frechet(A', Δu[k] * u0')
         end
         return _adjoint_layout(originator, ū0, Q̄)
     end
@@ -78,7 +78,7 @@ function SciMLBase._concrete_solve_adjoint(
         v = Vector{typeof(u0)}(undef, last_interval)
         v[first_interval] = u0
         for j in first_interval:(last_interval - 1)
-            v[j + 1] = _matrix_exp(c[j] .* Qt .* (hi(j) - lo(j))) * v[j]
+            v[j + 1] = matrix_exp(c[j] .* Qt .* (hi(j) - lo(j))) * v[j]
         end
         λ = zero(u0)
         Q̄ = zero(Qt)
@@ -89,14 +89,14 @@ function SciMLBase._concrete_solve_adjoint(
             λv = zero(u0)
             if j < last_interval
                 ℓ = hi(j) - lo(j)
-                λv += _matrix_exp((A .* ℓ)') * λ
-                Ā += ℓ .* _exp_frechet((A .* ℓ)', λ * v[j]')
+                λv += matrix_exp((A .* ℓ)') * λ
+                Ā += ℓ .* matrix_exp_frechet((A .* ℓ)', λ * v[j]')
             end
             for i in eachindex(ts)
                 searchsortedlast(breaks, ts[i]) + 1 == j || continue
                 τ = ts[i] - lo(j)
-                λv += _matrix_exp((A .* τ)') * Δu[i]
-                Ā += τ .* _exp_frechet((A .* τ)', Δu[i] * v[j]')
+                λv += matrix_exp((A .* τ)') * Δu[i]
+                Ā += τ .* matrix_exp_frechet((A .* τ)', Δu[i] * v[j]')
             end
             Q̄ += c[j] .* Ā
             c̄[j] = sum(Ā .* Qt)
