@@ -8,6 +8,10 @@
 # the exported surface stays to the concrete, user-facing names.
 public AbstractLowering, AbstractChainTrick
 
+# The lowering target for the deterministic, expected-value form. Not exported:
+# `Expectation` is a generic name. Other packages add `lower(x, Expectation)`.
+public Expectation
+
 # The refit verbs. Not exported: `parameters` clashes with
 # ModelingToolkitBase's. Callers qualify.
 public with_parameters, parameters

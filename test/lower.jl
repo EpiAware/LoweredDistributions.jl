@@ -250,3 +250,48 @@ end
     @test (@inferred lower(Gamma(3.0, 1.5), PhaseType; phases = 4)) isa
         PhaseType{Vector{Float64}, Matrix{Float64}}
 end
+
+@testitem "lower(x, target) refuses a target with no method and names the type" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: Expectation
+
+    err = try
+        lower(Gamma(3.0, 1.5), Expectation)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("Gamma", err.msg)
+    @test occursin("Expectation", err.msg)
+
+    # Any other target type is refused the same way.
+    struct NoSuchTarget end
+    err2 = try
+        lower(Exponential(2.0), NoSuchTarget)
+        nothing
+    catch e
+        e
+    end
+    @test err2 isa ArgumentError
+    @test occursin("NoSuchTarget", err2.msg)
+end
+
+@testitem "a package can add a lowering target for its own type" begin
+    using LoweredDistributions, Test
+    using LoweredDistributions: Expectation
+
+    struct OwnedModel end
+    LoweredDistributions.lower(::OwnedModel, ::Type{Expectation}; kwargs...) =
+        :expected
+    @test lower(OwnedModel(), Expectation) === :expected
+    # The fallback still refuses a target the owner did not add.
+    @test_throws ArgumentError lower(OwnedModel(), PhaseType)
+end
+
+@testitem "Expectation is public and not exported" begin
+    using LoweredDistributions, Test
+
+    @test Base.ispublic(LoweredDistributions, :Expectation)
+    @test !Base.isexported(LoweredDistributions, :Expectation)
+end
