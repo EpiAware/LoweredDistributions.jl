@@ -252,3 +252,37 @@ end
     @test err isa ArgumentError
     @test occursin("time scale", err.msg)
 end
+
+@testitem "shift_effect restarts a PiecewiseCTMC from a later time" begin
+    using LoweredDistributions, ModifiedDistributions
+    using LoweredDistributions: ctmc, transition_probability
+    using LinearAlgebra: inv
+
+    chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
+    pw = PiecewiseCTMC(chain, [1.0, 2.5], [1.0, 3.0, 0.4])
+    # Before the first change nothing is dropped; the breaks move earlier.
+    early = ModifiedDistributions.shift_effect(pw, 0.4)
+    @test early.breaks ≈ [0.6, 2.1]
+    @test early.multipliers == [1.0, 3.0, 0.4]
+    # A change at the origin is already in force.
+    @test ModifiedDistributions.shift_effect(pw, 1.0).breaks ≈ [1.5]
+    @test ModifiedDistributions.shift_effect(pw, 1.0).multipliers == [3.0, 0.4]
+    # Changes before the origin are dropped, starting from the one in force.
+    late = ModifiedDistributions.shift_effect(pw, 3.0)
+    @test isempty(late.breaks)
+    @test late.multipliers == [0.4]
+    # Zero changes nothing.
+    @test ModifiedDistributions.shift_effect(pw, 0.0) == pw
+    # The shifted chain's transition probability over `t` is the original's
+    # from `s` to `s + t`: P(0, s + t) = P(0, s) P(s, s + t).
+    for s in (0.4, 1.0, 1.7, 3.0), t in (0.3, 1.2, 4.0)
+        shifted = ModifiedDistributions.shift_effect(pw, s)
+        expected = inv(transition_probability(pw, s)) *
+            transition_probability(pw, s + t)
+        @test transition_probability(shifted, t) ≈ expected atol = 1.0e-8
+    end
+    # An origin before zero would add changes the chain does not carry.
+    @test_throws ArgumentError ModifiedDistributions.shift_effect(pw, -1.0)
+    # The constructor itself still rejects a non-positive break.
+    @test_throws ArgumentError PiecewiseCTMC(chain, [0.0], [1.0, 2.0])
+end
