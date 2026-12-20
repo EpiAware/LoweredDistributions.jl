@@ -17,7 +17,7 @@ A chain that starts later in calendar time is the same chain with its breaks mov
 The cdf is a sum over the intervals of `α' P(b) ∫ exp(m S u) du v`, and each integral comes with the step's transition matrix from one block-matrix exponential.
 Every derivative rule is therefore the one of the matrix exponential, and the solve for `Z` is [`MatrixExponential`](@ref)'s elimination.
 `rand` inverts the cdf by bisection.
-There are no `mean` or `var` methods.
+The mean and variance come from the first two moments, each a sum over the intervals of `∫ (b + u)^k α' exp(m S u) v du` with the last interval in closed form.
 
 # Arguments
 
@@ -124,17 +124,30 @@ function Base.show(io::IO, d::PiecewiseMatrixExponential)
     return nothing
 end
 
+# `exp([m S  v 0 0; 0 0 1 0; 0 0 0 1; 0 0 0 0] Δ)` for `extra` columns beyond
+# `S`. Its first block column after `S` is `∫_0^Δ exp(m S u) du v`, and each
+# further one adds a power of `(Δ - u)` to the integrand. Padded by constant
+# selector products: `vcat` of a tracked matrix and a plain one is ambiguous
+# under ReverseDiff.
+function _piecewise_exp(S, v, m, Δ, extra::Int)
+    n = length(v)
+    J = Matrix{Float64}(I, n + extra, n)
+    first_column = [i == n + 1 ? 1.0 : 0.0 for _ in 1:1, i in 1:(n + extra)]
+    chain = [
+        i > n && j == i + 1 ? 1.0 : 0.0 for i in 1:(n + extra),
+            j in 1:(n + extra)
+    ]
+    return _matrix_exp(
+        J * (Δ .* (m .* S)) * transpose(J) + (J * (Δ .* v)) * first_column +
+            Δ .* chain
+    )
+end
+
 # One interval of length `Δ` at multiplier `m`: the step's transition matrix
-# `exp(m S Δ)` and the integral `∫_0^Δ exp(m S u) du v`, both read from one
-# block-matrix exponential of `[m S  v; 0  0] Δ`.
+# `exp(m S Δ)` and the integral `∫_0^Δ exp(m S u) du v`.
 function _piecewise_step(S, v, m, Δ)
     n = length(v)
-    # Padded by constant selector products: `vcat` of a tracked matrix and a
-    # plain one is ambiguous under ReverseDiff.
-    J = Matrix{Float64}(I, n + 1, n)
-    last_column = [i == n + 1 ? 1.0 : 0.0 for _ in 1:1, i in 1:(n + 1)]
-    block = J * (Δ .* (m .* S)) * transpose(J) + (J * (Δ .* v)) * last_column
-    E = _matrix_exp(block)
+    E = _piecewise_exp(S, v, m, Δ, 1)
     return E[1:n, 1:n], E[1:n, n + 1]
 end
 
@@ -208,4 +221,49 @@ end
 
 function Base.rand(rng::AbstractRNG, d::PiecewiseMatrixExponential)
     return Distributions.quantile(d, rand(rng))
+end
+
+# The moments `E[T]` and `E[T^2]`. On interval `k` starting at `b`, time is
+# `b + u`, so the integrals of `u^p exp(m S u) v` are needed for `p = 0, 1, 2`.
+# One block-matrix exponential gives `I0 = ∫ exp(m S u) v du`,
+# `D1 = ∫ (Δ - u) exp(m S u) v du` and `D2 = ∫ (Δ - u)^2 / 2 exp(m S u) v du`,
+# from which `I1 = Δ I0 - D1` and `I2 = 2 D2 + Δ^2 I0 - 2 Δ D1`. The last
+# interval is `∫_0^∞ u^p exp(m S u) du = p! (-m S)^-(p + 1)`.
+function _piecewise_moments(d::PiecewiseMatrixExponential)
+    n = length(d.v)
+    T = promote_type(
+        eltype(d.α), eltype(d.S), eltype(d.v), eltype(d.multipliers),
+        eltype(d.breaks)
+    )
+    a = d.α
+    lower = zero(eltype(d.breaks))
+    m1 = zero(T)
+    m2 = zero(T)
+    for k in eachindex(d.breaks)
+        Δ = d.breaks[k] - lower
+        E = _piecewise_exp(d.S, d.v, d.multipliers[k], Δ, 3)
+        I0, D1, D2 = E[1:n, n + 1], E[1:n, n + 2], E[1:n, n + 3]
+        I1 = Δ .* I0 - D1
+        I2 = 2 .* D2 + Δ^2 .* I0 - (2 * Δ) .* D1
+        m1 += lower * sum(a .* I0) + sum(a .* I1)
+        m2 += lower^2 * sum(a .* I0) + 2 * lower * sum(a .* I1) +
+            sum(a .* I2)
+        a = transpose(E[1:n, 1:n]) * a
+        lower = d.breaks[k]
+    end
+    c = last(d.multipliers)
+    w1 = _solve(-d.S, d.v)
+    w2 = _solve(-d.S, w1)
+    w3 = _solve(-d.S, w2)
+    m1 += lower * sum(a .* w1) / c + sum(a .* w2) / c^2
+    m2 += lower^2 * sum(a .* w1) / c + 2 * lower * sum(a .* w2) / c^2 +
+        2 * sum(a .* w3) / c^3
+    return m1 / d.norm, m2 / d.norm
+end
+
+Statistics.mean(d::PiecewiseMatrixExponential) = first(_piecewise_moments(d))
+
+function Statistics.var(d::PiecewiseMatrixExponential)
+    m1, m2 = _piecewise_moments(d)
+    return m2 - m1^2
 end

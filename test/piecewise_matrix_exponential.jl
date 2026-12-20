@@ -92,3 +92,51 @@ end
     @test subgenerator(pw) == subgenerator(chain)
     @test initial_distribution(pw) == initial_distribution(chain)
 end
+
+@testitem "MatrixExponential of a piecewise chain has the moments of equal multipliers" begin
+    using LoweredDistributions, Distributions, Statistics
+    using LoweredDistributions: ctmc, subgenerator
+
+    chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
+    S = subgenerator(chain)
+    c = 1.7
+    pw = PiecewiseCTMC(chain, [1.0, 2.5], [c, c, c])
+    d = MatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+    ref = MatrixExponential([1.0, 0.0], c .* S, [0.3, 1.0])
+    @test mean(d) ≈ mean(ref) rtol = 1.0e-10
+    @test var(d) ≈ var(ref) rtol = 1.0e-10
+    @test std(d) ≈ std(ref) rtol = 1.0e-10
+end
+
+@testitem "MatrixExponential of a piecewise chain has the moments of its density" begin
+    using LoweredDistributions, Distributions, Statistics
+    using LoweredDistributions: ctmc
+
+    chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
+    for multipliers in ([1.0, 3.0, 0.4], [0.5, 2.0, 1.0], [2.0, 0.0, 1.5])
+        pw = PiecewiseCTMC(chain, [1.0, 2.5], multipliers)
+        d = MatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+        # Midpoint rules on the density and on the survival function.
+        h = 1.0e-4
+        ts = (h / 2):h:100.0
+        m1 = h * sum(t * pdf(d, t) for t in ts)
+        m2 = h * sum(t^2 * pdf(d, t) for t in ts)
+        @test mean(d) ≈ m1 rtol = 1.0e-6
+        @test var(d) ≈ m2 - m1^2 rtol = 1.0e-6
+        @test mean(d) ≈ h * sum(ccdf(d, t) for t in ts) rtol = 1.0e-6
+    end
+end
+
+@testitem "the moments of a piecewise chain with no breaks match its single interval" begin
+    using LoweredDistributions, Distributions, Statistics
+    using LoweredDistributions: ctmc, subgenerator
+
+    chain = ctmc(:a => (:b => 2.0), :b => (:done => 1.5))
+    pw = PiecewiseCTMC(chain, Float64[], [2.0])
+    d = MatrixExponential([1.0, 0.0], pw, [0.3, 1.0])
+    ref = MatrixExponential(
+        [1.0, 0.0], 2.0 .* subgenerator(chain), [0.3, 1.0]
+    )
+    @test mean(d) ≈ mean(ref) rtol = 1.0e-12
+    @test var(d) ≈ var(ref) rtol = 1.0e-12
+end
