@@ -24,6 +24,9 @@ ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
+[extras]
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
+
 [extensions]
 LoweredDistributionsAlgebraicPetriExt = "AlgebraicPetri"
 LoweredDistributionsCatalystExt = "Catalyst"
@@ -56,6 +59,7 @@ Statistics = "1"
 julia = "1.12"
 
 [sources]
+ConvolvedDistributions = {rev = "ed3383cc98b91a8202e4f06fc4e012af143e13c9", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 
 [workspace]

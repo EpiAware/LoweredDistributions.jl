@@ -46,8 +46,7 @@ using Distributions: Distribution, ContinuousUnivariateDistribution,
     Exponential, Gamma, LogNormal, Normal, Truncated, scale, shape
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
     TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
-using EpiAwareADTools: matrix_exp, matrix_exp_frechet, matrix_exp_scaled,
-    matrix_expm1
+using EpiAwareADTools: matrix_exp, matrix_exp_scaled, matrix_expm1
 using LinearAlgebra: I, SingularException, mul!
 using Random: AbstractRNG, randexp
 using Statistics: mean, var
