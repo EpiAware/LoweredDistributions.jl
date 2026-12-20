@@ -1,6 +1,6 @@
 module LoweredDistributionsReverseDiffExt
 
-using LoweredDistributions: _dense
+import LoweredDistributions: _dense
 using ReverseDiff: ReverseDiff
 
 # `hcat` and `vcat` of tracked scalars record one tape node, which an
