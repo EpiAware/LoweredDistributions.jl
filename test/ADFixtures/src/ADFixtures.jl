@@ -64,6 +64,12 @@
 # `lower(dist, PhaseType; phases = k)` exists for.
 module ADFixtures
 
+# Skip precompilation so overlapping Mooncake extension rules across older
+# registered deps (during benchmark comparison against `main`) do not fail
+# module loading with "Method overwriting is not permitted during Module
+# precompilation". Negligible cost — only loaded by AD tests and benchmarks.
+__precompile__(false)
+
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant

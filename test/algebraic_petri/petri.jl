@@ -90,3 +90,21 @@ end
     m = LoweredDistributions.CTMC((:a,), reshape([0.0], 1, 1), nothing)
     @test_throws ArgumentError petri_net(m)
 end
+
+@testitem "petri_net accepts a duck-typed delay through lower" tags = [:algebraic_petri] begin
+    using LoweredDistributions, Distributions, AlgebraicPetri, Statistics
+    using LoweredDistributions: petri_net
+
+    struct _DuckPetriDelay
+        m::Float64
+        v::Float64
+    end
+    Statistics.mean(d::_DuckPetriDelay) = d.m
+    Statistics.var(d::_DuckPetriDelay) = d.v
+
+    d = _DuckPetriDelay(4.5, 6.75)
+    a = petri_net(d)
+    b = petri_net(Gamma(3.0, 1.5))
+    @test ns(a.petri_net) == ns(b.petri_net)
+    @test nt(a.petri_net) == nt(b.petri_net)
+end

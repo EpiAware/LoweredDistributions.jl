@@ -13,7 +13,6 @@ module LoweredDistributionsJumpProcessesExt
 
 import LoweredDistributions: jump_problem
 using LoweredDistributions: AbstractLowering, PiecewiseCTMC, _generator, lower
-using Distributions: Distribution
 using JumpProcesses: ConstantRateJump, DiscreteCallback, DiscreteProblem,
     Direct, JumpProblem, MassActionJump, reset_aggregated_jumps!
 
@@ -130,7 +129,7 @@ function _default_counts(u0)
     return round.(Int, u0)
 end
 
-function jump_problem(dist::Distribution, tspan; kwargs...)
+function jump_problem(dist, tspan; kwargs...)
     return jump_problem(lower(dist), tspan; kwargs...)
 end
 
