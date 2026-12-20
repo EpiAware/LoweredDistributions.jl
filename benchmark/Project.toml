@@ -23,7 +23,7 @@ ADFixtures = {path = "../test/ADFixtures"}
 ComposedDistributions = {rev = "59acf0071e2d4c7364917d9c2873b8510e65f192", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "ed3383cc98b91a8202e4f06fc4e012af143e13c9", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "cc609f150e0ec53dd5ce14dcaf6107a79d5ad969", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "29db1758da526a4c9fa528ef8bcf1f2238bb2a5e", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LoweredDistributions = {path = ".."}
 
 [compat]
