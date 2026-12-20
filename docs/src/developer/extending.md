@@ -45,7 +45,9 @@ It stays on your release cycle and we do not gate your changes.
 
 ## When we would host it instead
 
-We would take a backend in-tree when it has general utility — a widely used simulation or inference package that most users of this one would reasonably expect to work out of the box, rather than a bridge to a specific project's stack.
+We would take a backend in-tree when it has general utility.
+That means a widely used simulation or inference package that most users would expect to work out of the box.
+A bridge to a specific project's stack does not qualify.
 
 Open an issue first.
 The question is whether the backend is general enough to justify us carrying it, not whether the code is good.

@@ -43,8 +43,8 @@ Four package extensions turn any lowering into a backend object: SciMLBase ([`od
 
 ## Learning more
 
-- Want the full interface? See the [Public API](@ref public-api).
-- Want the packages LoweredDistributions works alongside? See
+- Read the full interface in the [Public API](@ref public-api).
+- Find the packages LoweredDistributions works alongside in
   [Related packages](../index.md) on the home page.
 
 ## Getting help

@@ -16,7 +16,7 @@
     expected = [s.rate for s in lower(d).stages]
     for c in (
             interval_censored(d, 1.0),
-            double_interval_censored(d; interval = 1.0),
+            double_interval_censored(d, Uniform(0.0, 1.0); interval = 1.0),
             primary_censored(d, Uniform(0.0, 1.0)),
         )
         l = lower(c)

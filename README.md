@@ -54,7 +54,7 @@ Some leaves have no single lowering and are refused with an `ArgumentError`.
 These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
 The [tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) takes one delay through all four backends and checks each against the distribution it came from.
-See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the full walkthrough.
+See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
 
 ## Related packages
 
@@ -68,9 +68,9 @@ See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the 
 
 ## Where to learn more
 
-- Want to get started running code? See the [tutorials](https://lowereddistributions.epiaware.org/dev/tutorials/).
-- Want to understand the API? See the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
-- Want to see the code? Check out our [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
+- Run code with the [tutorials](https://lowereddistributions.epiaware.org/dev/tutorials/).
+- Look up functions in the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
+- Read the code in the [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
 
 ## Getting help
 
