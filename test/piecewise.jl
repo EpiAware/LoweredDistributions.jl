@@ -29,6 +29,7 @@ end
 end
 
 @testitem "PiecewiseCTMC validates, round-trips parameters and refuses a single generator" begin
+    using ComposedDistributions: reconstruct
     using LoweredDistributions
     using LoweredDistributions: ctmc, transition_probability
 
@@ -41,10 +42,10 @@ end
     p = LoweredDistributions.parameters(m)
     @test p.multipliers == [1.0, 3.0]
     @test LoweredDistributions.with_parameters(m, p) == m
-    m2 = LoweredDistributions.with_parameters(m, [2.0, 1.0, 5.0])
+    m2 = reconstruct(m, [2.0, 1.0, 5.0])
     @test m2.multipliers == [1.0, 5.0]
     @test m2.chain.Q[1, 2] == 2.0
-    @test_throws ArgumentError LoweredDistributions.with_parameters(m, [1.0])
+    @test_throws ArgumentError reconstruct(m, [1.0])
     @test_throws ArgumentError LoweredDistributions._generator(m)
     @test_throws ArgumentError transition_probability(m, -1.0)
     @test repr(m) == "PiecewiseCTMC(2 states, 2 intervals)"

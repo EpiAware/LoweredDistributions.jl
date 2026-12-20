@@ -167,12 +167,14 @@ function parameters(m::PiecewiseCTMC)
 end
 
 function with_parameters(m::PiecewiseCTMC, nt::NamedTuple)
-    chain = with_parameters(m.chain, nt.rates)
+    chain = _unflatten(m.chain, nt.rates)
     return PiecewiseCTMC(chain, m.breaks, nt.multipliers)
 end
 
-function with_parameters(m::PiecewiseCTMC, x::AbstractVector)
-    r = length(parameters(m.chain).rates)
+_flat(m::PiecewiseCTMC) = vcat(_flat(m.chain), m.multipliers)
+
+function _unflatten(m::PiecewiseCTMC, x::AbstractVector)
+    r = length(_flat(m.chain))
     length(x) == r + length(m.multipliers) || throw(
         ArgumentError(
             "a piecewise chain with $r rate(s) and $(length(m.multipliers)) " *
@@ -180,6 +182,6 @@ function with_parameters(m::PiecewiseCTMC, x::AbstractVector)
                 "got $(length(x))"
         )
     )
-    chain = with_parameters(m.chain, x[1:r])
+    chain = _unflatten(m.chain, x[1:r])
     return PiecewiseCTMC(chain, m.breaks, x[(r + 1):end])
 end

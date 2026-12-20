@@ -81,6 +81,7 @@ using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
 using LoweredDistributions: with_parameters, parameters  # public, not exported
+using ComposedDistributions: reconstruct
 using EpiAwareADTools: EpiAwareADTools
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
@@ -132,12 +133,12 @@ const FIXED_K_ERLANG =
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const WITH_PARAMETERS_ERLANG =
-    "with_parameters(ErlangChain, rates) survival gradient"
+    "reconstruct(ErlangChain, rates) survival gradient"
 const WITH_PARAMETERS_COXIAN =
-    "with_parameters(Coxian, rates) survival gradient"
+    "reconstruct(Coxian, rates) survival gradient"
 const WITH_PARAMETERS_PHASE_TYPE =
-    "with_parameters(PhaseType, [α; vec(S)]) survival gradient"
-const WITH_PARAMETERS_CTMC = "with_parameters(CTMC, rates) transition gradient"
+    "reconstruct(PhaseType, [α; vec(S)]) survival gradient"
+const WITH_PARAMETERS_CTMC = "reconstruct(CTMC, rates) transition gradient"
 
 # ForwardDiff reference gradient for a scenario function.
 function _reference(f, θ, contexts)
@@ -437,14 +438,14 @@ end
 # `ErlangChain`: per-stage rates.
 function _with_parameters_erlang_survival(θ)
     e = lower(Gamma(3.0, 1.0))
-    return _pt_survival(PhaseType(with_parameters(e, [exp(θ[1])])), 5.0)
+    return _pt_survival(PhaseType(reconstruct(e, [exp(θ[1])])), 5.0)
 end
 
 # `Coxian`: per-phase rates, continue/absorb probabilities structural.
 function _with_parameters_coxian_survival(θ)
     c = Coxian([1.0, 2.0], [0.4, 0.0])
     return _pt_survival(
-        PhaseType(with_parameters(c, [exp(θ[1]), exp(θ[2])])), 5.0
+        PhaseType(reconstruct(c, [exp(θ[1]), exp(θ[2])])), 5.0
     )
 end
 
@@ -455,7 +456,7 @@ function _with_parameters_phase_type_survival(θ)
     p = PhaseType([1.0, 0.0], [-2.0 2.0; 0.0 -3.0])
     r1, r2 = exp(θ[1]), exp(θ[2])
     return _pt_survival(
-        with_parameters(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0
+        reconstruct(p, [1.0, 0.0, -r1, zero(r1), r1, -r2]), 5.0
     )
 end
 
@@ -471,7 +472,7 @@ function _with_parameters_ctmc_transition(θ)
     ]
     m = CTMC((:well, :ill, :dead), Q, nothing)
     return transition_probability(
-        with_parameters(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
+        reconstruct(m, [exp(θ[1]), exp(θ[2]), exp(θ[3])]), 5.0
     )[1, 2]
 end
 
