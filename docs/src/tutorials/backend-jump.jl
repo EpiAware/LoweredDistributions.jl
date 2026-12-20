@@ -32,7 +32,10 @@ jsol = solve(jprob, SSAStepper())
 jsol.u[end]        # the individual has ended in the absorbed compartment
 
 # The absorption time is the first time the last (absorbed) compartment holds the individual.
-# A path that has not absorbed by the end of `tspan` has no absorption time at all, so say that rather than return a wrong number: for this delay the span is more than twenty means, but a heavier-tailed one would need a longer one.
+# A path that has not absorbed by the end of `tspan` has no absorption time.
+# The function says so rather than return a wrong number.
+# For this delay the span is more than twenty means.
+# A heavier-tailed delay would need a longer span.
 
 function absorption_time(s)
     i = findfirst(u -> u[end] == 1, s.u)
@@ -46,7 +49,10 @@ end
 
 absorption_time(jsol)
 
-# Each path is a piecewise-constant hop between states, so a handful of them plotted as step trajectories shows the individual, stochastic realisations this backend draws — several individuals jumping through the chain at different times, each absorbing on its own schedule.
+# Each path is a piecewise-constant hop between states.
+# A handful of them plotted as step trajectories shows the stochastic realisations this backend draws.
+# Several individuals jump through the chain at different times.
+# Each absorbs on its own schedule.
 
 Random.seed!(20_260_701)
 function path_df(p)

@@ -31,7 +31,7 @@ using Distributions: Exponential, scale
 LoweredDistributions._is_defective(d::Modified) = is_defective(d)
 function LoweredDistributions._is_defective(d::Transformed)
     op = get_op(d)
-    return op isa ThinOp && get_factor(op) < 1 ||
+    return op isa ThinOp && get_factor(d) < 1 ||
         LoweredDistributions._is_defective(get_dist(d))
 end
 function LoweredDistributions._is_defective(d::Union{Affine, Weighted})
@@ -118,7 +118,7 @@ lower(d::Weighted, ::Type{PhaseType}; kwargs...) = lower(d)
 function lower(d::Transformed)
     op = get_op(d)
     if op isa ThinOp
-        return _thinned(_as_ctmc(lower(get_dist(d))), get_factor(op))
+        return _thinned(_as_ctmc(lower(get_dist(d))), get_factor(d))
     elseif op isa CumulativeOp
         throw(
             ArgumentError(

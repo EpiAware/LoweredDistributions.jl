@@ -54,7 +54,7 @@ Some leaves have no single lowering and are refused with an `ArgumentError`.
 These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
 The [tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) takes one delay through all four backends and checks each against the distribution it came from.
-See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the full walkthrough.
+See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
 
 ## Related packages
 
@@ -68,9 +68,9 @@ See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the 
 
 ## Where to learn more
 
-- Want to get started running code? See the [tutorials](https://lowereddistributions.epiaware.org/dev/tutorials/).
-- Want to understand the API? See the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
-- Want to see the code? Check out our [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
+- Run code with the [tutorials](https://lowereddistributions.epiaware.org/dev/tutorials/).
+- Look up functions in the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
+- Read the code in the [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
 
 ## Getting help
 
@@ -87,13 +87,17 @@ for bug reports and feature requests only.
 
 ## Contributing
 
-We welcome contributions and new contributors! Please open an issue or pull request on [GitHub](https://github.com/EpiAware/LoweredDistributions.jl). This package follows [ColPrac](https://github.com/SciML/ColPrac) and is formatted with [Runic](https://github.com/fredrikekre/Runic.jl).
+We welcome contributions and new contributors!
+Please open an issue or pull request on [GitHub](https://github.com/EpiAware/LoweredDistributions.jl).
+This package follows [ColPrac](https://github.com/SciML/ColPrac) and is formatted with [Runic](https://github.com/fredrikekre/Runic.jl).
 
 ## How to cite
 
-If you use LoweredDistributions in your work, please cite it. Citation metadata lives in [`CITATION.cff`](https://github.com/EpiAware/LoweredDistributions.jl/blob/main/CITATION.cff), which GitHub renders as a "Cite this repository" button on the repository page.
+If you use LoweredDistributions in your work, please cite it.
+Citation metadata lives in `CITATION.cff` in the repository root, which GitHub renders as a "Cite this repository" button on the [repository page](https://github.com/EpiAware/LoweredDistributions.jl).
 
 ## Code of conduct
 
-Please note that the LoweredDistributions project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md). By contributing, you agree to abide by its terms.
+Please note that the LoweredDistributions project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md).
+By contributing, you agree to abide by its terms.
 <!-- standard-sections:end -->

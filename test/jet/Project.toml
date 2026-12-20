@@ -4,7 +4,7 @@ JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 
 [sources]
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f33496cca5ab44fe8cfd61a3d671889f4625d115"}
+EpiAwarePackageTools = {rev = "01c7b70fa0b509aa931cb5d9050f5a0aa6a3e9f0", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LoweredDistributions = {path = "../.."}
 
 [compat]
