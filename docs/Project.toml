@@ -1,7 +1,6 @@
 [deps]
 ADFixtures = "41449461-b2c2-488a-a321-893cd7010c89"
 AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
-AlgebraicPetri = "4f99eebe-17bf-4e98-b6a1-2c4f205a959b"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 Catalyst = "479239e8-5488-4da2-87a7-35f2df7eef83"
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
@@ -42,7 +41,6 @@ ModifiedDistributions = {rev = "70dbef0083ac1e8d724ab41f0495a8786a8b3c03", url =
 
 [compat]
 AlgebraOfGraphics = "0.12, 0.13"
-AlgebraicPetri = "0.10"
 CairoMakie = "0.15"
 Catalyst = "16, 17"
 CensoredDistributions = "0.3"

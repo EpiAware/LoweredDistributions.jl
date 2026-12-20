@@ -138,3 +138,9 @@ const INDEX_STRIP_SECTIONS = String[]
 # to the `benchmarks` flag the package was scaffolded with; `false` drops the
 # page and `make.jl` also omits its `pages.jl` nav entry.
 const BENCHMARK_PAGE = true
+
+# AlgebraicPetri 0.10 caps Catalyst at 13, so it cannot share the docs
+# environment with Catalyst 16 and 17.
+# The AlgebraicPetri demo runs in the isolated `test/algebraic_petri`
+# environment instead (see the AlgebraicPetri tutorial).
+const EXTENSION_TRIGGERS_NOT_IN_DOCS = ["AlgebraicPetri"]
