@@ -4,12 +4,10 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension adds the `petri_net` method for a lowering.
+It reads the same generator as `ode_problem` and returns a `LabelledPetriNet` with the rate and initial-condition `Dict`s that AlgebraicPetri's `vectorfield` needs.
 
-## Public API
+## Using it
 
-The extension's docstrings render here.
-
-```@autodocs
-Modules = [Base.get_extension(LoweredDistributions, :LoweredDistributionsAlgebraicPetriExt)]
-```
+AlgebraicPetri 0.10 caps Catalyst at 13, so the extension cannot load in this documentation environment alongside the Catalyst 16 extension.
+The [AlgebraicPetri tutorial](@ref backend-petri) runs the demo in its own environment and shows the output.
