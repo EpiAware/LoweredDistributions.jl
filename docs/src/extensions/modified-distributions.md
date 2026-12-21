@@ -4,7 +4,9 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension lowers the modifiers of a delay that carry dynamics: an `affine` rescale, a hazard change on an exponential, and `thin`.
+The modifiers that only describe observation are refused.
+It also adds `shift_effect` for a `PiecewiseCTMC`, which views the chain from a later time.
 
 ## Public API
 

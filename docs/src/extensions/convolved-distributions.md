@@ -4,7 +4,8 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension lowers a `Convolved` sum of independent delays to one lowering for the whole sum.
+A difference of delays is refused.
 
 ## Public API
 

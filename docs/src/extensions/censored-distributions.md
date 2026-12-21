@@ -4,7 +4,8 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+A censored distribution describes how a delay is observed.
+The extension lowers a censored distribution to the lowering of the delay inside it, and drops the censoring.
 
 ## Public API
 

@@ -4,7 +4,9 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension lowers a composed tree of delays to one lowering for the whole tree.
+It also adds `flat_dimension` and `reconstruct` for lowered objects.
+A lowering can then be fitted through the same flat parameter vector as a composed tree.
 
 ## Public API
 
