@@ -58,8 +58,10 @@ See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the 
 
 ## Related packages
 
-- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains; loading it alongside this package lowers a whole `Sequential`/`Resolve`/`Compete`/`Parallel`/`Choose` chain to one dynamical system, not leaf by leaf.
-- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays; a lowering extension here lets a convolved series lower as a whole too.
+- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains.
+  Loaded alongside this package, it lets `lower` take a whole `Sequential`, `Resolve`, `Compete`, `Parallel` or `Choose` chain and return one dynamical system.
+- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays.
+  A lowering extension here lowers a convolved series as a whole.
 - [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time.
   The modifiers that carry dynamics lower: an `affine` rescale, a hazard `modify` (a piecewise one to a `PiecewiseCTMC`) on an `Exponential`, and `thin`.
   The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.

@@ -4,7 +4,8 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension adds the reverse-mode derivative of a solve of an `ode_problem`.
+ReverseDiff, Mooncake and Enzyme can then differentiate the solve without SciMLSensitivity.
 
 ## Public API
 

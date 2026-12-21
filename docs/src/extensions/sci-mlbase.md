@@ -4,7 +4,8 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension adds the SciMLBase method of `ode_problem`.
+It turns a lowering into an `ODEProblem`.
 
 ## Public API
 

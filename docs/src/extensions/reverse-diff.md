@@ -4,7 +4,8 @@
 
 ## Scope
 
-Describe what this extension adds, and what a reader needs to load to get it.
+The extension turns an array of ReverseDiff tracked values into one tracked array when a lowering is built.
+ReverseDiff needs that to record a single node on its tape.
 
 ## Public API
 
