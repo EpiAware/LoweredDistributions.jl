@@ -16,6 +16,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `ChainStage`: A single Erlang stage of a linear-chain delay representation.
 - `Coxian`: A Coxian phase-type: `stages` exponential phases visited in order, each absorbing with probability `1 - probs[i]` instead of continuing to phase `i + 1` (`probs[end]` is ignored — the last phase always absorbs on exit).
 - `ErlangChain`: An exact or moment-matched Erlang chain: `compartment_stages` wrapped as an `AbstractChainTrick`.
+- `Expectation`: The lowering target for the deterministic, expected-value form of a model.
 - `MatrixExponential`: The law with density proportional to `α' exp(S t) v` on `t ≥ 0`.
 - `PhaseType`: A general phase-type distribution: an initial distribution `α` over transient phases plus a sub-generator `S` (the absorbing continuous-time Markov chain of a finite mixture / chain of exponential phases).
 - `PhaseTypeDist`: A phase-type law as a `Distributions.Distribution`.
@@ -38,7 +39,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `state_index`: The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 - `subgenerator`: The generator of `m` restricted to its transient states.
 - `transition_probability`: The transition-probability matrix `P(t) = exp(Q t)` of a `CTMC` over a time gap `t`.
-- `update`: Rebuild a lowered object with new continuous `params`, preserving its structure (phase count, transition topology, state set).
+- `with_parameters`: Rebuild a lowered object with new continuous `params`, preserving its structure (phase count, transition topology, state set).
 
 ## Overview
 
@@ -61,6 +62,16 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 
 - [Public API](lib/public.md): Full public API reference for LoweredDistributions.jl.
 - [Internal API](lib/internals.md): Internal implementation documentation for LoweredDistributions.jl.
+- [AlgebraicPetri](extensions/algebraic-petri.md): `LoweredDistributionsAlgebraicPetriExt` is loaded automatically when AlgebraicPetri is available alongside LoweredDistributions.
+- [Catalyst](extensions/catalyst.md): `LoweredDistributionsCatalystExt` is loaded automatically when Catalyst is available alongside LoweredDistributions.
+- [CensoredDistributions](extensions/censored-distributions.md): `LoweredDistributionsCensoredDistributionsExt` is loaded automatically when CensoredDistributions is available alongside LoweredDistributions.
+- [ChainRulesCore + SciMLBase](extensions/odeadjoint.md): `LoweredDistributionsODEAdjointExt` is loaded automatically when ChainRulesCore + SciMLBase is available alongside LoweredDistributions.
+- [ComposedDistributions](extensions/composed-distributions.md): `LoweredDistributionsComposedDistributionsExt` is loaded automatically when ComposedDistributions is available alongside LoweredDistributions.
+- [ConvolvedDistributions](extensions/convolved-distributions.md): `LoweredDistributionsConvolvedDistributionsExt` is loaded automatically when ConvolvedDistributions is available alongside LoweredDistributions.
+- [JumpProcesses](extensions/jump-processes.md): `LoweredDistributionsJumpProcessesExt` is loaded automatically when JumpProcesses is available alongside LoweredDistributions.
+- [ModifiedDistributions](extensions/modified-distributions.md): `LoweredDistributionsModifiedDistributionsExt` is loaded automatically when ModifiedDistributions is available alongside LoweredDistributions.
+- [ReverseDiff](extensions/reverse-diff.md): `LoweredDistributionsReverseDiffExt` is loaded automatically when ChainRulesCore + ReverseDiff is available alongside LoweredDistributions.
+- [SciMLBase](extensions/sci-mlbase.md): `LoweredDistributionsSciMLBaseExt` is loaded automatically when SciMLBase is available alongside LoweredDistributions.
 
 ## Benchmarks
 

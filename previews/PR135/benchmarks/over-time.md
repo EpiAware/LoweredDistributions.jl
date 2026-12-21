@@ -301,7 +301,7 @@ _Tables below show the most recent 3 revisions, columns labelled by commit date.
 `LoweredDistributions` benchmarks its lowering hot paths to track performance over time.
 
 ## What the suite covers
-- **Lowering**: the adaptive [`lower`](/lib/public#LoweredDistributions.lower) dispatch on both sides of the `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit), and the type-stable canonical [`lower(dist, PhaseType)`](/lib/public#LoweredDistributions.lower) form, including the AD-stable fixed-phase-count path.
+- **Lowering**: the adaptive [`lower`](/lib/public#LoweredDistributions.lower) dispatch on both sides of the `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit), and the type-stable canonical [`lower(dist, PhaseType)`](/extensions/censored-distributions#LoweredDistributions.lower-Tuple{Union{CensoredDistributions.IntervalCensored,%20CensoredDistributions.PrimaryCensored}}) form, including the AD-stable fixed-phase-count path.
 
 - **Evaluation**: the [`ctmc`](@ref) builder combined with [`transition_probability`](@ref)'s matrix exponential, and the phase-type survival read directly off a canonical `(α, S)` — this package's closest analogue to a `logpdf`-style scoring hot path, since every representation canonicalises to a phase-type before it is scored.
 
@@ -369,9 +369,9 @@ end
 ```
 
 ```ansi
-k = 3: construction ratio (lowered/native) = 0.989, solve ratio = 1.006
-k = 10: construction ratio (lowered/native) = 0.985, solve ratio = 1.009
-k = 25: construction ratio (lowered/native) = 0.98, solve ratio = 1.054
+k = 3: construction ratio (lowered/native) = 0.996, solve ratio = 0.96
+k = 10: construction ratio (lowered/native) = 0.97, solve ratio = 1.099
+k = 25: construction ratio (lowered/native) = 0.989, solve ratio = 0.958
 ```
 
 A ratio near 1 means the generic path costs about the same as writing the chain by hand. Construction runs a flat few percent slower — the extra allocations from the generic phase-species-building loop — and does not grow with the phase count; the ODE solve is at parity, since by the time the system reaches the solver both paths have produced the same list of reactions.

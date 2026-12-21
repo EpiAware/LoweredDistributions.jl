@@ -41,7 +41,7 @@ jsol.u[end]        # the individual has ended in the absorbed compartment
  1
 ```
 
-The absorption time is the first time the last (absorbed) compartment holds the individual. A path that has not absorbed by the end of `tspan` has no absorption time at all, so say that rather than return a wrong number: for this delay the span is more than twenty means, but a heavier-tailed one would need a longer one.
+The absorption time is the first time the last (absorbed) compartment holds the individual. A path that has not absorbed by the end of `tspan` has no absorption time. The function says so rather than return a wrong number. For this delay the span is more than twenty means. A heavier-tailed delay would need a longer span.
 
 ```julia
 function absorption_time(s)
@@ -58,10 +58,10 @@ absorption_time(jsol)
 ```
 
 ```
-2.0172323266354497
+3.3424271364501186
 ```
 
-Each path is a piecewise-constant hop between states, so a handful of them plotted as step trajectories shows the individual, stochastic realisations this backend draws — several individuals jumping through the chain at different times, each absorbing on its own schedule.
+Each path is a piecewise-constant hop between states. A handful of them plotted as step trajectories shows the stochastic realisations this backend draws. Several individuals jump through the chain at different times. Each absorbs on its own schedule.
 
 ```julia
 Random.seed!(20_260_701)

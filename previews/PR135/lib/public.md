@@ -118,6 +118,24 @@ as an [`AbstractChainTrick`](@ref).
   - [`compartment_stages`](@ref): builds the wrapped stage vector.
   - [`lower`](@ref): the adaptive dispatch that returns this for `c² ≤ 1`.
 
+## `Expectation`
+
+    Expectation
+
+The lowering target for the deterministic, expected-value form of a model.
+`lower(x, Expectation)` asks for that form, which is exact for a linear delay
+tree and mean-field once transmission feeds back.
+
+This package defines the type and no method for it: the package that owns `x`
+adds the method, for example the ComposedDistributions extension for a composed
+tree.
+Asking for it where no method exists throws an `ArgumentError` that names the
+type.
+
+# See also
+
+  - [`lower`](@ref): the verb that takes a target.
+
 ## `MatrixExponential`
 
     MatrixExponential(α, S, v)
@@ -257,7 +275,7 @@ A chain that starts later in calendar time is the same chain with its breaks mov
 The cdf is a sum over the intervals of `α' P(b) ∫ exp(m S u) du v`, and each integral comes with the step's transition matrix from one block-matrix exponential.
 Every derivative rule is therefore the one of the matrix exponential, and the solve for `Z` is [`MatrixExponential`](@ref)'s elimination.
 `rand` inverts the cdf by bisection.
-There are no `mean` or `var` methods.
+The mean and variance come from the first two moments, each a sum over the intervals of `∫ (b + u)^k α' exp(m S u) v du` with the last interval in closed form.
 
 # Arguments
 
@@ -759,6 +777,24 @@ PhaseType(1 phases)
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
 
+    lower(x, target; kwargs...)
+
+Lower `x` to the form named by `target`, a type such as `PhaseType` or
+[`Expectation`](@ref).
+This method is the generic signature other packages add targets to: a package
+that owns `x` defines `lower(x::MyType, ::Type{Expectation}; kwargs...)`.
+It is the fallback, so a target with no method for `x` throws an
+`ArgumentError` that names both types.
+
+# Arguments
+
+  - `x`: the object to lower.
+  - `target`: the lowering target, as a type.
+
+# See also
+
+  - [`lower`](@ref): `lower(x)` with no target.
+
 ## `lowering_to_distribution`
 
     lowering_to_distribution(l)
@@ -931,7 +967,7 @@ round.(sol.u[end]; digits = 3)
 ## `parameters`
 
 The continuous parameters of a lowered object as a `NamedTuple`, its structure
-held fixed. Paired with [`update`](@ref): `update(l, parameters(l)) == l`.
+held fixed. Paired with [`with_parameters`](@ref): `with_parameters(l, parameters(l)) == l`.
 
 The keys are per lowered type:
 
@@ -954,7 +990,7 @@ using LoweredDistributions, Distributions
 
 e = lower(Gamma(3.0, 1.0))      # a 3-stage ErlangChain, structure fixed
 p = LoweredDistributions.parameters(e)  # (; rates = [...]) — the per-stage rates
-LoweredDistributions.update(e, p) == e  # the round-trip this pairs with
+LoweredDistributions.with_parameters(e, p) == e  # the round-trip this pairs with
 
 # output
 
@@ -963,7 +999,7 @@ true
 
 # See also
 
-  - [`update`](@ref): the structure-preserving rebuild this inverts.
+  - [`with_parameters`](@ref): the structure-preserving rebuild this inverts.
 
 ## `petri_net`
 
@@ -1147,33 +1183,29 @@ true
 
   - [`CTMC`](@ref): the model type.
 
-## `update`
+## `with_parameters`
 
 Rebuild a lowered object with new continuous `params`, preserving its structure
 (phase count, transition topology, state set). Pure — it returns a new object
 of the same concrete type and never mutates `l`.
 
-`params` is either a `NamedTuple` matching [`parameters`](@ref)'s keys for `l`'s
-type, or a flat `AbstractVector` in that type's canonical order:
-
-  - [`ErlangChain`](@ref) / [`Coxian`](@ref): the rates, in stage / phase order.
-  - [`CTMC`](@ref): the existing off-diagonal transition rates, row-major
-    (state `i` outer, `j` inner, skipping absent transitions). Editing an
-    existing transition is a parameter change; introducing a new one is a
-    structural change and needs a fresh `lower`, not `update`.
-  - [`PhaseType`](@ref): `[α; vec(S)]` — the initial distribution followed by
-    the column-major sub-generator entries.
-
-The `eltype` of a flat vector flows into the rebuilt object, so a differentiated
-parameter carries straight through; this is the AD-stable form for fitting. The
-rebuild goes through the object's own constructor, so its validity checks (a
+`params` is a `NamedTuple` matching [`parameters`](@ref)'s keys for `l`'s type.
+Editing an existing `CTMC` transition is a parameter change; introducing a new
+one is a structural change and needs a fresh `lower`.
+The rebuild goes through the object's own constructor, so its validity checks (a
 `PhaseType`'s `α` summing to one and `S` being a sub-generator, a `CTMC`'s rows
-summing to zero) still apply — `update` enforces nothing beyond them.
+summing to zero) still apply — `with_parameters` enforces nothing beyond them.
+The `eltype` of the values flows into the rebuilt object, so a differentiated
+parameter carries straight through.
+
+With ComposedDistributions loaded, `ComposedDistributions.reconstruct(l, x)`
+rebuilds a lowered object from a flat vector `x`, which is the form a fitting
+loop uses.
 
 # Arguments
 
   - `l`: the lowered object whose structure to preserve.
-  - `params`: a `NamedTuple` or flat `AbstractVector` of new continuous values.
+  - `params`: a `NamedTuple` of new continuous values.
 
 # Examples
 
@@ -1181,7 +1213,7 @@ summing to zero) still apply — `update` enforces nothing beyond them.
 using LoweredDistributions, Distributions
 
 e = lower(Gamma(3.0, 1.0))              # a 3-stage ErlangChain, structure fixed
-e2 = LoweredDistributions.update(e, [0.5])  # same structure, new per-stage rate
+e2 = LoweredDistributions.with_parameters(e, (; rates = [0.5]))  # new per-stage rate
 LoweredDistributions.parameters(e2)     # (; rates = [0.5])
 
 # output
@@ -1191,5 +1223,5 @@ LoweredDistributions.parameters(e2)     # (; rates = [0.5])
 
 # See also
 
-  - [`parameters`](@ref): the read-back pair, `update(l, parameters(l)) == l`.
-  - [`lower`](@ref): chooses the structure `update` then holds fixed.
+  - [`parameters`](@ref): the read-back pair, `with_parameters(l, parameters(l)) == l`.
+  - [`lower`](@ref): chooses the structure `with_parameters` then holds fixed.

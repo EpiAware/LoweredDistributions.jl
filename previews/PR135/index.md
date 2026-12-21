@@ -58,12 +58,12 @@ ErlangChain(3 compartments)
 
 Some leaves have no single lowering and are refused with an `ArgumentError`. These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
-The [tutorial](/tutorials/lowering-backends#lowering-backends) takes one delay through all four backends and checks each against the distribution it came from. See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the full walkthrough.
+The [tutorial](/tutorials/lowering-backends#lowering-backends) takes one delay through all four backends and checks each against the distribution it came from. See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
 
 ## Related packages
-- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains; loading it alongside this package lowers a whole `Sequential`/`Resolve`/`Compete`/`Parallel`/`Choose` chain to one dynamical system, not leaf by leaf.
+- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains. Loaded alongside this package, it lets `lower` take a whole `Sequential`, `Resolve`, `Compete`, `Parallel` or `Choose` chain and return one dynamical system.
 
-- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays; a lowering extension here lets a convolved series lower as a whole too.
+- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays. A lowering extension here lowers a convolved series as a whole.
 
 - [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time. The modifiers that carry dynamics lower: an `affine` rescale, a hazard `modify` (a piecewise one to a `PiecewiseCTMC`) on an `Exponential`, and `thin`. The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.
 
@@ -72,11 +72,11 @@ The [tutorial](/tutorials/lowering-backends#lowering-backends) takes one delay t
 - [DistributionsInference.jl](https://github.com/EpiAware/DistributionsInference.jl) is the emerging home for probabilistic-programming integrations across the EpiAware distribution packages.
 
 ## Where to learn more
-- Want to get started running code? See the [tutorials](/tutorials/index#getting-started).
+- Run code with the [tutorials](/tutorials/index#getting-started).
 
-- Want to understand the API? See the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
+- Look up functions in the [API reference](https://lowereddistributions.epiaware.org/dev/lib/public).
 
-- Want to see the code? Check out our [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
+- Read the code in the [GitHub repository](https://github.com/EpiAware/LoweredDistributions.jl).
 
 ## Getting help
 
@@ -88,7 +88,7 @@ We welcome contributions and new contributors! Please open an issue or pull requ
 
 ## How to cite
 
-If you use LoweredDistributions in your work, please cite it. Citation metadata lives in [`CITATION.cff`](https://github.com/EpiAware/LoweredDistributions.jl/blob/main/CITATION.cff), which GitHub renders as a "Cite this repository" button on the repository page.
+If you use LoweredDistributions in your work, please cite it. Citation metadata lives in `CITATION.cff` in the repository root, which GitHub renders as a "Cite this repository" button on the [repository page](https://github.com/EpiAware/LoweredDistributions.jl).
 
 ## Code of conduct
 

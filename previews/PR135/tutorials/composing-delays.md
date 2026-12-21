@@ -158,7 +158,7 @@ typeof(tree_observed)
 ```
 
 ```
-ConvolvedDistributions.Convolved{Tuple{Distributions.Gamma{Float64}, ModifiedDistributions.Affine{Distributions.Gamma{Float64}, Float64, Distributions.Continuous}}, ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}, Distributions.Continuous}
+ConvolvedDistributions.Convolved{Tuple{Distributions.Gamma{Float64}, ModifiedDistributions.Affine{Distributions.Gamma{Float64}, Float64, Distributions.Continuous}}, ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{64}}, Distributions.Continuous}
 ```
 
 ```julia
