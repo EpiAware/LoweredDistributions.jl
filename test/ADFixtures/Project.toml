@@ -22,5 +22,5 @@ LoweredDistributions = "8539b7eb-0b85-40d0-a8a6-65093c3d0137"
 [sources]
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "36cb2d21755426a0ce0d78cc03fd6e161f3ec8b8"}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "d40eee249a097577967c0ed9709eebd136f09220"}
-ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "bcc58c66d9d127e4f421ec33e931b59c8874a70e"}
+ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "83161be8fec0df9f865bcf13214d14f53e67c8cb"}
 LoweredDistributions = {path = "../.."}
