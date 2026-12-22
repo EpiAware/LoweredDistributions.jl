@@ -1,67 +1,14 @@
 # PACKAGE-OWNED — scaffold writes this once and never overwrites it.
 #
 # AD-fixture registry implementing the EpiAwarePackageTools `ADRegistry`
-# contract. Five scenarios cover the differentiated lowering paths:
+# contract. Each scenario differentiates one route from a delay's parameters to
+# a number: a matrix exponential, a phase-type law, an ODE solve, a composed
+# tree or a rebuilt lowering.
 #
-#   - `ctmc_builder`: rebuilds a CTMC via `ctmc(specs...)` (the heterogeneous
-#     Pair-vararg spec parser) each call, then differentiates
-#     `transition_probability` through it. Known-broken on Enzyme (forward AND
-#     reverse) — an upstream Enzyme compiler limitation on that builder, not on
-#     the matrix exponential (see `matrix_exp_direct` below).
-#   - `matrix_exp_direct`: the SAME `transition_probability`/`_matrix_exp`
-#     kernel, but with `Q` assembled as a plain typed array literal (no
-#     `ctmc(specs...)` call). Clean on every backend, including Enzyme — this
-#     isolates the Enzyme break to the builder's spec parsing, confirming the
-#     locked design's "BLAS matrix exponential differentiates fine" claim.
-#   - `phase_type_hyperexponential`: the over-dispersed (c² > 1) two-moment
-#     fit, pure smooth arithmetic (no rounding/branching on the AD parameter),
-#     clean on every backend.
-#   - `ode_survival`: differentiates a distribution's scale parameter THROUGH
-#     `lower` -> `ode_problem` -> an actual fixed-step `Tsit5` solve, back out
-#     to the survival probability at a fixed time. Clean on every backend: the
-#     SciMLBase extension supplies the solve's adjoint (see
-#     `LoweredDistributionsSciMLBaseExt`).
-#   - `ode_survival_direct`: the identical ODE solve, built from a
-#     hand-constructed, fixed-type `PhaseType` instead of through `lower`.
-#     The solution is read with `Array(sol)`, the spelling that works for the
-#     `ODESolution` and for the array ReverseDiff returns from a solve.
-#
-#   - `adaptive_survival` / `adaptive_erlang_int` /
-# `adaptive_erlang_noninteger`:
-#     the same survival read off one-argument `lower(dist)`, with no ODE solve
-#     in the way, on both sides of the `c²` branch (`Gamma(0.5)`
-# hyperexponential,
-#     `Gamma(3.0)` and `Gamma(2.5)` Erlang). Each uses a fixed (literal) shape —
-#     the fitting invariant that the phase count is fixed structure — so the
-#     value branch is decided at compile time and `lower(dist)` folds to a
-# single
-#     concrete type. Clean on every backend, Enzyme forward and reverse
-# included:
-#     `ChainStage` now carries its rate's element type through `Coxian` to the
-#     canonical `(α, S)`, so the `c² ≤ 1` Erlang path takes an AD
-#     dual, and `lower`'s hyperexponential arm returns a concrete `PhaseType`
-#     directly (no `phase_type` `Union` leak), so the `c² > 1` path no longer
-#     trips Enzyme's type analysis.
-#   - `composed_scalar` / `composed_joint`: the composer methods of `lower`
-#     (the ComposedDistributions extension), which had no AD coverage at all
-#     before the `Float64` hard-cast went
-#     unnoticed. `composed_scalar` folds a `resolve` and a `compete` through a
-#     `sequential` into one phase-type and reads its survival, so the series,
-#     mixture and competing-risks assemblers are all on the differentiated
-#     path; `composed_joint` differentiates `transition_probability` through
-#     the joint CTMCs `parallel` and `choose` lower to.
-#   - `canonical_erlang` / `canonical_h2`: the same survival through
-#     `lower(dist, PhaseType)`, the unconditionally type-stable canonical
-#     lowering (concrete whatever the value, so it does not rely on the branch
-#     folding), on both sides of the `c²` branch. Clean on every backend.
-#
-# The Erlang path (`c² ≤ 1`) is differentiated here, through
-# `adaptive_erlang_*`: `ChainStage` is parametric on its rate, so `lower(dist)`
-# on that branch carries an AD dual. Differentiating `lower(dist)` still needs
-# the structural parameter (the Gamma shape / phase count) held fixed — a
-# runtime-varying shape leaves a genuine `Union` that Enzyme cannot analyse,
-# which is inherent (a discrete phase count is not differentiable) and is what
-# `lower(dist, PhaseType; phases = k)` exists for.
+# Scenarios that call one-argument `lower(dist)` keep the Gamma shape literal.
+# The shape decides the number of phases, so a fitted shape would change the
+# structure of the result; `lower(dist, PhaseType; phases = k)` is the form to
+# fit through.
 module ADFixtures
 
 # Skip precompilation so overlapping Mooncake extension rules across older
@@ -155,7 +102,7 @@ function _ctmc_builder_nll(θ)
 end
 
 # The same kernel, with Q assembled directly (no `ctmc(specs...)` builder) so
-# only `_matrix_exp`/`transition_probability` is exercised.
+# only the matrix exponential is exercised.
 function _matrix_exp_direct(θ)
     Q = [
         -θ[1] θ[1] zero(θ[1])
@@ -214,8 +161,7 @@ function _ode_survival_direct(θ)
     return sum(Array(sol)[1:2, end])
 end
 
-# cdf and logpdf of the distribution a phase-type lowers to, through the
-# `_matrix_expm1` and `_matrix_exp_scaled` paths.
+# cdf and logpdf of the distribution a phase-type lowers to.
 function _phase_type_dist(θ)
     S = [-exp(θ[1]) exp(θ[1]); zero(θ[1]) -exp(θ[2])]
     return LoweredDistributions.PhaseTypeDist(
@@ -391,11 +337,7 @@ function _fixed_k_survival(θ)
     )
 end
 
-# The composer methods of `lower` (the ComposedDistributions extension), which
-# had no AD coverage at all until the cast was removed: every one of them
-# canonicalised each component to a concrete `Matrix{Float64}` and assembled
-# into untyped `zeros`, so a differentiated component rate hit
-# `MethodError: Float64(::Dual)`. Two scenarios cover the two lowering shapes.
+# The composer methods of `lower`, in the ComposedDistributions extension.
 #
 # The scalar composers, which fold into one phase-type. `sequential` of a
 # `resolve` and a `compete` puts all three scalar assemblers on the
