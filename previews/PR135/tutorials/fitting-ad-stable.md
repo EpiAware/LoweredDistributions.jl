@@ -47,7 +47,7 @@ ForwardDiff.derivative(fixed_mean, 3.0)   # d/dα mean = 1.0, no step at α = 3.
 
 `phases` is fixed once, above, by the call to `lower`. A fitting loop that then calls `lower` again for every new candidate value throws that away: it re-derives `k = round(1 / c²)` from whatever the value happens to be, which is exactly the non-differentiable step the fixed-`phases` recipe exists to avoid, and it repeats the extra work of choosing a structure that has already been chosen.
 
-The structure-preserving alternative is [`with_parameters`](@ref): it rebuilds a lowering with new continuous parameters and the same structure, so it is the operation to call inside the differentiated region — a sampler, an optimiser — once `lower` has fixed `phases` outside it. [`parameters`](@ref) reads the continuous values back out, and `with_parameters(l, parameters(l)) == l` is the round trip between them.
+The structure-preserving alternative is [`with_parameters`](/lib/public#LoweredDistributions.with_parameters): it rebuilds a lowering with new continuous parameters and the same structure, so it is the operation to call inside the differentiated region — a sampler, an optimiser — once `lower` has fixed `phases` outside it. [`parameters`](/lib/public#LoweredDistributions.parameters) reads the continuous values back out, and `with_parameters(l, parameters(l)) == l` is the round trip between them.
 
 ```julia
 using LoweredDistributions: with_parameters, parameters
@@ -83,4 +83,4 @@ Inside a fitting loop this is the whole difference: `lower` runs once, outside t
 ## See also
 - `lower(dist, PhaseType)` (Public API) for the full rationale — the type-instability this recipe avoids, and the `max_phases` memory cost fixing `phases` also sidesteps.
 
-- [`with_parameters`](@ref) / [`parameters`](@ref) (Public API) for every lowered type's parameter shape, not just `PhaseType`'s.
+- [`with_parameters`](/lib/public#LoweredDistributions.with_parameters) / [`parameters`](/lib/public#LoweredDistributions.parameters) (Public API) for every lowered type's parameter shape, not just `PhaseType`'s.

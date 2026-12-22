@@ -2,7 +2,7 @@
 
 Most extensions belong in your own package, not in this one. `lower` dispatches on ordinary Julia types. Every backend entry point is a stub function that you can add a method to from anywhere. You do not need to be inside this repository to extend it. This page covers how, and when we would host the extension here instead.
 
-The lowering type hierarchy is fixed. It is [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref) and four concrete representations. The four are [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain), [`Coxian`](/lib/public#LoweredDistributions.Coxian), [`PhaseType`](/lib/public#LoweredDistributions.PhaseType) and the continuous-time Markov chain [`CTMC`](/lib/public#LoweredDistributions.CTMC). Neither extension point below adds a new one.
+The lowering type hierarchy is fixed. It is [`AbstractLowering`](/lib/public#LoweredDistributions.AbstractLowering), [`AbstractChainTrick`](/lib/public#LoweredDistributions.AbstractChainTrick) and four concrete representations. The four are [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain), [`Coxian`](/lib/public#LoweredDistributions.Coxian), [`PhaseType`](/lib/public#LoweredDistributions.PhaseType) and the continuous-time Markov chain [`CTMC`](/lib/public#LoweredDistributions.CTMC). Neither extension point below adds a new one.
 
 ## Giving a distribution an exact lowering
 
@@ -18,19 +18,19 @@ This is ordinary Julia dispatch on your own type, so it needs no extension mecha
 
 This is the path we expect most people to take, and the one we prefer.
 
-Each backend entry point is a stub function declared here, with no method attached and marked `public`. The stubs are [`ode_problem`](@ref), [`petri_net`](@ref), [`jump_problem`](@ref), [`reaction_system`](@ref) and [`linear_chain_reactions`](@ref). They are public before any backend package is loaded, so that a downstream package can supply the method.
+Each backend entry point is a stub function declared here, with no method attached and marked `public`. The stubs are [`ode_problem`](/lib/public#LoweredDistributions.ode_problem), [`petri_net`](/lib/public#LoweredDistributions.petri_net), [`jump_problem`](/lib/public#LoweredDistributions.jump_problem), [`reaction_system`](/lib/public#LoweredDistributions.reaction_system) and [`linear_chain_reactions`](/lib/public#LoweredDistributions.linear_chain_reactions). They are public before any backend package is loaded, so that a downstream package can supply the method.
 
 From your own package:
 1. Take `LoweredDistributions` as a dependency, and your target backend as a `[weakdeps]` entry in _your_ `Project.toml`.
 
 2. Register an extension in your `[extensions]` table, gated on both.
 
-3. In that extension, add a method to the relevant stub dispatching on [`AbstractLowering`](@ref), or on a narrower type if the backend only applies to one branch of the hierarchy.
+3. In that extension, add a method to the relevant stub dispatching on [`AbstractLowering`](/lib/public#LoweredDistributions.AbstractLowering), or on a narrower type if the backend only applies to one branch of the hierarchy.
 
 Your method receives the canonical view that every backend shares. Build on the public surface. [`PhaseType`](/lib/public#LoweredDistributions.PhaseType) gives you `(α, S)`. [`CTMC`](/lib/public#LoweredDistributions.CTMC) gives you the state set and the transition rates. [`lower`](/lib/public#LoweredDistributions.lower)`(dist, PhaseType)` gives you the canonical form in one type-stable step.
 
 >
-> The four in-tree backends build on `_generator(m)` (`src/generator.jl`). It returns the full state-space generator `Q` and a default initial condition for any [`AbstractLowering`](@ref). It is not exported and not marked `public`, so an out-of-tree extension should not depend on it. If your backend needs the full generator and not the phase-type view, please open an issue. We would then promote it to the public API.
+> The four in-tree backends build on `_generator(m)` (`src/generator.jl`). It returns the full state-space generator `Q` and a default initial condition for any [`AbstractLowering`](/lib/public#LoweredDistributions.AbstractLowering). It is not exported and not marked `public`, so an out-of-tree extension should not depend on it. If your backend needs the full generator and not the phase-type view, please open an issue. We would then promote it to the public API.
 >
 
 If your extension is useful to you alone, or is specific to your modelling stack, keeping it in your package is the right end state. It stays on your release cycle and we do not gate your changes.
