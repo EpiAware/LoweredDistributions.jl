@@ -135,12 +135,13 @@ function Distributions.quantile(d::PhaseTypeDist, u::Real)
 end
 
 # Invert the cdf of a law on `t ≥ 0` by bisection, doubling the upper bracket
-# from `start` until it holds `u`. A quantile carries no derivative here.
+# from `start` until it holds `u`. The search is on plain numbers, and one Newton
+# step from its answer gives the quantile the derivative of the cdf's inverse.
 function _bisect_quantile(d, u::Real, start::Real)
     0 <= u <= 1 || throw(DomainError(u, "the probability must be in [0, 1]"))
     u == 0 && return 0.0
     u == 1 && return Inf
-    lo, hi = 0.0, float(start)
+    lo, hi = 0.0, float(primal(start))
     while Distributions.cdf(d, hi) < u
         hi *= 2
     end
@@ -149,7 +150,10 @@ function _bisect_quantile(d, u::Real, start::Real)
         Distributions.cdf(d, mid) < u ? (lo = mid) : (hi = mid)
         hi - lo <= 1.0e-12 * hi && break
     end
-    return (lo + hi) / 2
+    x = (lo + hi) / 2
+    density = Distributions.pdf(d, x)
+    return density > 0 ? x - (Distributions.cdf(d, x) - u) / density :
+        oftype(density, x)
 end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and

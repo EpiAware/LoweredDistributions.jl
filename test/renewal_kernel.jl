@@ -29,6 +29,9 @@
         @test cdf(convolved(law, Exponential(1.0)), 3.0) ≈
             cdf(convolved(same(2.0), Exponential(1.0)), 3.0)
         @test quantile(law, 0.4) ≈ quantile(same(2.0), 0.4)
+        # The quantile scales as the inverse of the rate.
+        slope = ForwardDiff.derivative(r -> quantile(laws(r)[k], 0.4), 2.0)
+        @test slope ≈ -quantile(same(2.0), 0.4) / 2
         slope = ForwardDiff.derivative(r -> share(laws(r)[k]), 2.0)
         @test slope ≈ ForwardDiff.derivative(r -> share(same(r)), 2.0)
 
