@@ -57,8 +57,8 @@ struct Coxian{R <: AbstractVector{<:Real}, P <: AbstractVector{<:Real}} <:
         length(probs) == k ||
             throw(ArgumentError("rates and probs must have the same length"))
         k >= 1 || throw(ArgumentError("a Coxian needs at least one phase"))
-        all(>=(0), rates) ||
-            throw(ArgumentError("Coxian rates must be non-negative"))
+        all(>(0), rates) ||
+            throw(ArgumentError("Coxian rates must be positive; got $rates"))
         all(p -> 0 <= p <= 1, probs) ||
             throw(ArgumentError("Coxian probs must lie in [0, 1]"))
         return new{R, P}(rates, probs)
@@ -130,7 +130,9 @@ struct PhaseType{A <: AbstractVector{<:Real}, M <: AbstractMatrix{<:Real}} <:
 end
 
 # A sub-generator: non-negative off-diagonals, negative diagonals, and row
-# sums <= 0 (the shortfall leaks to the absorbing state).
+# sums <= 0 (the shortfall leaks to the absorbing state). The allowance for
+# rounding is relative to the row's own rate, so slow chains are checked as
+# strictly as fast ones.
 function _validate_subgenerator(S::AbstractMatrix)
     n = size(S, 1)
     for i in 1:n
@@ -139,7 +141,7 @@ function _validate_subgenerator(S::AbstractMatrix)
         rowsum = zero(eltype(S))
         for j in 1:n
             if i != j
-                S[i, j] >= -1.0e-9 || throw(
+                S[i, j] >= 1.0e-9 * S[i, i] || throw(
                     ArgumentError(
                         "off-diagonal sub-generator rates must be " *
                             "non-negative; S[$i, $j] = $(S[i, j])"
@@ -148,7 +150,7 @@ function _validate_subgenerator(S::AbstractMatrix)
                 rowsum += S[i, j]
             end
         end
-        rowsum <= -S[i, i] + 1.0e-6 || throw(
+        rowsum <= -S[i, i] * (1 + 1.0e-6) || throw(
             ArgumentError(
                 "sub-generator row $i sums to more than its exit rate " *
                     "allows: off-diagonal sum $rowsum > $(-S[i, i])"

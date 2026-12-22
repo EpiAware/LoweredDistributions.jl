@@ -121,8 +121,15 @@ function Distributions.cdf(d::MatrixExponential, t::Real)
     return sum(d.α .* (matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
 end
 
+# The survival is `α' exp(S t) (-S)^-1 v / norm`, taken directly so the right
+# tail does not round to zero.
 function Distributions.ccdf(d::MatrixExponential, t::Real)
-    return one(float(t)) - Distributions.cdf(d, t)
+    return exp(Distributions.logccdf(d, t))
+end
+function Distributions.logccdf(d::MatrixExponential, t::Real)
+    t < 0 && return zero(float(t))
+    E, logscale = matrix_exp_scaled(d.S .* t)
+    return log(sum(d.α .* (E * _solve(-d.S, d.v)))) + logscale - log(d.norm)
 end
 
 # `E[T^k] = k! α' (-S)^-(k+1) v / norm`.

@@ -96,34 +96,45 @@ function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
 
-# `1 - ccdf` would lose the left tail. For a short time the cdf is the series
-# `Σ t^(k+1) / (k+1)! α' S^k s` in the exit rates `s`, whose terms are built
-# from matrix-vector products and keep structural zeros exact, so a multi-phase
-# law keeps its relative precision where `-(exp(S t) - I)` would cancel to the
-# rounding error of its largest term. Otherwise the cdf sums `-(exp(S t) - I)`.
+# The log survival is taken in log space where the event is certain, so the
+# right tail stays finite.
+function Distributions.logccdf(d::PhaseTypeDist, t::Real)
+    t < 0 && return zero(float(t))
+    d.occurrence < 1 && return log(Distributions.ccdf(d, t))
+    E, logscale = matrix_exp_scaled(d.pt.S .* t)
+    return log(sum(d.pt.α .* vec(sum(E; dims = 2)))) + logscale
+end
+
+# `1 - ccdf` would lose the left tail, and so does `-(exp(S t) - I)` when the
+# cdf is small against its largest term. A small cdf is therefore summed over
+# the number of jumps, where every term is positive.
 function Distributions.cdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
     pt = d.pt
-    nrm = maximum(sum(abs, pt.S; dims = 2))
-    value = if nrm * t <= 1
-        _phase_cdf_series(pt, t)
-    else
-        -sum(pt.α .* matrix_expm1(pt.S .* t))
+    jumps = maximum(-pt.S[i, i] for i in eachindex(pt.α)) * t
+    jumps <= 1 && return d.occurrence * _phase_cdf_series(pt, t)
+    value = -sum(pt.α .* matrix_expm1(pt.S .* t))
+    if value < 1.0e-3 && jumps <= 500
+        value = _phase_cdf_series(pt, t)
     end
     return d.occurrence * value
 end
 
+# Watch the chain at the ticks of a Poisson clock of rate `q`, its fastest exit
+# rate: `P(T <= t) = Σ_k P(k ticks by t) P(absorbed within k ticks)`.
 function _phase_cdf_series(pt::PhaseType, t::Real)
-    w = _exit_rates(pt)
-    T = promote_type(eltype(w), eltype(pt.α), typeof(float(t)))
-    weight = T(t)
-    total = zero(T)
-    for k in 0:60
-        term = sum(pt.α .* w) * weight
-        total += term
-        total != 0 && abs(term) <= eps(T) * abs(total) && k > 2 && break
-        w = pt.S * w
-        weight = weight * t / (k + 2)
+    q = maximum(-pt.S[i, i] for i in eachindex(pt.α))
+    w = _exit_rates(pt) ./ q
+    ticks = exp(-q * t)
+    absorbed = zero(sum(pt.α .* w))
+    total = zero(ticks * absorbed)
+    phases = length(pt.α)
+    for k in 1:(phases + 2000)
+        ticks = ticks * (q * t) / k
+        absorbed += sum(pt.α .* w)
+        total += ticks * absorbed
+        k > max(phases, q * t) && ticks <= eps(Float64) * total && break
+        w = w + pt.S * w ./ q
     end
     return total
 end

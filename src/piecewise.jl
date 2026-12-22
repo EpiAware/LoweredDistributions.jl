@@ -157,6 +157,13 @@ function _generator(m::PiecewiseCTMC)
     )
 end
 
+# Thinning adds a `:noevent` state that nothing leaves, so it acts on the base
+# chain and the multipliers are unchanged.
+_as_ctmc(m::PiecewiseCTMC) = m
+function _thinned(m::PiecewiseCTMC, p::Real)
+    return PiecewiseCTMC(_thinned(m.chain, p), m.breaks, m.multipliers)
+end
+
 # The transient block and the start distribution are those of the base chain;
 # the multipliers scale the generator in time and do not change either.
 subgenerator(m::PiecewiseCTMC) = subgenerator(m.chain)

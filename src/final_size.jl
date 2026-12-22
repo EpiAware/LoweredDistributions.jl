@@ -55,10 +55,11 @@ _household_state(s::Integer, i::Integer) = Symbol("s", s, "i", i)
 # state for `k` ever infected is `size_k`, reached when the last infectious
 # recovers with `n - k` susceptibles left.
 function _household_chain(n::Integer, β::Real, γ::Real)
-    specs = Pair{Symbol, Tuple{Vararg{Pair{Symbol, Float64}}}}[]
+    T = typeof(float(β * γ))
+    specs = Pair{Symbol, Tuple{Vararg{Pair{Symbol, T}}}}[]
     for s in (n - 1):-1:0, i in 1:(n - s)
         recover = i == 1 ? _size_state(n - s) : _household_state(s, i - 1)
-        edges = Pair{Symbol, Float64}[recover => i * γ]
+        edges = Pair{Symbol, T}[recover => i * γ]
         s > 0 && β > 0 &&
             push!(edges, _household_state(s - 1, i + 1) => β * s * i)
         push!(specs, _household_state(s, i) => Tuple(edges))
