@@ -121,15 +121,11 @@ true
 function lower(d::Truncated)
     throw(
         ArgumentError(
-            "lower(::Truncated) has no dynamical-systems representation: " *
-                "truncation conditions on the event falling within a " *
-                "window, a " *
-                "change of measure over the whole path, not a memoryless " *
-                "dwell " *
-                "time a compartment structure could represent. Lower the " *
-                "untruncated delay directly (`lower(dist.untruncated)`) if " *
-                "the " *
-                "latent process is what is wanted."
+            "cannot lower a truncated delay: truncation conditions on when " *
+                "the event is seen, which no chain of stages does. Lower the " *
+                "delay behind it with `lower(dist.untruncated)`, or, when " *
+                "truncation only keeps the delay positive, use a positive " *
+                "family with the same mean and variance, such as a Gamma"
         )
     )
 end
