@@ -45,6 +45,7 @@ const HEAVY_TUTORIALS = [
     "backend-jump.jl",
     "backend-petri.jl",
     "composing-delays.jl",
+    "outbreak-model.jl",
 ]
 
 # Where the tutorial `.jl` sources and rendered `.md` pages live, relative to
@@ -61,6 +62,7 @@ const TUTORIALS = [
         "JumpProcesses: stochastic simulation" => "backend-jump.md",
         "AlgebraicPetri: Petri nets" => "backend-petri.md",
         "Composing delays" => "composing-delays.md",
+        "An outbreak model from a tree of delays" => "outbreak-model.md",
     ],
     "Fitting under AD (Turing)" => "fitting-ad-stable.md",
 ]
@@ -78,6 +80,7 @@ const TUTORIAL_STUBS = [
     "backend-jump.md" => "# [JumpProcesses: the exact stochastic view](@id backend-jump)",
     "backend-petri.md" => "# [AlgebraicPetri: the Petri-net view](@id backend-petri)",
     "composing-delays.md" => "# [Composing delays](@id composing-delays)",
+    "outbreak-model.md" => "# [An outbreak model from a tree of delays](@id outbreak-model)",
 ]
 
 # Heavy tutorials that always render from their `TUTORIAL_STUBS` heading and
