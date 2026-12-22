@@ -47,11 +47,11 @@ is exactly the non-differentiable step the fixed-`phases` recipe exists to
 avoid, and it repeats the extra work of choosing a structure that has
 already been chosen.
 
-The structure-preserving alternative is [`with_parameters`](@ref): it rebuilds a
+The structure-preserving alternative is [`with_parameters`](@ref LoweredDistributions.with_parameters): it rebuilds a
 lowering with new continuous parameters and the same structure, so it is
 the operation to call inside the differentiated region — a sampler, an
 optimiser — once `lower` has fixed `phases` outside it.
-[`parameters`](@ref) reads the continuous values back out, and
+[`parameters`](@ref LoweredDistributions.parameters) reads the continuous values back out, and
 `with_parameters(l, parameters(l)) == l` is the round trip between them.
 """
 
@@ -88,5 +88,5 @@ it repeats a decision already made — and, for anything but a hand-fixed
 ## See also
 
   - `lower(dist, PhaseType)` (Public API) for the full rationale — the type-instability this recipe avoids, and the `max_phases` memory cost fixing `phases` also sidesteps.
-  - [`with_parameters`](@ref) / [`parameters`](@ref) (Public API) for every lowered type's parameter shape, not just `PhaseType`'s.
+  - [`with_parameters`](@ref LoweredDistributions.with_parameters) / [`parameters`](@ref LoweredDistributions.parameters) (Public API) for every lowered type's parameter shape, not just `PhaseType`'s.
 """
