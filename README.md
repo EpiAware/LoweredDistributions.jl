@@ -10,16 +10,14 @@
 | [![cov ForwardDiff](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-forwarddiff)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-forwarddiff) | [![cov ReverseDiff](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-reversediff)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-reversediff) | [![cov ReverseDiff compiled](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-reversediff-compiled)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-reversediff-compiled) | [![cov Enzyme forward](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-enzyme-forward)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-enzyme-forward) | [![cov Enzyme reverse](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-enzyme-reverse)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-enzyme-reverse) | [![cov Mooncake reverse](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-mooncake-reverse)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-mooncake-reverse) | [![cov Mooncake forward](https://codecov.io/gh/EpiAware/LoweredDistributions.jl/graph/badge.svg?flag=ad-mooncake-forward)](https://app.codecov.io/gh/EpiAware/LoweredDistributions.jl?flags%5B0%5D=ad-mooncake-forward) |
 <!-- badges:end -->
 
-_A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+Turn a delay distribution into compartments for an ODE or stochastic model.
 
 ## Why LoweredDistributions?
 
-- A delay distribution and a compartmental model are two views of the same thing, and `lower` gives you the compartmental view without hand-deriving the generator.
-- Exact phase-type matches are used where they exist (Erlang chains, two-state continuous-time Markov chains, Coxian and general phase-type), with moment-matching as a documented fallback.
-- Every lowering converges on one canonical `PhaseType(α, S)` shape, so a new backend only has to consume that single interface.
-- Four backend extensions (Catalyst, SciMLBase, JumpProcesses, AlgebraicPetri) share the same lowering, so switching backend does not mean re-deriving the dynamical system.
-- A composed chain (ComposedDistributions.jl) or a convolved series (ConvolvedDistributions.jl) lowers as a whole, so a multi-step delay collapses to one dynamical system.
-- Lowering is exact where the maths allows it and explicit about the rest, so a shape with no meaningful lowering raises a clear error.
+- Use a delay estimated from data in a compartmental model without working out the compartments by hand.
+- Get exact compartments where they exist, and otherwise an approximation with the same mean.
+- Turn a whole chain of delays, or a sum of delays, into compartments at once.
+- Use the result as an ODE model, a reaction network, a Petri net or a stochastic simulation.
 
 See the [lowering tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) for the full hierarchy, the fitting criterion, and a worked example across all four backends.
 
@@ -58,15 +56,11 @@ See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the 
 
 ## Related packages
 
-- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains.
-  Loaded alongside this package, it lets `lower` take a whole `Sequential`, `Resolve`, `Compete`, `Parallel` or `Choose` chain and return one dynamical system.
-- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays.
-  A lowering extension here lowers a convolved series as a whole.
-- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time.
-  The modifiers that carry dynamics lower: an `affine` rescale, a hazard `modify` (a piecewise one to a `PiecewiseCTMC`) on an `Exponential`, and `thin`.
-  The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.
-- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/stable/) adds primary-event and interval censoring on top of a delay distribution, upstream of any lowering.
-- [DistributionsInference.jl](https://github.com/EpiAware/DistributionsInference.jl) is the emerging home for probabilistic-programming integrations across the EpiAware distribution packages.
+- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/): when you want to join the delays between events, such as symptom onset, admission and death, into one model.
+- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/stable/): when you want the total of several delays, or the difference between two, without the steps in between.
+- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/stable/): when event times are only known to the day or to a range.
+- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/): when you want to rescale, shift or weight a delay, or change its hazard.
+- [DistributionsInference.jl](https://distributionsinference.epiaware.org/stable/): when you want to estimate the parameters of a model from data.
 
 ## Where to learn more
 
