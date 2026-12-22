@@ -140,3 +140,33 @@ end
     end
     @test_throws ArgumentError lower(parallel(:a => G, :b => E), PhaseType)
 end
+
+@testitem "lowered laws: values at infinity" begin
+    using LoweredDistributions, Distributions, Test
+    using ComposableRecurrences: delay_lags
+    using LoweredDistributions: PhaseTypeDist, ctmc
+
+    α, S = [1.0, 0.0], [-2.0 2.0; 0.0 -2.0]
+    stages = ctmc(:a => (:b => 2.0), :b => (:done => 2.0))
+    chain = PiecewiseCTMC(stages, [1.0], [1.0, 1.0])
+    phase = PhaseType(α, S)
+    G = Gamma(2.0, 0.5)
+    for law in (
+            MatrixExponential(α, S, [0.0, 1.0]),
+            MatrixExponential(α, chain, [0.0, 1.0]), PhaseTypeDist(phase, 1.0),
+        )
+        for f in (pdf, logpdf, cdf, logcdf, ccdf, logccdf)
+            @test f(law, Inf) == f(G, Inf)
+        end
+        @test delay_lags(law) == delay_lags(G)
+        @test_throws DomainError cdf(law, NaN)
+    end
+
+    # An event that may never happen.
+    law = PhaseTypeDist(phase, 0.6)
+    @test cdf(law, Inf) == 0.6
+    @test ccdf(law, Inf) ≈ 0.4
+    @test logccdf(law, Inf) ≈ log(0.4)
+    @test quantile(law, 0.6) == Inf
+    @test isfinite(quantile(law, 0.59))
+end
