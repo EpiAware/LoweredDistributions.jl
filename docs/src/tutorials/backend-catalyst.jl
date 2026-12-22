@@ -17,8 +17,8 @@ using DataFramesMeta
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
 md"""
-`linear_chain_reactions` gives one species for each compartment, and the reactions between them.
-`internal` holds the reactions that move people through the compartments and out to `R`.
+`linear_chain_reactions` gives one species for each compartment, and the reactions that move people through them to `R`.
+The first compartment is `I` itself.
 """
 
 t = Catalyst.default_t()
@@ -26,19 +26,18 @@ t = Catalyst.default_t()
 @parameters β
 
 stages = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
-stages.internal
+stages.reactions
 
-# Anyone in a stage can infect, and a new infection starts in the first stage.
+# Anyone in a compartment can infect, and a new infection goes into `I`.
 
-first_stage = first(stages.species)
 infection = [
-    Reaction(β, [S, stage], [first_stage, stage], [1, 1], [1, 1])
-        for stage in stages.species if stage !== first_stage
+    Reaction(β, [S, stage], [I, stage], [1, 1], [1, 1])
+        for stage in stages.species if !isequal(stage, I)
 ]
-push!(infection, Reaction(β, [S, first_stage], [first_stage], [1, 1], [2]))
+push!(infection, Reaction(β, [S, I], [I], [1, 1], [2]))
 
 gamma_sir = complete(
-    ReactionSystem(vcat(infection, stages.internal), t; name = :gamma_sir)
+    ReactionSystem(vcat(infection, stages.reactions), t; name = :gamma_sir)
 );
 
 # For comparison, this is the same model with an exponential infectious period of the same mean.
