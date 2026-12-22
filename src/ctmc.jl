@@ -431,8 +431,8 @@ end
 _exits(S::AbstractMatrix) = [-sum(view(S, i, :)) for i in axes(S, 1)]
 
 # The generator over transient states with sub-generator `S` plus one absorbing
-# state for each column of `exits`, the rates into it. `exits` comes from `S`, so
-# `S` alone sets the element type.
+# state for each column of `exits`, the rates into it. `exits` comes from `S`,
+# so `S` alone sets the element type.
 function _with_absorbing(S::AbstractMatrix, exits::AbstractMatrix)
     T = promote_type(eltype(S), Float64)
     k, m = size(exits)

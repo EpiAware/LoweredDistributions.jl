@@ -302,8 +302,9 @@ the first exit (the minimum of the racing delays).
 lower(d::Compete) = foldl(_race, map(_canonical, d.delays))
 
 # Two phase types run side by side until either one exits.
-_race(p::PhaseType, q::PhaseType) =
-    PhaseType(_product(p.α, q.α), _kron_sum(p.S, q.S))
+function _race(p::PhaseType, q::PhaseType)
+    return PhaseType(_product(p.α, q.α), _kron_sum(p.S, q.S))
+end
 
 # --- Shared: transparent tie ------------------------------------------------
 
