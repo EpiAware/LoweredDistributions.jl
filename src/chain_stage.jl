@@ -1,9 +1,7 @@
 # Linear-chain trick: an Erlang(k, θ) (integer-shape Gamma) delay is k
 # Exponential(θ) sub-stages in series, each leaving at rate 1/θ; an
 # Exponential(θ) is the k = 1 case. `compartment_stages` reads that
-# `(rate, stages)` structure off a single leaf distribution, ported from
-# CensoredDistributions.jl's `linear_chain.jl` (the `Sequential`-chain overload
-# stays there — this leaf package has no composer stack to feed it).
+# `(rate, stages)` structure off a single leaf distribution.
 
 @doc raw"""
 A single Erlang stage of a linear-chain delay representation.

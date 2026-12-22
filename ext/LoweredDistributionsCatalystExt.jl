@@ -34,9 +34,8 @@ end
 # phase has α_j > 0 (the branching / hyperexponential case). `μ = -S[1, 1]`
 # (phase 1's own exit rate, always > 0 by the PhaseType sub-generator
 # invariant) is an arbitrary-but-fixed positive reference; for a Coxian/
-# ErlangChain (single-entry α = [1, 0, ...]) this reduces to the original
-# CensoredDistributions.jl convention (entry rate = phase 1's exit rate)
-# exactly, since only the j = 1 term is ever built.
+# ErlangChain (single-entry α = [1, 0, ...]) the entry rate is phase 1's exit
+# rate, since only the j = 1 term is built.
 function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
     k = length(pt.α)
     species = _phase_species(k, prefix)
