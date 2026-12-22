@@ -425,29 +425,43 @@ function _checked_outcome(m::CTMC, outcome::Symbol)
     return j
 end
 
+# The rate at which each transient state leaves for an absorbing one: the row
+# shortfall of the sub-generator. Read entry by entry, as ReverseDiff cannot mix
+# the result of a matrix product with plain numbers.
+_exits(S::AbstractMatrix) = [-sum(view(S, i, :)) for i in axes(S, 1)]
+
+# The generator over transient states with sub-generator `S` plus one absorbing
+# state for each column of `exits`, the rates into it. `exits` comes from `S`, so
+# `S` alone sets the element type.
+function _with_absorbing(S::AbstractMatrix, exits::AbstractMatrix)
+    T = promote_type(eltype(S), Float64)
+    k, m = size(exits)
+    return T[
+        if i > k
+            zero(T)
+        elseif j <= k
+            S[i, j]
+        else
+            exits[i, j - k]
+        end
+            for i in 1:(k + m), j in 1:(k + m)
+    ]
+end
+
 # Any lowering as a `CTMC`: a chain is its generator over the phases plus one
 # absorbing `:absorbed` state, with the phase-type's own initial distribution.
-# Built with element-typed comprehensions so the generator is always a `Matrix`.
 _as_ctmc(m::CTMC) = m
 function _as_ctmc(l::AbstractChainTrick)
     pt = PhaseType(l)
     k = length(pt.α)
-    T = promote_type(eltype(pt.α), eltype(pt.S), Float64)
-    Q = T[
-        if i > k
-            zero(T)
-        elseif j <= k
-            pt.S[i, j]
-        elseif j == k + 1
-            -sum(view(pt.S, i, :))
-        else
-            zero(T)
-        end
-            for i in 1:(k + 1), j in 1:(k + 1)
-    ]
-    init = T[i <= k ? pt.α[i] : zero(T) for i in 1:(k + 1)]
-    states = (ntuple(i -> Symbol("phase_", i), k)..., :absorbed)
-    return CTMC(states, Q, init)
+    Q = _with_absorbing(pt.S, reshape(_exits(pt.S), k, 1))
+    init = _padded(pt.α, 1, eltype(Q))
+    return CTMC((ntuple(i -> Symbol("phase_", i), k)..., :absorbed), Q, init)
+end
+
+# `x` followed by `n` zeros.
+function _padded(x::AbstractVector, n::Int, ::Type{T} = eltype(x)) where {T}
+    return T[i <= length(x) ? x[i] : zero(T) for i in 1:(length(x) + n)]
 end
 
 # Thin a lowering: with probability `p` the event happens as before, and with
@@ -458,23 +472,18 @@ function _thinned(m::CTMC, p::Real)
     0 <= p <= 1 || throw(
         ArgumentError("a thinning probability must be in [0, 1]; got $p")
     )
-    n = length(m.states)
-    T = promote_type(eltype(m.Q), typeof(p), Float64)
-    init0 = T[i == 1 ? one(T) : zero(T) for i in 1:n]
-    m.init === nothing || (init0 = T[m.init[i] for i in 1:n])
-    sink = state_index(m, :noevent)
-    if sink === nothing
-        Q = T[
-            i <= n && j <= n ? m.Q[i, j] : zero(T)
-                for i in 1:(n + 1), j in 1:(n + 1)
-        ]
-        init = T[i <= n ? p * init0[i] : one(T) - p for i in 1:(n + 1)]
-        return CTMC((m.states..., :noevent), Q, init)
+    states, Q, init0 = m.states, m.Q, _start(m)
+    if state_index(m, :noevent) === nothing
+        Q = _with_absorbing(Q, zeros(length(states), 1))
+        states = (states..., :noevent)
+        init0 = _padded(init0, 1)
     end
+    T = promote_type(eltype(init0), typeof(p), Float64)
     init = T[
-        i == sink ? p * init0[i] + (one(T) - p) : p * init0[i] for i in 1:n
+        s === :noevent ? p * x + (one(T) - p) : p * x
+            for (s, x) in zip(states, init0)
     ]
-    return CTMC(m.states, m.Q, init)
+    return CTMC(states, Q, init)
 end
 
 # The inverse of `_thinned`: a chain with a `:noevent` sink read as the phase
@@ -491,11 +500,7 @@ function _split_noevent(m::CTMC)
                 ":noevent is."
         )
     )
-    init = if m.init === nothing
-        _onehot(eltype(m.Q), length(m.states), 1)
-    else
-        m.init
-    end
+    init = _start(m)
     occurrence = sum(init[keep])
     occurrence > 0 ||
         throw(ArgumentError("the event never occurs, so there is no delay"))
@@ -531,20 +536,6 @@ end
 
 # --- Absorbing CTMC -> canonical phase type ---------------------------------
 
-function _transient_init(m::CTMC, transient, ::Type{T}) where {T}
-    if m.init === nothing
-        return [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
-    end
-    sum(m.init[transient]) ≈ 1 || throw(
-        ArgumentError(
-            "the chain starts in an absorbing state with positive " *
-                "probability, " *
-                "so it is not a proper phase-type (the event may never happen)."
-        )
-    )
-    return T.(m.init[transient])
-end
-
 @doc raw"""
     PhaseType(m::CTMC)
 
@@ -559,19 +550,23 @@ A chain with no absorbing state, or with more than one, throws an
 `ArgumentError`.
 """
 function PhaseType(m::CTMC)
-    n = length(m.states)
-    absorbing = _absorbing_states(m)
-    length(absorbing) == 1 || throw(
+    transient = _transient_states(m)
+    absorbing = length(m.states) - length(transient)
+    absorbing == 1 || throw(
         ArgumentError(
             "a scalar phase-type needs exactly one absorbing state; this " *
-                "$(n)-state CTMC has $(length(absorbing))"
+                "$(length(m.states))-state CTMC has $absorbing"
         )
     )
-    transient = [i for i in 1:n if i != only(absorbing)]
     isempty(transient) &&
         throw(ArgumentError("a phase type needs at least one transient state"))
-    S = m.Q[transient, transient]
-    T = eltype(S)
-    α = _transient_init(m, transient, T)
-    return PhaseType(α, S)
+    α = _start(m)[transient]
+    sum(α) ≈ 1 || throw(
+        ArgumentError(
+            "the chain starts in an absorbing state with positive " *
+                "probability, so it is not a proper phase-type (the event " *
+                "may never happen)."
+        )
+    )
+    return PhaseType(α, m.Q[transient, transient])
 end

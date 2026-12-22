@@ -24,7 +24,8 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, quantile,
     var
-using ComposedDistributions: sequential, resolve, compete, parallel, choose
+using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
+    choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
@@ -86,6 +87,7 @@ const FIXED_K_ERLANG =
     "lower(dist, PhaseType; phases) fixed-count survival gradient"
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
+const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
 const WITH_PARAMETERS_ERLANG =
     "reconstruct(ErlangChain, rates) survival gradient"
 const WITH_PARAMETERS_COXIAN =
@@ -388,6 +390,22 @@ function _composed_joint_transition(θ)
         transition_probability(c, 5.0)[1, 2]
 end
 
+# The chains that keep one absorbing state for each outcome, with `θ[2]` the
+# probability of the event in the `resolve`. The two-phase Gamma puts a
+# within-delay transition on the path.
+function _composed_outcomes(θ)
+    race = lower(
+        compete(:a => Gamma(2.0, exp(θ[1])), :b => Exponential(3.0)), CTMC
+    )
+    p = 1 / (1 + exp(-θ[2]))
+    split = lower(
+        resolve(:a => (Gamma(2.0, exp(θ[1])), p), :none => (NoEvent(), 1 - p)),
+        CTMC
+    )
+    return absorption_probability(race, :a, 5.0) +
+        absorption_probability(split, :a, 5.0)
+end
+
 # The `with_parameters` verb: a fitting loop lowers once to fix the structure,
 # then rebuilds only the continuous parameters under the sampler. Every
 # scenario above differentiates `lower` itself, so none of them would catch a
@@ -680,6 +698,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             name = COMPOSED_JOINT,
             res1 = with_reference ?
                 _reference(_composed_joint_transition, θ11, ()) : nothing
+        )
+    )
+
+    θ_outcomes = [log(2.0), 0.5]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_outcomes, θ_outcomes;
+            name = COMPOSED_OUTCOMES,
+            res1 = with_reference ?
+                _reference(_composed_outcomes, θ_outcomes, ()) : nothing
         )
     )
 
