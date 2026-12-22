@@ -42,7 +42,9 @@ function final_size(n::Integer, β::Real, infectious_period::Exponential)
     )
     γ = inv(mean(infectious_period))
     m = _household_chain(n, β, γ)
-    probs = [absorption_probability(m, _size_state(k)) for k in 1:n]
+    # The number of states is only known at run time, so the type is given.
+    T = typeof(float(β * γ))
+    probs = T[absorption_probability(m, _size_state(k)) for k in 1:n]
     return Distributions.DiscreteNonParametric(
         collect(1:n), probs ./ sum(probs)
     )
