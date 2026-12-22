@@ -1,100 +1,62 @@
 md"""
 # [JumpProcesses: the exact stochastic view](@id backend-jump)
 
-Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
-See [Lowering a distribution to a dynamical system](@ref lowering-backends) for what `lower` does.
+`jump_problem` simulates individuals who move from compartment to compartment at random times.
 """
 
 using LoweredDistributions
 using LoweredDistributions: jump_problem
 using Distributions
-
-d = Gamma(3.0, 1.5)
-chain = lower(d)
-
-md"""
-`jump_problem` puts a single individual in the entry state and lets it jump between states at the generator's rates.
-Solving with `SSAStepper()` draws one exact sample path of the underlying Markov chain, so the time it first reaches the absorbing state is one exact draw from `d`.
-"""
-
 using JumpProcesses
 using Random
-using Statistics
 using CairoMakie
 using AlgebraOfGraphics
 using DataFramesMeta
 
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
+delay = Gamma(3.0, 1.5)
+chain = lower(delay)
 
-jprob = jump_problem(chain, (0.0, 100.0))
-jsol = solve(jprob, SSAStepper())
-jsol.u[end]        # the individual has ended in the absorbed compartment
-
-# The absorption time is the first time the last (absorbed) compartment holds the individual.
-# A path that has not absorbed by the end of `tspan` has no absorption time.
-# The function says so rather than return a wrong number.
-# For this delay the span is more than twenty means.
-# A heavier-tailed delay would need a longer span.
-
-function absorption_time(s)
-    i = findfirst(u -> u[end] == 1, s.u)
-    i === nothing &&
-        error(
-        "the individual had not absorbed by the end of tspan; " *
-            "extend it and simulate again"
-    )
-    return s.t[i]
-end
-
-absorption_time(jsol)
-
-# Each path is a piecewise-constant hop between states.
-# A handful of them plotted as step trajectories shows the stochastic realisations this backend draws.
-# Several individuals jump through the chain at different times.
-# Each absorbs on its own schedule.
+# ## One person at a time
+#
+# Each line is one person.
+# They pass through the three compartments and then finish.
 
 Random.seed!(20_260_701)
-function path_df(p)
-    s = solve(jump_problem(chain, (0.0, 15.0)), SSAStepper())
-    states = [findfirst(==(1), u) for u in s.u]
-    return DataFrame(t = s.t, state = states, path = "path $p")
+function person(i)
+    sol = solve(jump_problem(chain, (0.0, 15.0)), SSAStepper())
+    return DataFrame(
+        t = sol.t, state = [findfirst(==(1), u) for u in sol.u],
+        person = "person $i"
+    )
 end
-paths_df = reduce(vcat, path_df(p) for p in 1:6)
 draw(
-    data(paths_df) *
-        mapping(:t, :state, color = :path) *
-        visual(Stairs; step = :post);
-    axis = (xlabel = "Time", ylabel = "State index (chain phases, then absorbed)")
+    data(reduce(vcat, person(i) for i in 1:5)) *
+        mapping(:t, :state, color = :person) *
+        visual(Stairs; step = :post, linewidth = 2);
+    axis = (
+        xlabel = "Time (days)", ylabel = "",
+        yticks = (1:4, ["compartment 1", "compartment 2", "compartment 3", "finished"]),
+    )
 )
 
-# One path is a single draw, so draw many and compare their mean and standard deviation with the distribution we lowered.
-# This is a stochastic check, so it agrees to Monte Carlo error rather than to solver tolerance.
+# ## A group of patients
+#
+# `u0` sets how many people start in each compartment.
+# With 30 patients who all start on the same day, the number still waiting differs from one run to the next.
 
-Random.seed!(20_260_714)
-draws = [
-    absorption_time(solve(jump_problem(chain, (0.0, 100.0)), SSAStepper()))
-        for _ in 1:2000
-]
-
-println(
-    "simulated mean = ", round(mean(draws); digits = 3),
-    "   Gamma mean = ", round(mean(d); digits = 3)
-)
-println(
-    "simulated sd   = ", round(std(draws); digits = 3),
-    "   Gamma sd   = ", round(std(d); digits = 3)
-)
-
-# Plotting the 2000 draws as a normalised histogram against the exact density is the direct visual check: the simulated absorption times land on the delay we lowered.
-
-ts_grid = 0.0:0.05:15.0
-density_df = DataFrame(t = collect(ts_grid), density = pdf.(d, ts_grid))
+ts = collect(0.0:0.1:15.0)
+function waiting(run)
+    prob = jump_problem(chain, (0.0, 15.0); u0 = [30, 0, 0, 0])
+    sol = solve(prob, SSAStepper())
+    return DataFrame(
+        t = ts, waiting = [30 - sol(t)[end] for t in ts], run = run
+    )
+end
 draw(
-    (
-        data((t = draws,)) * mapping(:t) *
-            AlgebraOfGraphics.density(datalimits = (0.0, 15.0))
-    ) +
-        (data(density_df) * mapping(:t, :density) * visual(Lines, linewidth = 2));
-    axis = (xlabel = "Absorption time", ylabel = "Density")
+    data(reduce(vcat, waiting(i) for i in 1:20)) *
+        mapping(:t, :waiting, group = :run => nonnumeric) *
+        visual(Lines, color = (:steelblue, 0.4));
+    axis = (xlabel = "Time (days)", ylabel = "Patients still waiting")
 )

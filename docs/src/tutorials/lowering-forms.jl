@@ -1,4 +1,4 @@
-# # The forms a lowering can take
+# # [The forms a lowering can take](@id lowering-forms)
 #
 # `lower` returns one of three representations, chosen from the value of the
 # distribution you give it.
@@ -114,6 +114,5 @@ lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal)
 # `lower(dist, PhaseType)` returns the canonical `(α, S)` for any of these.
 # [`Coxian`](@ref) is reachable by conversion, not from `lower`.
 #
-# See the [lowering tutorial](@ref lowering-backends) for how faithfully each
-# fit reproduces the density it came from, and for the backends that consume
-# the canonical form.
+# See the [lowering tutorial](@ref lowering-backends) for the backends that
+# use a lowering.

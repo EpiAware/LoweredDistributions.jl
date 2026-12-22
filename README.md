@@ -53,7 +53,7 @@ lower(Gamma(3.0, 1.5))
 Some leaves have no single lowering and are refused with an `ArgumentError`.
 These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
-The [tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) takes one delay through all four backends and checks each against the distribution it came from.
+The [tutorial](https://lowereddistributions.epiaware.org/dev/tutorials/lowering-backends) says what each of the four backends is for.
 See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
 
 ## Related packages
