@@ -176,21 +176,21 @@ end
     using LoweredDistributions, Distributions
 
     # A near-deterministic delay needs k = round(1 / c²) phases, and the
-    # canonical form holds a dense k x k sub-generator: Normal(5, 0.001) has
+    # canonical form holds a dense k x k sub-generator: Gamma(2.5e7, 2e-7) has
     # c² = 4e-8, so it would ask for 25 million phases (and hundreds of
     # terabytes) before returning. The cap turns that into an error naming the
     # limit, rather than an OutOfMemoryError.
-    @test_throws ArgumentError lower(Normal(5.0, 0.001), PhaseType)
+    @test_throws ArgumentError lower(Gamma(2.5e7, 2.0e-7), PhaseType)
     @test_throws ArgumentError lower(Gamma(1.0e6, 1.0e-6), PhaseType)
 
     # The chain is still built when the caller opts into it.
-    tight = lower(Normal(5.0, 0.5), PhaseType; max_phases = 200)
+    tight = lower(Gamma(100.0, 0.05), PhaseType; max_phases = 200)
     @test length(tight.α) == 100          # c² = 0.01 -> 100 phases
     @test size(tight.S) == (100, 100)
 
     # ... and rejected when the cap is set below what the fit needs.
     @test_throws ArgumentError lower(
-        Normal(5.0, 0.5), PhaseType; max_phases = 50
+        Gamma(100.0, 0.05), PhaseType; max_phases = 50
     )
 
     # The over-dispersed branch is always two phases, so the cap never bites.
@@ -243,7 +243,7 @@ end
     # exactly the requested count.
     @test length(lower(Gamma(0.5, 1.0), PhaseType; phases = 5).α) == 5
     @test length(lower(Exponential(2.0), PhaseType; phases = 5).α) == 5
-    @test length(lower(Normal(5.0, 0.001), PhaseType; phases = 3).α) == 3
+    @test length(lower(Gamma(2.5e7, 2.0e-7), PhaseType; phases = 3).α) == 3
 
     # A positive integer is required, and the fixed-count path is type-stable.
     @test_throws ArgumentError lower(Gamma(3.0, 1.5), PhaseType; phases = 0)

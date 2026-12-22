@@ -1,0 +1,108 @@
+# Values at small and large times, checked against closed forms.
+
+@testitem "generators: rounding is allowed for relative to the rate" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: ctmc, absorption_probability
+
+    for rate in (1.0e-7, 1.0, 1.0e7)
+        S = rate .* [-1.0 8.0; 0.0 -1.0]
+        @test_throws ArgumentError PhaseType([1.0, 0.0], S)
+        @test_throws ArgumentError CTMC(
+            (:a, :b), rate .* [-1.0 1.1; 0.0 0.0], nothing
+        )
+        # Rows that miss by rounding are accepted.
+        @test PhaseType([1.0, 0.0], rate .* [-0.3 0.1 + 0.2; 0.0 -1.0]) isa
+            PhaseType
+    end
+    @test_throws ArgumentError Coxian([1.0, 0.0], [1.0, 0.0])
+
+    # A slow state is not an absorbing one.
+    slow = ctmc(:a => (:b => 1.0e-13))
+    @test absorption_probability(slow, :b) ≈ 1
+end
+
+@testitem "lowered laws: both tails" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: PhaseTypeDist, ctmc
+
+    # One stage, or a chain of equal stages, against Exponential and Gamma.
+    E = Exponential(1.0)
+    one_stage = MatrixExponential([1.0], fill(-1.0, 1, 1), [1.0])
+    chain = PiecewiseCTMC(ctmc(:on => (:off => 1.0)), [2.0], [1.0, 3.0])
+    piecewise = MatrixExponential([1.0], chain, [1.0])
+    for t in (1.0e-8, 0.5, 5.0, 40.0)
+        @test cdf(one_stage, t) ≈ cdf(E, t)
+        @test logccdf(one_stage, t) ≈ -t
+        @test ccdf(piecewise, t) + cdf(piecewise, t) ≈ 1
+    end
+    # The weight after `t` is `exp(-2) exp(-3 (t - 2)) / 3` past the break.
+    total = 1 - exp(-2) + exp(-2) / 3
+    @test logccdf(piecewise, 40.0) ≈ -2 - 3 * 38 - log(3 * total)
+
+    # An Erlang time is after `t` when fewer than `k` events happen by `t`.
+    log_events(j, t) = j * log(big(t)) - t - log(factorial(big(j)))
+    for k in (3, 80, 150), t in (1.0e-3, 0.2, 1.0, 20.0, k + 0.5, 10.0 * k)
+        law = PhaseTypeDist(lower(Gamma(float(k), 1.0), PhaseType), 1.0)
+        after = sum(exp(log_events(j, t)) for j in 0:(k - 1))
+        by = sum(exp(log_events(j, t)) for j in k:(k + 3000))
+        log(by) > -600 && @test logcdf(law, t) ≈ log(by) rtol = 1.0e-8 atol =
+            1.0e-12
+        @test logccdf(law, t) ≈ log(after) rtol = 1.0e-8 atol = 1.0e-12
+    end
+end
+
+@testitem "lower: very dispersed delays keep their two moments" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: PhaseTypeDist
+
+    d = LogNormal(0.0, 6.2)
+    law = PhaseTypeDist(lower(d, PhaseType), 1.0)
+    @test mean(law) ≈ mean(d)
+    @test var(law) ≈ var(d)
+end
+
+@testitem "lower: a delay is continuous and not negative" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: compartment_stages
+
+    for target in ((), (PhaseType,))
+        @test_throws "discrete" lower(Poisson(2.0), target...)
+        @test_throws "cannot be negative" lower(Normal(5.0, 1.0), target...)
+    end
+    @test_throws "cannot be negative" lower(
+        Normal(5.0, 1.0), PhaseType; phases = 3
+    )
+    @test_throws "discrete" compartment_stages(
+        Poisson(2.0); moment_match = true
+    )
+end
+
+@testitem "lower: rescaled and thinned piecewise hazards" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: absorption_probability
+    using ModifiedDistributions: affine, modify, piecewise_effect, thin,
+        LogLink
+
+    d = modify(
+        Exponential(2.0),
+        piecewise_effect(; breaks = [1.0], multipliers = [1.0, 0.5]);
+        link = LogLink
+    )
+    base = lower(d)
+    slower = lower(affine(d; scale = 3.0))
+    thinned = lower(thin(d, 0.4))
+    for t in (0.5, 1.0, 4.0)
+        p = absorption_probability(base, :absorbed, t)
+        @test p ≈ cdf(d, t)
+        @test absorption_probability(slower, :absorbed, 3t) ≈ p
+        @test absorption_probability(thinned, :absorbed, t) ≈ 0.4 * p
+    end
+end
+
+@testitem "final_size differentiates in the infection rate" begin
+    using LoweredDistributions, Distributions, ForwardDiff, Test
+    using LoweredDistributions: final_size
+
+    share(β) = pdf(final_size(2, β, Exponential(1.0)), 2)
+    @test ForwardDiff.derivative(share, 0.5) ≈ 1 / 1.5^2
+end
