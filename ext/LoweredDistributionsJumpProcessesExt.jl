@@ -18,47 +18,35 @@ using JumpProcesses: ConstantRateJump, DiscreteCallback, DiscreteProblem,
 
 function jump_problem(m::AbstractLowering, tspan; u0 = nothing)
     gen = _generator(m)
-    Q = gen.Q
+    moves = _transitions(gen.Q)
+    maj = MassActionJump(
+        [rate for (_, _, rate) in moves],
+        [[i => 1] for (i, _, _) in moves],
+        [[i => -1, j => 1] for (i, j, _) in moves]; scale_rates = false
+    )
+    u0v = u0 === nothing ? _default_counts(gen.u0) : u0
+    return JumpProblem(DiscreteProblem(u0v, tspan), Direct(), maj)
+end
+
+# Every transition `i -> j` with a positive rate, as `(i, j, rate)`.
+function _transitions(Q)
     eltype(Q) <: Real || throw(
         ArgumentError(
             "jump_problem needs constant transition rates (a Real element " *
                 "type); got $(eltype(Q))."
         )
     )
-    n = size(Q, 1)
-    u0v = if u0 !== nothing
-        u0
-    else
-        all(x -> isapprox(x, round(x); atol = 1.0e-8), gen.u0) ||
-            throw(
-            ArgumentError(
-                "the lowering has no single deterministic starting state " *
-                    "(a mixture initial distribution α); pass an explicit " *
-                    "`u0` (a Vector{<:Integer} of per-state population counts)."
-            )
-        )
-        round.(Int, gen.u0)
-    end
-    rates = eltype(Q)[]
-    reactant_stoch = Vector{Pair{Int, Int}}[]
-    net_stoch = Vector{Pair{Int, Int}}[]
-    for i in 1:n, j in 1:n
-
-        i == j && continue
-        Q[i, j] > 0 || continue
-        push!(rates, Q[i, j])
-        push!(reactant_stoch, [i => 1])
-        push!(net_stoch, [i => -1, j => 1])
-    end
-    isempty(rates) && throw(
+    states = axes(Q, 1)
+    moves = [
+        (i, j, Q[i, j]) for i in states for j in states if i != j && Q[i, j] > 0
+    ]
+    isempty(moves) && throw(
         ArgumentError(
             "the lowering has no positive-rate transitions to build a jump " *
                 "process from"
         )
     )
-    maj = MassActionJump(rates, reactant_stoch, net_stoch; scale_rates = false)
-    dprob = DiscreteProblem(u0v, tspan)
-    return JumpProblem(dprob, Direct(), maj)
+    return moves
 end
 
 # A piecewise chain has rates that change at the breaks. Each transition is a
@@ -67,31 +55,16 @@ end
 # the new rate.
 function jump_problem(m::PiecewiseCTMC, tspan; u0 = nothing)
     gen = _generator(m.chain)
-    Q = gen.Q
-    eltype(Q) <: Real || throw(
-        ArgumentError(
-            "jump_problem needs constant transition rates (a Real element " *
-                "type); got $(eltype(Q))."
-        )
-    )
     u0v = u0 === nothing ? _default_counts(gen.u0) : u0
     multiplier = Ref(float(first(m.multipliers)))
     function set_multiplier!(t)
         multiplier[] = m.multipliers[searchsortedlast(m.breaks, t) + 1]
         return nothing
     end
-    jumps = ConstantRateJump[]
-    n = size(Q, 1)
-    for i in 1:n, j in 1:n
-        i == j && continue
-        Q[i, j] > 0 && push!(jumps, _transition_jump(Q[i, j], i, j, multiplier))
-    end
-    isempty(jumps) && throw(
-        ArgumentError(
-            "the lowering has no positive-rate transitions to build a jump " *
-                "process from"
-        )
-    )
+    jumps = [
+        _transition_jump(rate, i, j, multiplier)
+            for (i, j, rate) in _transitions(gen.Q)
+    ]
     switch = DiscreteCallback(
         (u, t, integrator) -> t in m.breaks,
         function (integrator)

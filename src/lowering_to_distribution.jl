@@ -72,13 +72,10 @@ function Base.show(io::IO, d::PhaseTypeDist)
     return nothing
 end
 
-# The per-phase exit rates: each row's shortfall against its own diagonal.
-_exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
-
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
     (t < 0 || t == Inf) && return zero(float(t))
     E = matrix_exp(d.pt.S .* t)
-    return d.occurrence * sum(d.pt.α .* (E * _exit_rates(d.pt)))
+    return d.occurrence * sum(d.pt.α .* (E * _exits(d.pt.S)))
 end
 
 # Taken in log space so the right tail, where the density underflows, stays
@@ -86,7 +83,7 @@ end
 function Distributions.logpdf(d::PhaseTypeDist, t::Real)
     (t < 0 || t == Inf) && return oftype(float(t), -Inf)
     E, logscale = matrix_exp_scaled(d.pt.S .* t)
-    dens = sum(d.pt.α .* (E * _exit_rates(d.pt)))
+    dens = sum(d.pt.α .* (E * _exits(d.pt.S)))
     return log(d.occurrence) + log(dens) + logscale
 end
 
@@ -127,7 +124,7 @@ end
 # rate: `P(T <= t) = Σ_k P(k ticks by t) P(absorbed within k ticks)`.
 function _phase_cdf_series(pt::PhaseType, t::Real)
     q = maximum(-pt.S[i, i] for i in eachindex(pt.α))
-    w = _exit_rates(pt) ./ q
+    w = _exits(pt.S) ./ q
     ticks = exp(-q * t)
     absorbed = zero(sum(pt.α .* w))
     total = zero(ticks * absorbed)
