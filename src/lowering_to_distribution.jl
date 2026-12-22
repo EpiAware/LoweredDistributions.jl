@@ -135,8 +135,8 @@ function Distributions.quantile(d::PhaseTypeDist, u::Real)
 end
 
 # Invert the cdf of a law on `t ≥ 0` by bisection, doubling the upper bracket
-# from `start` until it holds `u`. The search is on plain numbers, and one Newton
-# step from its answer gives the quantile the derivative of the cdf's inverse.
+# from `start` until it holds `u`. The search is on plain numbers, and one
+# Newton step from its answer gives the derivative of the cdf's inverse.
 function _bisect_quantile(d, u::Real, start::Real)
     0 <= u <= 1 || throw(DomainError(u, "the probability must be in [0, 1]"))
     u == 0 && return 0.0
