@@ -10,6 +10,7 @@
 function _two_moments(d, caller::String)
     _check_distribution_input(d, caller)
     m, v = _read_moments(d, caller)
+    _check_not_negative(d, caller)
     (isfinite(m) && isfinite(v) && m > 0 && v > 0) || throw(
         ArgumentError(
             "$caller needs a finite positive mean and variance; got " *
@@ -35,7 +36,7 @@ end
 # `k x k` sub-generator. An `ErlangChain` stores the same chain in a single
 # `ChainStage` (`k` as an `Int`), so its memory does not grow with `k` at all,
 # whereas `S` here is dense and `k` scales as `1 / c²` — a tight delay
-# (`Normal(5, 0.001)`, `c² = 4e-8`) asks for 25 million phases and would
+# (`Gamma(2.5e7, 2e-7)`, `c² = 4e-8`) asks for 25 million phases and would
 # exhaust memory before it ever returned. `max_phases` turns that into an
 # actionable error instead of an `OutOfMemoryError`; a caller who genuinely
 # wants a huge chain can raise it.
@@ -97,10 +98,14 @@ function _hyperexponential_fit(m::Real, scv::Real)
             "the hyperexponential fit needs c² > 1 (over-dispersed); got $scv"
         )
     )
-    p = (1 + sqrt((scv - 1) / (scv + 1))) / 2
+    # The smaller weight is formed without subtracting from one, so it survives
+    # a very large c².
+    r = sqrt((scv - 1) / (scv + 1))
+    p = (1 + r) / 2
+    q = inv((scv + 1) * (1 + r))
     λ1 = 2p / m
-    λ2 = 2(1 - p) / m
-    α = [p, 1 - p]
+    λ2 = 2q / m
+    α = [p, q]
     S = [-λ1 zero(λ1); zero(λ2) -λ2]
     return PhaseType(α, S)
 end

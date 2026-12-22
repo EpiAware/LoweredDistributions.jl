@@ -140,10 +140,9 @@ end
 
 lower(d::Union{Uncertain, Varying}, ::Type{PhaseType}; kwargs...) = lower(d)
 
-# A tree holding a deferred leaf must be refused under `PhaseType` as well,
-# or the generic moment fit would read the template values off the whole tree.
-# So must a tree holding a defective leaf (one that may never happen): a phase
-# type is a proper law, and a moment fit would silently drop the missing mass.
+# A fixed phase count is a moment fit of the whole tree, which would read an
+# uncertain or varying leaf's template values and drop the missing mass of a
+# leaf that may never happen, so both are refused first.
 function _refuse_deferred(leaf)
     LoweredDistributions._is_defective(leaf) && throw(
         ArgumentError(
@@ -164,14 +163,28 @@ function _refuse_deferred(
 end
 
 function lower(
-        d::Union{Sequential, Parallel, Resolve, Compete, Choose, Shared},
-        ::Type{PhaseType}; kwargs...
+        d::Union{Sequential, Resolve, Compete},
+        ::Type{PhaseType}; phases::Union{Nothing, Int} = nothing, kwargs...
     )
     _refuse_deferred(d)
+    phases === nothing && return PhaseType(lower(d))
     return invoke(
-        lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; kwargs...
+        lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; phases, kwargs...
     )
 end
+
+function lower(d::Union{Parallel, Choose}, ::Type{PhaseType}; kwargs...)
+    throw(
+        ArgumentError(
+            "a $(nameof(typeof(d))) has a time for each branch, not one " *
+                "time, so it is not a phase type; lower one branch, or use " *
+                "`lower(tree)` for the joint chain"
+        )
+    )
+end
+
+lower(d::Shared, ::Type{PhaseType}; kwargs...) =
+    lower(d.dist, PhaseType; kwargs...)
 
 # --- Sequential: series convolution -----------------------------------------
 
@@ -416,6 +429,7 @@ lower(d::Shared) = lower(d.dist)
 Lower independent branches to the joint continuous-time Markov chain whose
 generator is the Kronecker sum of the branch generators over the product state
 space. The branches evolve independently, each reaching its own absorbing state.
+The chain starts from the product of the branches' initial distributions.
 """
 function lower(d::Parallel)
     blocks = map(_full_block, d.components, component_names(d))
@@ -430,35 +444,32 @@ end
 Lower a selector switch to the block-diagonal continuous-time Markov chain that
 unions the alternative generators. Exactly one alternative is active, chosen
 externally by the selector, so the alternatives share no transitions.
+The chain starts in the first alternative.
+To start in another, lower that alternative on its own.
 """
 function lower(d::Choose)
     blocks = map(_full_block, d.alternatives, component_names(d))
     return _blockdiag_ctmc(blocks)
 end
 
-# A component's full generator (transient phases plus one absorbing state) and
-# its state names, tagged with the branch name so the joint states stay unique.
+# A component's full generator (transient phases plus one absorbing state), its
+# initial distribution, and its state names, tagged with the branch name so the
+# joint states stay unique.
 function _full_block(x, name::Symbol)
-    α, S = _canonical(x)
-    T = _eltypes(α, S)
-    k = length(α)
-    s = _exit(S)
-    G = zeros(T, k + 1, k + 1)
-    G[1:k, 1:k] .= S
-    for i in 1:k
-        G[i, k + 1] = s[i]
-    end
+    m = _as_ctmc(PhaseType(_canonical(x)...))
+    k = length(m.states) - 1
     names = Symbol[Symbol(name, :_, j) for j in 1:k]
     push!(names, Symbol(name, :_absorbed))
-    return (names, G)
+    return (names, m.Q, m.init)
 end
 
 function _kron_sum_ctmc(blocks)
-    names, G = first(blocks)
-    for (nb, Gb) in Base.tail(blocks)
+    names, G, α = first(blocks)
+    for (nb, Gb, αb) in Base.tail(blocks)
         names, G = _kron_sum((names, G), (nb, Gb))
+        α = _kron(α, αb)
     end
-    return CTMC(Tuple(names), G, nothing)
+    return CTMC(Tuple(names), G, α)
 end
 
 function _kron_sum((na, Ga), (nb, Gb))
@@ -482,16 +493,11 @@ end
 
 function _blockdiag_ctmc(blocks)
     names = reduce(vcat, first.(blocks))
-    total = length(names)
-    T = _promoted(map(b -> eltype(last(b)), blocks)...)
-    G = zeros(T, total, total)
-    offset = 0
-    for (nb, Gb) in blocks
-        k = length(nb)
-        G[(offset + 1):(offset + k), (offset + 1):(offset + k)] .= Gb
-        offset += k
-    end
-    return CTMC(Tuple(names), G, nothing)
+    generators = getindex.(blocks, 2)
+    G = _blockdiag(_promoted(map(eltype, generators)...), generators)
+    α = first(blocks)[3]
+    init = vcat(α, zeros(eltype(α), length(names) - length(α)))
+    return CTMC(Tuple(names), G, init)
 end
 
 # --- small Base-only array helpers ------------------------------------------
