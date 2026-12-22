@@ -92,7 +92,8 @@ _rescale_rates(l::Coxian, s::Real) = Coxian(l.rates ./ s, l.probs)
 _rescale_rates(l::PhaseType, s::Real) = PhaseType(l.α, l.S ./ s)
 
 function _rescale_rates(l::PiecewiseCTMC, s::Real)
-    return PiecewiseCTMC(_rescale_rates(l.chain, s), l.breaks .* s, l.multipliers)
+    chain = _rescale_rates(l.chain, s)
+    return PiecewiseCTMC(chain, l.breaks .* s, l.multipliers)
 end
 
 # --- Weighted: refused, so the weight is never dropped silently --------------

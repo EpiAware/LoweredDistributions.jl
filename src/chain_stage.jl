@@ -104,8 +104,8 @@ function _check_distribution_input(d, caller::String)
     )
     d isa Distributions.DiscreteUnivariateDistribution && throw(
         ArgumentError(
-            "$caller needs a continuous delay, not the discrete $(typeof(d)); " *
-                "lower the continuous delay behind it."
+            "$caller needs a continuous delay, not the discrete " *
+                "$(typeof(d)); lower the continuous delay behind it."
         )
     )
     return nothing
@@ -114,7 +114,9 @@ end
 # Checked once the moments are read, so a law without moments reports that. A
 # tree with several events has no single support to check.
 _check_not_negative(d, ::String) = nothing
-function _check_not_negative(d::ContinuousUnivariateDistribution, caller::String)
+function _check_not_negative(
+        d::ContinuousUnivariateDistribution, caller::String
+    )
     minimum(d) < 0 && throw(
         ArgumentError(
             "$caller needs a delay, which cannot be negative, and " *
