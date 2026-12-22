@@ -5,7 +5,6 @@ A `Gamma(3, 1.5)` waiting time is also three exponential compartments in series.
 [`lower`](@ref) is the bridge between the two views.
 Four package extensions turn the result into the object a simulation or inference backend wants.
 This page is the quickstart.
-The tutorial takes one distribution through every backend.
 
 ## Installation
 
@@ -45,7 +44,7 @@ PhaseType(lower(Gamma(3.0, 1.5))).S
 Four package extensions turn any lowering into a backend object.
 They are SciMLBase ([`ode_problem`](@ref LoweredDistributions.ode_problem)), Catalyst ([`reaction_system`](@ref LoweredDistributions.reaction_system)), JumpProcesses ([`jump_problem`](@ref LoweredDistributions.jump_problem)) and AlgebraicPetri ([`petri_net`](@ref LoweredDistributions.petri_net)).
 Loading the backend package activates the matching extension.
-[Lowering a distribution to a dynamical system](@ref lowering-backends) runs all four on the same delay and checks each against the distribution it came from.
+[Lowering a distribution to a dynamical system](@ref lowering-backends) says what each one is for.
 
 ## Learning more
 
