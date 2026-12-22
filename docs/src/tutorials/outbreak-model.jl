@@ -22,15 +22,15 @@ set_theme!(theme_latexfonts(); fontsize = 14)
 # A treatment halves the hazard of death, which `modify` does on the log scale.
 
 incubation = Gamma(2.0, 1.5)
-illness = compete(
+untreated = compete(:recover => Gamma(3.0, 2.0), :die => Exponential(20.0))
+treated = compete(
     :recover => Gamma(3.0, 2.0),
     :die => modify(Exponential(20.0), log(0.5))
 )
-case = sequential(:infect_onset => incubation, :onset_outcome => illness)
 
 # The race gives the risk of death.
 
-probs(illness)
+probs(untreated).die, probs(treated).die
 
 # ## The stages
 #
@@ -38,62 +38,77 @@ probs(illness)
 # Lowering the race to a [`CTMC`](@ref) keeps one final state for each outcome.
 
 latent = lower(incubation)
-ill = lower(illness, CTMC)
-ill.states
+lower(treated, CTMC).states
 
 # ## The outbreak
 #
-# New infections enter the latent stages, people who leave those become ill, and everyone who is ill and has no outcome is infectious.
+# New infections enter the latent stages, and people who leave those become ill.
+# Everyone who is ill and has no outcome is infectious.
 # Each group of stages moves by the transpose of its generator.
 
-function outbreak!(du, u, p, t)
-    exposed, sick = p.exposed, p.sick
-    leaving_latent = -dot(sum(p.S; dims = 2), u[exposed])
-    new_infections = p.β * u[1] * sum(u[sick][p.infectious])
-    du[1] = -new_infections
-    du[exposed] = p.S' * u[exposed] + new_infections * p.α
-    du[sick] = p.Q' * u[sick] + leaving_latent * p.start
-    return nothing
+function outbreak(illness; β = 0.45, days = 0.0:0.5:100.0)
+    α, S = initial_distribution(latent), subgenerator(latent)
+    ill = lower(illness, CTMC)
+    exposed = 1 .+ eachindex(α)
+    sick = last(exposed) .+ eachindex(ill.states)
+    recovered = sick[state_index(ill, :recover)]
+    died = sick[state_index(ill, :die)]
+    infectious = setdiff(sick, (recovered, died))
+
+    function step!(du, u, p, t)
+        new_infections = β * u[1] * sum(u[infectious])
+        leaving_latent = -dot(sum(S; dims = 2), u[exposed])
+        du[1] = -new_infections
+        du[exposed] = S' * u[exposed] + new_infections * α
+        du[sick] = ill.Q' * u[sick] + leaving_latent * ill.init
+        return nothing
+    end
+    ## One person in a thousand has just been infected.
+    start = [0.999; 0.001 * α; zero(ill.init)]
+    sol = solve(ODEProblem(step!, start, (first(days), last(days))), Tsit5())
+    share(stages) = [sum(sol(t)[stages]) for t in days]
+    return DataFrame(
+        day = days, Latent = share(exposed), Ill = share(infectious),
+        Died = share([died])
+    )
 end
 
-α, S = initial_distribution(latent), subgenerator(latent)
-n_latent, n_ill = length(α), length(ill.states)
-outcomes = [state_index(ill, :recover), state_index(ill, :die)]
-R0 = 2.5
-p = (
-    β = R0 / mean(illness), α = α, S = S, Q = ill.Q, start = ill.init,
-    exposed = 1 .+ (1:n_latent), sick = 1 + n_latent .+ (1:n_ill),
-    infectious = setdiff(1:n_ill, outcomes),
+function plot_shares(shares)
+    return draw(
+        data(shares) * mapping(:day, :share, color = :group => "") *
+            visual(Lines, linewidth = 2);
+        axis = (xlabel = "Day", ylabel = "Share of the population")
+    )
+end
+
+with_treatment = outbreak(treated)
+plot_shares(
+    stack(
+        with_treatment, [:Latent, :Ill, :Died];
+        variable_name = :group, value_name = :share
+    )
 )
 
-# One person in a thousand has just been infected.
+# ## The effect of treatment
+#
+# Changing one delay in the race changes the deaths.
 
-u0 = [0.999; 0.001 * α; zeros(n_ill)]
-sol = solve(ODEProblem(outbreak!, u0, (0.0, 120.0), p), Tsit5());
-
-#-
-
-groups = [
-    "Latent" => p.exposed, "Ill" => p.sick[p.infectious],
-    "Died" => p.sick[outcomes[2:2]],
-]
-days = 0.0:0.5:120.0
-epidemic = vcat(
-    (
-        DataFrame(
-            day = days, share = [sum(sol(t)[stages]) for t in days], group = name
-        ) for (name, stages) in groups
-    )...
+deaths = vcat(
+    DataFrame(
+        day = with_treatment.day, share = with_treatment.Died,
+        group = "Treated"
+    ),
+    DataFrame(
+        day = with_treatment.day, share = outbreak(untreated).Died,
+        group = "Untreated"
+    )
 )
-draw(
-    data(epidemic) * mapping(:day, :share, color = :group => "") *
-        visual(Lines, linewidth = 2);
-    axis = (xlabel = "Day", ylabel = "Share of the population")
-)
+plot_shares(deaths)
 
 # ## The same delays, for a fit
 #
-# `case` is also a distribution, so the delays that drive the outbreak can be fitted to case records.
+# The tree of a case is also a distribution, so the delays that drive the outbreak can be fitted to case records.
 # This is the log density of a case who became ill after 2 days and died 9 days later.
 
+case = sequential(:infect_onset => incubation, :onset_outcome => treated)
 logpdf(case, (infect_onset = 2.0, onset_outcome = (recover = missing, die = 9.0)))
