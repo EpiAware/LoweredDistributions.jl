@@ -168,6 +168,7 @@ end
 
 # `α' P(τ)` and `∫_0^τ α' P(u) v du`, the two quantities every method reads.
 function _piecewise_scan(α, S, v, breaks, multipliers, τ)
+    isnan(τ) && throw(DomainError(τ, "the time must be a number"))
     a = α
     accumulated = zero(eltype(α))
     lower = zero(τ)
@@ -194,18 +195,19 @@ function _piecewise_total(α, S, v, breaks, multipliers)
 end
 
 function Distributions.pdf(d::PiecewiseMatrixExponential, t::Real)
-    t < 0 && return zero(float(t))
+    (t < 0 || t == Inf) && return zero(float(t))
     a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, float(t))
     return sum(a .* d.v) / d.norm
 end
 
 function Distributions.logpdf(d::PiecewiseMatrixExponential, t::Real)
-    t < 0 && return oftype(float(t), -Inf)
+    (t < 0 || t == Inf) && return oftype(float(t), -Inf)
     return log(Distributions.pdf(d, t))
 end
 
 function Distributions.cdf(d::PiecewiseMatrixExponential, t::Real)
     t < 0 && return zero(float(t))
+    t == Inf && return one(float(t))
     _, accumulated = _piecewise_scan(
         d.α, d.S, d.v, d.breaks, d.multipliers, float(t)
     )
@@ -216,6 +218,7 @@ end
 # `t`, the later finite intervals, then the last interval's tail.
 function Distributions.ccdf(d::PiecewiseMatrixExponential, t::Real)
     t < 0 && return one(float(t))
+    t == Inf && return zero(float(t))
     τ = float(t)
     a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, τ)
     k = searchsortedlast(d.breaks, τ) + 1

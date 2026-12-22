@@ -103,12 +103,12 @@ function Base.show(io::IO, d::MatrixExponential)
 end
 
 function Distributions.pdf(d::MatrixExponential, t::Real)
-    t < 0 && return zero(float(t))
+    (t < 0 || t == Inf) && return zero(float(t))
     return sum(d.α .* (matrix_exp(d.S .* t) * d.v)) / d.norm
 end
 
 function Distributions.logpdf(d::MatrixExponential, t::Real)
-    t < 0 && return oftype(float(t), -Inf)
+    (t < 0 || t == Inf) && return oftype(float(t), -Inf)
     E, logscale = matrix_exp_scaled(d.S .* t)
     dens = sum(d.α .* (E * d.v))
     return log(dens) + logscale - log(d.norm)
@@ -118,6 +118,7 @@ end
 # accurate. `S^-1` commutes with `exp(S t)`, so it is applied to `v` first.
 function Distributions.cdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
+    t == Inf && return one(float(t))
     return sum(d.α .* (matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
 end
 
@@ -128,6 +129,7 @@ function Distributions.ccdf(d::MatrixExponential, t::Real)
 end
 function Distributions.logccdf(d::MatrixExponential, t::Real)
     t < 0 && return zero(float(t))
+    t == Inf && return oftype(float(t), -Inf)
     E, logscale = matrix_exp_scaled(d.S .* t)
     return log(sum(d.α .* (E * _solve(-d.S, d.v)))) + logscale - log(d.norm)
 end
