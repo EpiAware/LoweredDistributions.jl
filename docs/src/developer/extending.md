@@ -7,7 +7,7 @@ You do not need to be inside this repository to extend it.
 This page covers how, and when we would host the extension here instead.
 
 The lowering type hierarchy is fixed.
-It is [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref) and four concrete representations.
+It is [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering), [`AbstractChainTrick`](@ref LoweredDistributions.AbstractChainTrick) and four concrete representations.
 The four are [`ErlangChain`](@ref), [`Coxian`](@ref), [`PhaseType`](@ref) and the continuous-time Markov chain [`CTMC`](@ref).
 Neither extension point below adds a new one.
 
@@ -29,14 +29,14 @@ Add the method wherever `MyDistribution` is defined.
 This is the path we expect most people to take, and the one we prefer.
 
 Each backend entry point is a stub function declared here, with no method attached and marked `public`.
-The stubs are [`ode_problem`](@ref), [`petri_net`](@ref), [`jump_problem`](@ref), [`reaction_system`](@ref) and [`linear_chain_reactions`](@ref).
+The stubs are [`ode_problem`](@ref LoweredDistributions.ode_problem), [`petri_net`](@ref LoweredDistributions.petri_net), [`jump_problem`](@ref LoweredDistributions.jump_problem), [`reaction_system`](@ref LoweredDistributions.reaction_system) and [`linear_chain_reactions`](@ref LoweredDistributions.linear_chain_reactions).
 They are public before any backend package is loaded, so that a downstream package can supply the method.
 
 From your own package:
 
 1. Take `LoweredDistributions` as a dependency, and your target backend as a `[weakdeps]` entry in *your* `Project.toml`.
 2. Register an extension in your `[extensions]` table, gated on both.
-3. In that extension, add a method to the relevant stub dispatching on [`AbstractLowering`](@ref), or on a narrower type if the backend only applies to one branch of the hierarchy.
+3. In that extension, add a method to the relevant stub dispatching on [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering), or on a narrower type if the backend only applies to one branch of the hierarchy.
 
 Your method receives the canonical view that every backend shares.
 Build on the public surface.
@@ -46,7 +46,7 @@ Build on the public surface.
 
 !!! note "The shared generator is currently internal"
     The four in-tree backends build on `_generator(m)` (`src/generator.jl`).
-    It returns the full state-space generator `Q` and a default initial condition for any [`AbstractLowering`](@ref).
+    It returns the full state-space generator `Q` and a default initial condition for any [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering).
     It is not exported and not marked `public`, so an out-of-tree extension should not depend on it.
     If your backend needs the full generator and not the phase-type view, please open an issue.
     We would then promote it to the public API.

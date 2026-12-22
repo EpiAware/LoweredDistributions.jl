@@ -14,8 +14,8 @@ over time.
   `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit),
   and the type-stable canonical [`lower(dist, PhaseType)`](@ref) form,
   including the AD-stable fixed-phase-count path.
-- **Evaluation**: the [`ctmc`](@ref) builder combined with
-  [`transition_probability`](@ref)'s matrix exponential, and the phase-type
+- **Evaluation**: the [`ctmc`](@ref LoweredDistributions.ctmc) builder combined with
+  [`transition_probability`](@ref LoweredDistributions.transition_probability)'s matrix exponential, and the phase-type
   survival read directly off a canonical `(α, S)` — this package's closest
   analogue to a `logpdf`-style scoring hot path, since every representation
   canonicalises to a phase-type before it is scored.
@@ -50,7 +50,7 @@ regardless of which distribution produced it, rather than special-casing an
 Erlang chain. The block below checks that genericity is not a performance
 problem, by comparing an Erlang passage time built two ways: a hand-written
 Catalyst reaction chain (the framework-native form) against
-[`reaction_system`](@ref) applied to [`lower`](@ref)'s `ErlangChain` fit of
+[`reaction_system`](@ref LoweredDistributions.reaction_system) applied to [`lower`](@ref)'s `ErlangChain` fit of
 the equivalent `Gamma`. It runs live at docs-build time (a small
 [Chairmarks](https://github.com/LilithHafner/Chairmarks.jl) budget per point), so
 the numbers below always reflect the current lowering code, not a pasted
