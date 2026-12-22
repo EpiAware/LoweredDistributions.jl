@@ -90,6 +90,13 @@ Base.minimum(::MatrixExponential) = 0.0
 Base.maximum(::MatrixExponential) = Inf
 Distributions.insupport(::MatrixExponential, x::Real) = x >= 0
 
+# The arguments of the constructor, so code that rebuilds a law from its
+# parameters, or reads their number type, handles this one.
+Distributions.namedparams(d::MatrixExponential) = (; d.α, d.S, d.v)
+function Distributions.partype(d::MatrixExponential)
+    return promote_type(eltype(d.α), eltype(d.S), eltype(d.v))
+end
+
 function Base.show(io::IO, d::MatrixExponential)
     print(io, "MatrixExponential(", length(d.α), " stages)")
     return nothing
@@ -131,22 +138,8 @@ end
 Statistics.mean(d::MatrixExponential) = first(_me_moments(d))
 Statistics.var(d::MatrixExponential) = last(_me_moments(d))
 
-# Invert the cdf by bisection, doubling the upper bracket until it holds `u`.
 function Distributions.quantile(d::MatrixExponential, u::Real)
-    0 <= u <= 1 || throw(DomainError(u, "the probability must be in [0, 1]"))
-    u == 0 && return 0.0
-    u == 1 && return Inf
-    hi = max(Statistics.mean(d), 1.0)
-    while Distributions.cdf(d, hi) < u
-        hi *= 2
-    end
-    lo = 0.0
-    for _ in 1:100
-        mid = (lo + hi) / 2
-        Distributions.cdf(d, mid) < u ? (lo = mid) : (hi = mid)
-        hi - lo <= 1.0e-12 * hi && break
-    end
-    return (lo + hi) / 2
+    return _bisect_quantile(d, u, Statistics.mean(d))
 end
 
 function Base.rand(rng::AbstractRNG, d::MatrixExponential)

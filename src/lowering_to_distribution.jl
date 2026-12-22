@@ -56,6 +56,17 @@ Base.minimum(::PhaseTypeDist) = 0.0
 Base.maximum(::PhaseTypeDist) = Inf
 Distributions.insupport(::PhaseTypeDist, x::Real) = x >= 0
 
+function Distributions.namedparams(d::PhaseTypeDist)
+    return (; d.pt.α, d.pt.S, d.occurrence)
+end
+function Distributions.partype(d::PhaseTypeDist)
+    return promote_type(map(eltype, Distributions.params(d))...)
+end
+function EpiAwareADTools.primal_distribution(d::PhaseTypeDist)
+    pt = PhaseType(primal(d.pt.α), primal(d.pt.S))
+    return PhaseTypeDist(pt, primal(d.occurrence))
+end
+
 function Base.show(io::IO, d::PhaseTypeDist)
     print(io, "PhaseTypeDist(", length(d.pt.α), " phases)")
     return nothing
@@ -115,6 +126,30 @@ function _phase_cdf_series(pt::PhaseType, t::Real)
         weight = weight * t / (k + 2)
     end
     return total
+end
+
+# A quantile above the probability that the event occurs is never reached.
+function Distributions.quantile(d::PhaseTypeDist, u::Real)
+    d.occurrence < u <= 1 && return Inf
+    return _bisect_quantile(d, u, Statistics.mean(d))
+end
+
+# Invert the cdf of a law on `t ≥ 0` by bisection, doubling the upper bracket
+# from `start` until it holds `u`. A quantile carries no derivative here.
+function _bisect_quantile(d, u::Real, start::Real)
+    0 <= u <= 1 || throw(DomainError(u, "the probability must be in [0, 1]"))
+    u == 0 && return 0.0
+    u == 1 && return Inf
+    lo, hi = 0.0, float(start)
+    while Distributions.cdf(d, hi) < u
+        hi *= 2
+    end
+    for _ in 1:100
+        mid = (lo + hi) / 2
+        Distributions.cdf(d, mid) < u ? (lo = mid) : (hi = mid)
+        hi - lo <= 1.0e-12 * hi && break
+    end
+    return (lo + hi) / 2
 end
 
 # Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
