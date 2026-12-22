@@ -103,8 +103,9 @@ end
     @test length(built.reactions) == 1
     rs = reaction_system(m, From, To)
     @test rs isa Catalyst.ReactionSystem
-    # A chain with more than one transient state has no single pipe.
+    # A chain with more than one transient state has no single rate.
     chain = ctmc(:a => (:b => 1.0), :b => (:c => 1.0))
     big = PiecewiseCTMC(chain, [1.0], [1.0, 2.0])
     @test_throws ArgumentError linear_chain_reactions(big, From, To)
+    @test_throws ArgumentError linear_chain_reactions(m, To)
 end

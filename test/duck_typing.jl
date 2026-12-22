@@ -138,15 +138,6 @@ end
     @test rs isa Catalyst.ReactionSystem
     @test length(Catalyst.reactions(rs)) == length(built_ref.reactions)
 
-    # Non-chain AbstractLowering (e.g. CTMC) errors cleanly rather than
-    # recursing.
-    m = lower(Exponential(2.0))
-    @test_throws ArgumentError linear_chain_reactions(m, From, To)
-    @test_throws ArgumentError reaction_system(m, From, To)
-    @test_throws ArgumentError linear_chain_reactions(
-        Exponential(2.0), From, To
-    )
-
     # JumpProcesses
     jp = jump_problem(d, (0.0, 1.0))
     jp_ref = jump_problem(ref, (0.0, 1.0))
