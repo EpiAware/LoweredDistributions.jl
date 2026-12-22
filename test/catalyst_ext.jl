@@ -9,96 +9,64 @@
     )
 end
 
-@testitem "linear_chain_reactions builds an Erlang chain of reactions" begin
-    using LoweredDistributions, Distributions, Catalyst
-    using LoweredDistributions: compartment_stages, linear_chain_reactions
+@testitem "reaction_system: the time from one species to the other is the delay" begin
+    using LoweredDistributions, Distributions, Catalyst, OrdinaryDiffEqTsit5
+    using LoweredDistributions: PhaseTypeDist, linear_chain_reactions,
+        reaction_system
 
     t = Catalyst.default_t()
-    @species From(t) To(t)
-    chain = lower(Gamma(3.0, 1.5))         # ErlangChain, 3 compartments
-    built = linear_chain_reactions(chain, From, To; prefix = :I)
-    @test length(built.species) == 3
-    @test length(built.entry) == 1
-    @test length(built.internal) == 3      # 2 interior hops + 1 exit
-    @test length(built.reactions) == 4
-
-    # The per-stage rate matches the compartment_stages rate throughout.
-    rate = compartment_stages(Gamma(3.0, 1.5))[1].rate
-    for rx in built.reactions
-        @test rx.rate ≈ rate
+    @species I(t) R(t)
+    # The share in `R` at each time, with everyone starting in `I`.
+    function arrived(rs, times)
+        u0 = [s => isequal(s, I) ? 1.0 : 0.0 for s in Catalyst.species(rs)]
+        prob = ODEProblem(complete(rs), u0, (0.0, last(times)))
+        return solve(prob, Tsit5(); reltol = 1.0e-10, abstol = 1.0e-12)(
+            times; idxs = R
+        ).u
     end
+
+    times = [0.1, 1.0, 4.0, 12.0, 40.0]
+    late_start = PhaseType([0.0, 1.0], [-5.0 0.0; 0.0 -0.3])
+    for delay in (
+            Gamma(3.0, 1.5), Exponential(2.0), Gamma(0.5, 2.0),
+            Coxian([1.0, 0.4], [0.7, 1.0]), late_start,
+        )
+        rs = reaction_system(delay, I, R)
+        law = delay isa Distribution ? lower(delay) : delay
+        law = PhaseTypeDist(PhaseType(law), 1.0)
+        @test arrived(rs, times) ≈ cdf.(law, times) atol = 1.0e-7
+    end
+    @test arrived(reaction_system(Gamma(3.0, 1.5), I, R), times) ≈
+        cdf.(Gamma(3.0, 1.5), times) atol = 1.0e-7
 end
 
-@testitem "linear_chain_reactions dispatches a Distribution through lower" begin
+@testitem "linear_chain_reactions: `from` is the first stage" begin
     using LoweredDistributions, Distributions, Catalyst
+    using LoweredDistributions: linear_chain_reactions, reaction_system
+
+    t = Catalyst.default_t()
+    @species I(t) R(t)
+    built = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
+    @test string.(built.species) == ["I(t)", "I2(t)", "I3(t)"]
+    @test length(built.reactions) == 3
+    @test all(rx -> rx.rate ≈ 1 / 1.5, built.reactions)
+    @test nameof(reaction_system(Gamma(3.0, 1.5), I, R; name = :x)) == :x
+end
+
+@testitem "linear_chain_reactions: a delay that starts in several stages" begin
+    using LoweredDistributions, Catalyst
     using LoweredDistributions: linear_chain_reactions
 
     t = Catalyst.default_t()
-    @species From(t) To(t)
-    # Gamma lowers to an ErlangChain (an AbstractChainTrick); a bare
-    # Exponential lowers to a degenerate CTMC instead (see lower(::Exponential))
-    # and is out of scope for this reaction-network bridge in wave 1.
-    d = Gamma(3.0, 1.5)
-    a = linear_chain_reactions(d, From, To)
-    b = linear_chain_reactions(lower(d), From, To)
-    @test length(a.reactions) == length(b.reactions)
-    @test a.reactions[1].rate ≈ b.reactions[1].rate
-end
-
-@testitem "linear_chain_reactions handles a branching PhaseType" begin
-    using LoweredDistributions, Distributions, Catalyst
-    using LoweredDistributions: linear_chain_reactions
-
-    t = Catalyst.default_t()
-    @species From(t) To(t)
-    d = Gamma(0.5, 1.0)                    # over-dispersed -> PhaseType
-    chain = lower(d)
-    @test chain isa PhaseType
-    built = linear_chain_reactions(chain, From, To)
-    @test length(built.species) == 2
-    @test length(built.entry) == 2         # both phases have α_j > 0
-    @test length(built.internal) == 2      # no off-diagonal hops, 2 exits
-
-    # The entry reactions race for `from`; an individual is routed to phase j
-    # with probability rate_j / sum(rate) under Catalyst's mass-action
-    # semantics. That must reproduce α exactly — NOT be skewed by each
-    # phase's own (different) exit rate, since the two phases here have
-    # different rates by construction (a hyperexponential fit).
-    entry_rates = [rx.rate for rx in built.entry]
-    @test chain.S[1, 1] != chain.S[2, 2]   # phases genuinely differ in rate
-    @test entry_rates ./ sum(entry_rates) ≈ chain.α
-end
-
-@testitem "linear_chain_reactions entry race is correct when phase 1 has α = 0" begin
-    using LoweredDistributions, Distributions, Catalyst
-    using LoweredDistributions: linear_chain_reactions
-
-    t = Catalyst.default_t()
-    @species From(t) To(t)
-    # A hand-built PhaseType where phase 1 is never entered (α[1] = 0) and
-    # phase 1's own rate differs from phase 2's — the entry-rate race must
-    # still reproduce α exactly, using μ = -S[1, 1] purely as an arbitrary
-    # shared positive scale (see the note in the Catalyst ext), not because
-    # phase 1 is itself entered.
-    α = [0.0, 1.0]
-    S = [-5.0 0.0; 0.0 -0.3]
-    chain = PhaseType(α, S)
-    built = linear_chain_reactions(chain, From, To)
-    @test length(built.entry) == 1           # only phase 2 has α_j > 0
-    @test built.entry[1].rate ≈ α[2] * (-S[1, 1])
-    # Phase 2 alone races (trivially wins with probability 1); the interesting
-    # check is that build succeeds and uses the α[1] = 0 case without error.
-end
-
-@testitem "reaction_system wraps linear_chain_reactions into a ReactionSystem" begin
-    using LoweredDistributions, Distributions, Catalyst
-    using LoweredDistributions: reaction_system
-
-    t = Catalyst.default_t()
-    @species From(t) To(t)
-    rs = reaction_system(Gamma(3.0, 1.5), From, To; name = :test_chain)
-    @test rs isa Catalyst.ReactionSystem
-    @test length(Catalyst.reactions(rs)) == 4
+    @species I(t) R(t)
+    split_start = PhaseType([0.5, 0.5], [-1.0 0.5; 0.0 -2.0])
+    @test_throws "initial_distribution" linear_chain_reactions(
+        split_start, I, R
+    )
+    # Without `from`, every stage is a new species.
+    built = linear_chain_reactions(split_start, R)
+    @test string.(built.species) == ["stage1(t)", "stage2(t)"]
+    @test length(built.reactions) == 3
 end
 
 @testitem "next_generation_matrices splits an SEIR network into F and V" begin

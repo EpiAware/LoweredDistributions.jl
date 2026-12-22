@@ -121,15 +121,11 @@ true
 function lower(d::Truncated)
     throw(
         ArgumentError(
-            "lower(::Truncated) has no dynamical-systems representation: " *
-                "truncation conditions on the event falling within a " *
-                "window, a " *
-                "change of measure over the whole path, not a memoryless " *
-                "dwell " *
-                "time a compartment structure could represent. Lower the " *
-                "untruncated delay directly (`lower(dist.untruncated)`) if " *
-                "the " *
-                "latent process is what is wanted."
+            "cannot lower a truncated delay: truncation conditions on when " *
+                "the event is seen, which no chain of stages does. Lower the " *
+                "delay behind it with `lower(dist.untruncated)`, or, when " *
+                "truncation only keeps the delay positive, use a positive " *
+                "family with the same mean and variance, such as a Gamma"
         )
     )
 end
@@ -171,10 +167,13 @@ method recomputes it from the moments (`k / mean(dist)`), which can differ in
 the last unit in the last place. The structure — phase count, chain shape,
 matched mean — is the same.
 
+A composed tree or a sum of delays keeps the exact phase type of its parts
+instead of being fitted as one delay, unless `phases` is set.
+
 What the canonical form does cost is memory. It holds an explicit `k × k`
 sub-generator, where the `c² ≤ 1` fit needs `k = round(1 / c²)` phases, so a
 tight (near-deterministic) delay asks for a very large dense matrix:
-`Normal(5, 0.001)` has `c² = 4e-8`, hence 25 million phases. An
+`Gamma(2.5e7, 2e-7)` has `c² = 4e-8`, hence 25 million phases. An
 [`ErlangChain`](@ref) stores the same chain as a phase *count* and does not
 grow with `k` at all. `max_phases` caps the fit so that case raises an
 actionable error rather than exhausting memory; raise it if a long chain is
@@ -247,9 +246,9 @@ function lower(
                 "phases must be a positive integer; got $phases"
             )
         )
-        return _fixed_erlang_phase_type(
-            _read_mean(d, "lower(dist, PhaseType)"), phases
-        )
+        m = _read_mean(d, "lower(dist, PhaseType)")
+        _check_not_negative(d, "lower(dist, PhaseType)")
+        return _fixed_erlang_phase_type(m, phases)
     end
     m, scv = _two_moments(d, "lower(dist, PhaseType)")
     scv <= 1 && return _erlang_phase_type(m, scv, max_phases)

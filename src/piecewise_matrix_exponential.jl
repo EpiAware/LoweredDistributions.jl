@@ -116,6 +116,21 @@ function Distributions.insupport(::PiecewiseMatrixExponential, x::Real)
     return x >= 0
 end
 
+function Distributions.namedparams(d::PiecewiseMatrixExponential)
+    return (; d.α, d.S, d.v, d.breaks, d.multipliers)
+end
+function Distributions.partype(d::PiecewiseMatrixExponential)
+    return promote_type(map(eltype, Distributions.params(d))...)
+end
+
+# The constructor takes a chain rather than these parameters, so the copy
+# without derivatives is built through one.
+function EpiAwareADTools.primal_distribution(d::PiecewiseMatrixExponential)
+    chain = _as_ctmc(PhaseType(primal(d.α), primal(d.S)))
+    steps = PiecewiseCTMC(chain, primal(d.breaks), primal(d.multipliers))
+    return MatrixExponential(primal(d.α), steps, primal(d.v))
+end
+
 function Base.show(io::IO, d::PiecewiseMatrixExponential)
     print(
         io, "PiecewiseMatrixExponential(", length(d.α), " stages, ",
@@ -197,26 +212,28 @@ function Distributions.cdf(d::PiecewiseMatrixExponential, t::Real)
     return accumulated / d.norm
 end
 
+# The integral of the density from `t` on: what is left of the interval holding
+# `t`, the later finite intervals, then the last interval's tail.
 function Distributions.ccdf(d::PiecewiseMatrixExponential, t::Real)
-    return one(float(t)) - Distributions.cdf(d, t)
+    t < 0 && return one(float(t))
+    τ = float(t)
+    a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, τ)
+    k = searchsortedlast(d.breaks, τ) + 1
+    left = zero(d.norm)
+    for j in k:length(d.breaks)
+        P, integral = _piecewise_step(
+            d.S, d.v, d.multipliers[j], d.breaks[j] - τ
+        )
+        left += sum(a .* integral)
+        a = transpose(P) * a
+        τ = oftype(τ, d.breaks[j])
+    end
+    left += sum(a .* _solve(-d.S, d.v)) / last(d.multipliers)
+    return left / d.norm
 end
 
-# Invert the cdf by bisection, doubling the upper bracket until it holds `u`.
 function Distributions.quantile(d::PiecewiseMatrixExponential, u::Real)
-    0 <= u <= 1 || throw(DomainError(u, "the probability must be in [0, 1]"))
-    u == 0 && return 0.0
-    u == 1 && return Inf
-    hi = max(isempty(d.breaks) ? 1.0 : float(last(d.breaks)), 1.0)
-    while Distributions.cdf(d, hi) < u
-        hi *= 2
-    end
-    lo = 0.0
-    for _ in 1:100
-        mid = (lo + hi) / 2
-        Distributions.cdf(d, mid) < u ? (lo = mid) : (hi = mid)
-        hi - lo <= 1.0e-12 * hi && break
-    end
-    return (lo + hi) / 2
+    return _bisect_quantile(d, u, isempty(d.breaks) ? 1.0 : last(d.breaks))
 end
 
 function Base.rand(rng::AbstractRNG, d::PiecewiseMatrixExponential)

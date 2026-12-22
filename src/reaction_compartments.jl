@@ -1,38 +1,37 @@
-# Catalyst reaction-network bridge (stubs; methods in the Catalyst weakdep
-# extension, `ext/LoweredDistributionsCatalystExt.jl`). Turning an
-# AbstractChainTrick's compartment structure into an actual ODE/CTMC model
-# needs a reaction-network framework; Catalyst.jl is kept optional so the core
-# stays Distributions-only. This is also the seam a later wave's
-# MTK/OrdinaryDiffEq, AlgebraicPetri, or JumpProcesses backend extension can
-# dispatch from, alongside or instead of Catalyst.
+# Stubs for the Catalyst extension, `ext/LoweredDistributionsCatalystExt.jl`.
 
 @doc raw"""
-    linear_chain_reactions(chain::AbstractChainTrick, from, to; prefix = :stage)
-    linear_chain_reactions(dist, from, to; kwargs...)
+    linear_chain_reactions(delay, from, to; prefix = :stage)
+    linear_chain_reactions(delay, to; prefix = :stage)
 
-Build the Catalyst reactions threading `from`, through one species per phase of
-`chain` (or `lower(dist)`), to `to`.
+Build the Catalyst species and reactions that move individuals from `from` to
+`to` after a time that follows `delay`.
 
-Only defined when Catalyst.jl is loaded (`using Catalyst`); the methods live in
-the `LoweredDistributionsCatalystExt` package extension.
+`from` is the first stage of the delay.
+An individual that enters `from` reaches `to` after a time drawn from the
+lowered delay, with one new species for each further stage.
 
-The `Distribution` form needs `lower(dist) isa AbstractChainTrick`; a
-distribution lowering to a bare [`CTMC`](@ref) (e.g. `lower(::Exponential)`,
-the degenerate two-state form) is not a `from -> to` compartment pipe and is
-out of scope for this bridge — pass `ErlangChain(dist)` explicitly, or lower it
-via [`lower`](@ref) / [`compartment_stages`](@ref) directly, for the
-Exponential/Erlang case.
+A delay more variable than an exponential starts in either of two stages.
+It is rebuilt as an equivalent chain that starts in one.
+Any other delay that starts in several stages throws an `ArgumentError`; use the
+form without `from`, which returns every stage as a new species, and split
+arrivals between them with [`initial_distribution`](@ref).
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Arguments
 
-  - `chain`: the [`AbstractChainTrick`](@ref) to build reactions for, or a
-    `Distribution` that lowers to one.
-  - `from`, `to`: the upstream and downstream Catalyst species.
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: the Catalyst species before and after the delay.
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` prefixing the generated sub-compartment species names
-    (default `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species (default
+    `:stage`).
+
+# Returns
+
+A named tuple of `species`, the stages with `from` first, and `reactions`.
 
 # Examples
 
@@ -41,20 +40,21 @@ using LoweredDistributions, Distributions, Catalyst
 using LoweredDistributions: linear_chain_reactions
 
 t = Catalyst.default_t()
-@species From(t) To(t)
-built = linear_chain_reactions(Gamma(3.0, 1.5), From, To; prefix = :I)
-length(built.species)
+@species I(t) R(t)
+built = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
+string.(built.species)
 
 # output
 
-3
+3-element Vector{String}:
+ "I(t)"
+ "I2(t)"
+ "I3(t)"
 ```
 
 # See also
 
-  - [`reaction_system`](@ref): wraps this into a full `ReactionSystem`.
-  - [`lower`](@ref), [`AbstractChainTrick`](@ref): produce the `chain` this
-    reads.
+  - [`reaction_system`](@ref): the same reactions as a `ReactionSystem`.
 """
 function linear_chain_reactions end
 
@@ -68,28 +68,25 @@ function linear_chain_reactions(args...; kwargs...)
 end
 
 @doc raw"""
-    reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
-    reaction_system(dist, from, to; kwargs...)
+    reaction_system(delay, from, to; prefix = :stage, name = :lowered)
 
-Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the
-`from` and `to` species — [`linear_chain_reactions`](@ref) wrapped into a
-complete model, ready for the Catalyst/ModelingToolkit ODE, SDE, or jump
-conversion.
+Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
+after a time that follows `delay`.
 
-Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in
-the `LoweredDistributionsCatalystExt` package extension.
+It holds the reactions of [`linear_chain_reactions`](@ref), which describes how
+`from` is used.
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Arguments
 
-  - `chain`: the [`AbstractChainTrick`](@ref) to build the system for, or a
-    `Distribution` that lowers to one (see [`linear_chain_reactions`](@ref) for
-    the scope of that form).
-  - `from`, `to`: the upstream and downstream Catalyst species.
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: the Catalyst species before and after the delay.
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` prefixing the generated sub-compartment species names
-    (default `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species (default
+    `:stage`).
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples
@@ -99,19 +96,19 @@ using LoweredDistributions, Distributions, Catalyst
 using LoweredDistributions: reaction_system
 
 t = Catalyst.default_t()
-@species From(t) To(t)
-rs = reaction_system(Gamma(3.0, 1.5), From, To; name = :chain)
+@species I(t) R(t)
+rs = reaction_system(Gamma(3.0, 1.5), I, R; name = :chain)
 length(Catalyst.reactions(rs))
 
 # output
 
-4
+3
 ```
 
 # See also
 
-  - [`linear_chain_reactions`](@ref): the lower-level species/reaction builder
-    this wraps.
+  - [`linear_chain_reactions`](@ref): the species and reactions on their own, to
+    add to a larger model.
 """
 function reaction_system end
 

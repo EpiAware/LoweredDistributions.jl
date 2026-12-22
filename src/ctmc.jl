@@ -75,14 +75,15 @@ function _validate_init(init::AbstractVector, n::Int)
     return nothing
 end
 
-# A generator matrix has non-negative off-diagonals and zero-sum rows.
+# A generator matrix has non-negative off-diagonals and zero-sum rows, up to
+# rounding relative to the row's own rate.
 function _validate_generator(Q::AbstractMatrix)
     n = size(Q, 1)
     for i in 1:n
         rowsum = zero(eltype(Q))
         for j in 1:n
             if i != j
-                Q[i, j] >= -1.0e-9 || throw(
+                Q[i, j] >= -1.0e-9 * abs(Q[i, i]) || throw(
                     ArgumentError(
                         "off-diagonal generator rates must be non-negative; " *
                             "Q[$i, $j] = $(Q[i, j])"
@@ -91,7 +92,7 @@ function _validate_generator(Q::AbstractMatrix)
                 rowsum += Q[i, j]
             end
         end
-        isapprox(Q[i, i], -rowsum; atol = 1.0e-6) || throw(
+        isapprox(Q[i, i], -rowsum; rtol = 1.0e-6) || throw(
             ArgumentError(
                 "generator row $i must sum to zero (diagonal = -sum of " *
                     "off-diagonals); got Q[$i, $i] = " *
@@ -306,7 +307,7 @@ end
 # The indices of the absorbing states: those whose generator row is zero.
 function _absorbing_states(m::CTMC)
     n = length(m.states)
-    return [i for i in 1:n if all(j -> abs(m.Q[i, j]) <= 1.0e-12, 1:n)]
+    return [i for i in 1:n if all(j -> iszero(m.Q[i, j]), 1:n)]
 end
 
 function _state_index(m::CTMC, s::Symbol, role::String)
@@ -530,20 +531,6 @@ end
 
 # --- Absorbing CTMC -> canonical phase type ---------------------------------
 
-@doc """
-    PhaseType(m::CTMC)
-
-Read an absorbing [`CTMC`](@ref) as a canonical [`PhaseType`](@ref).
-
-The absorbing state is the one whose generator row is all zero. The remaining
-states are the transient phases, `S` is the generator restricted to them, and
-`α` starts in the first transient state — the convention `lower(::Exponential)`
-already follows.
-
-A chain with no absorbing state, or with more than one, has no scalar time to
-absorption. That is the shape `lower(::Parallel)` and `lower(::Choose)` produce,
-and it throws here rather than returning a meaningless law.
-"""
 function _transient_init(m::CTMC, transient, ::Type{T}) where {T}
     if m.init === nothing
         return [i == 1 ? one(T) : zero(T) for i in eachindex(transient)]
@@ -558,14 +545,26 @@ function _transient_init(m::CTMC, transient, ::Type{T}) where {T}
     return T.(m.init[transient])
 end
 
+@doc raw"""
+    PhaseType(m::CTMC)
+
+Read a [`CTMC`](@ref) with one absorbing state as a [`PhaseType`](@ref): the law
+of the time until the chain is absorbed.
+
+The absorbing state is the one whose generator row is all zero.
+The other states are the phases, `S` is the generator restricted to them, and
+`α` is the chain's initial distribution over them.
+
+A chain with no absorbing state, or with more than one, throws an
+`ArgumentError`.
+"""
 function PhaseType(m::CTMC)
     n = length(m.states)
     absorbing = _absorbing_states(m)
     length(absorbing) == 1 || throw(
         ArgumentError(
             "a scalar phase-type needs exactly one absorbing state; this " *
-                "$(n)-state CTMC has $(length(absorbing)). A joint CTMC from " *
-                "Parallel or Choose has no scalar time to absorption."
+                "$(n)-state CTMC has $(length(absorbing))"
         )
     )
     transient = [i for i in 1:n if i != only(absorbing)]
