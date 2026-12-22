@@ -16,7 +16,7 @@ end
 
     t = Catalyst.default_t()
     @species I(t) R(t)
-@testitem "reaction_system: the time between the species is the delay" begin
+    # The share in `R` at each time, with everyone starting in `I`.
     function arrived(rs, times)
         u0 = [s => isequal(s, I) ? 1.0 : 0.0 for s in Catalyst.species(rs)]
         prob = ODEProblem(complete(rs), u0, (0.0, last(times)))
