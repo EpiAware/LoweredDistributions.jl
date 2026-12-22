@@ -1,106 +1,90 @@
 module LoweredDistributionsCatalystExt
 
-# Catalyst.jl bridge: turns any AbstractChainTrick's canonical PhaseType(α, S)
-# view into Catalyst Reactions, so a lowered delay can be slotted onto a
-# transition of a reaction network. Ported and generalised from
-# CensoredDistributions.jl's `CensoredDistributionsCatalystExt` (which built
-# reactions straight off an Erlang `(rate, stages)` chain); routing through
-# `PhaseType` here means the SAME builder covers ErlangChain, Coxian, and a
-# genuinely branching PhaseType (the over-dispersed hyperexponential fit),
-# rather than one builder per representation.
+# Catalyst.jl bridge: the stages of a lowered delay as species and reactions.
 
 import LoweredDistributions: linear_chain_reactions, reaction_system,
     next_generation_matrices
-using LoweredDistributions: AbstractChainTrick, AbstractLowering, PhaseType,
-    PiecewiseCTMC, lower
+using LoweredDistributions: AbstractChainTrick, CTMC, PhaseType, PiecewiseCTMC,
+    lower
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
 
-function _phase_species(k::Int, prefix::Symbol)
-    t = default_t()
-    return Any[(@species $(Symbol(prefix, j))(t))[1] for j in 1:k]
+const _Stages = Union{AbstractChainTrick, CTMC}
+
+function linear_chain_reactions(dist, args...; kwargs...)
+    return linear_chain_reactions(lower(dist), args...; kwargs...)
 end
 
-# Build the entry (from -> each phase), internal (phase -> phase, off-diagonal
-# S), and exit (phase -> to, the row shortfall) reactions for a canonical
-# phase-type.
-#
-# Every entry reaction consumes the SAME `from` species, so Catalyst's
-# mass-action semantics make them race: an individual is routed to phase `j`
-# with probability `rate_j / sum(rate)`. To reproduce `α_j` exactly, every
-# entry rate must share one common factor `μ`, giving
-# `(α_j μ) / (μ sum(α)) = α_j` (μ cancels). Scaling each rate by phase `j`'s
-# OWN exit rate instead (i.e. `α_j * (-S[j, j])`) would let the entry race be
-# biased by relative phase speed rather than α — wrong whenever more than one
-# phase has α_j > 0 (the branching / hyperexponential case). `μ = -S[1, 1]`
-# (phase 1's own exit rate, always > 0 by the PhaseType sub-generator
-# invariant) is an arbitrary-but-fixed positive reference; for a Coxian/
-# ErlangChain (single-entry α = [1, 0, ...]) the entry rate is phase 1's exit
-# rate, since only the j = 1 term is built.
-function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
-    k = length(pt.α)
-    species = _phase_species(k, prefix)
-    μ = -pt.S[1, 1]
-    entry = Reaction[]
-    for j in 1:k
-        pt.α[j] > 0 &&
-            push!(entry, Reaction(pt.α[j] * μ, [from], [species[j]]))
-    end
-    isempty(entry) && throw(
-        ArgumentError(
-            "the phase-type has no phase with positive initial probability"
-        )
-    )
-    internal = Reaction[]
-    for i in 1:k, j in 1:k
-
-        i == j && continue
-        pt.S[i, j] > 0 &&
-            push!(internal, Reaction(pt.S[i, j], [species[i]], [species[j]]))
-    end
-    for i in 1:k
-        exit_rate = -sum(pt.S[i, :])
-        exit_rate > 0 &&
-            push!(internal, Reaction(exit_rate, [species[i]], [to]))
-    end
-    return (
-        species = species, reactions = vcat(entry, internal),
-        entry = entry, internal = internal,
-    )
+function linear_chain_reactions(chain::_Stages, to; prefix::Symbol = :stage)
+    pt = PhaseType(chain)
+    stages = [_stage(prefix, j) for j in eachindex(pt.α)]
+    return (species = stages, reactions = _stage_reactions(pt, stages, to))
 end
 
 function linear_chain_reactions(
-        chain::AbstractChainTrick, from, to; prefix::Symbol = :stage
+        chain::_Stages, from, to; prefix::Symbol = :stage
     )
-    return _phasetype_reactions(PhaseType(chain), from, to, prefix)
+    pt = _single_start(PhaseType(chain))
+    first_stage = findfirst(>(0), pt.α)
+    stages = map(eachindex(pt.α)) do j
+        j == first_stage ? from : _stage(prefix, j)
+    end
+    reactions = _stage_reactions(pt, stages, to)
+    others = deleteat!(copy(stages), first_stage)
+    return (species = [from; others], reactions = reactions)
 end
 
-function linear_chain_reactions(m::AbstractLowering, from, to; kwargs...)
+function _stage(prefix::Symbol, j::Int)
+    t = default_t()
+    return only(@species $(Symbol(prefix, j))(t))
+end
+
+# The moves between stages, and out of each stage to `to`.
+function _stage_reactions(pt::PhaseType, stages, to)
+    S = pt.S
+    reactions = Reaction[]
+    for i in eachindex(stages)
+        for j in eachindex(stages)
+            i != j && S[i, j] > 0 &&
+                push!(reactions, Reaction(S[i, j], [stages[i]], [stages[j]]))
+        end
+        out = -sum(S[i, :])
+        out > 0 && push!(reactions, Reaction(out, [stages[i]], [to]))
+    end
+    return reactions
+end
+
+# The same law with every individual starting in one stage, so that stage can be
+# the `from` species. A mixture of two exponentials becomes the faster stage,
+# then the slower one with some probability.
+function _single_start(pt::PhaseType)
+    α, S = pt.α, pt.S
+    count(>(0), α) == 1 && return pt
+    if length(α) == 2 && iszero(S[1, 2]) && iszero(S[2, 1])
+        fast, slow = S[1, 1] <= S[2, 2] ? (1, 2) : (2, 1)
+        λ, μ = -S[fast, fast], -S[slow, slow]
+        onward = α[slow] * (λ - μ)
+        return PhaseType([one(λ), zero(λ)], [-λ onward; zero(λ) -μ])
+    end
     throw(
         ArgumentError(
-            "`linear_chain_reactions` requires an AbstractChainTrick or " *
-                "PiecewiseCTMC, got $(typeof(m)). A bare CTMC (such as " *
-                "`lower(::Exponential)`) is not a `from -> to` compartment " *
-                "pipe; pass `ErlangChain(dist)` instead."
+            "this delay starts in $(count(>(0), α)) of its stages, so `from` " *
+                "cannot be the first one. Use " *
+                "`linear_chain_reactions(delay, to)` for the stages alone, " *
+                "and split arrivals between them with " *
+                "`initial_distribution(delay)`"
         )
     )
 end
 
-function linear_chain_reactions(dist, from, to; prefix::Symbol = :stage)
-    return linear_chain_reactions(lower(dist), from, to; prefix)
-end
-
-# A piecewise hazard on an exponential base is one `from -> to` reaction whose
-# rate is the base rate times the multiplier in force at `t`. Any larger
-# piecewise chain has no `from -> to` pipe form and is refused.
+# A piecewise hazard on an exponential base is one reaction whose rate is the
+# base rate times the multiplier in force at `t`.
 function linear_chain_reactions(
         m::PiecewiseCTMC, from, to; prefix::Symbol = :stage
     )
     length(m.chain.states) == 2 || throw(
         ArgumentError(
-            "only a single exponential phase has a `from -> to` pipe form; a " *
-                "$(length(m.chain.states))-state PiecewiseCTMC does not " *
-                "lower to a " *
-                "reaction pipe"
+            "only a piecewise hazard on one exponential stage has reactions; " *
+                "this one has $(length(m.chain.states)) states"
         )
     )
     t = default_t()
@@ -110,40 +94,14 @@ function linear_chain_reactions(
         multiplier = ifelse(t < m.breaks[k], m.multipliers[k], multiplier)
     end
     reaction = Reaction(rate * multiplier, [from], [to])
-    return (
-        species = Any[], reactions = [reaction], entry = [reaction],
-        internal = Reaction[],
-    )
+    return (species = [from], reactions = [reaction])
 end
 
 function reaction_system(
-        m::PiecewiseCTMC, from, to; name::Symbol = :lowered, kwargs...
+        dist, from, to; prefix::Symbol = :stage, name::Symbol = :lowered
     )
-    built = linear_chain_reactions(m, from, to; kwargs...)
+    built = linear_chain_reactions(dist, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
-end
-
-function reaction_system(
-        chain::AbstractChainTrick, from, to;
-        prefix::Symbol = :stage, name::Symbol = :lowered
-    )
-    built = linear_chain_reactions(chain, from, to; prefix)
-    return ReactionSystem(built.reactions, default_t(); name)
-end
-
-function reaction_system(m::AbstractLowering, from, to; kwargs...)
-    throw(
-        ArgumentError(
-            "`reaction_system` requires an AbstractChainTrick or " *
-                "PiecewiseCTMC, got $(typeof(m)). A bare CTMC (such as " *
-                "`lower(::Exponential)`) is not a `from -> to` compartment " *
-                "pipe; pass `ErlangChain(dist)` instead."
-        )
-    )
-end
-
-function reaction_system(dist, from, to; kwargs...)
-    return reaction_system(lower(dist), from, to; kwargs...)
 end
 
 # `F` is the Jacobian, at the disease-free state, of the flow that new-infection
@@ -193,6 +151,5 @@ function _evaluate(M, values)
     )
     return Float64.(out)
 end
-
 
 end
