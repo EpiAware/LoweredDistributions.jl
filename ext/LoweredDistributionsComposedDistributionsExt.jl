@@ -58,11 +58,8 @@ using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
 _canonical(x) = _pair(_phasetype(lower(x)))
 
 # Element type every composition assembles in: the widest of the parts,
-# floated. `promote_type(..., Float64)` is the package's own idiom (see
-# `src/convolve.jl` and `_matrix_exp` in `src/ctmc.jl`) and is what keeps a
-# differentiated component rate alive — an AD dual promotes with `Float64` to
-# itself, so it carries through the assembly instead of being truncated by a
-# concrete `Float64` buffer.
+# floated. An AD dual promotes with `Float64` to itself, so a differentiated
+# rate carries through the assembly.
 _promoted(Ts::Type...) = promote_type(Ts..., Float64)
 _eltypes(xs...) = _promoted(map(eltype, xs)...)
 
