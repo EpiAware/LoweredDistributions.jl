@@ -53,7 +53,7 @@ print(join(filter(l -> !startswith(l, "TRAJ,"), demo_lines), '\n'))
 md"""
 The transitions are the chain's interior hops plus its exit, the rates are all the same per-stage rate `1/1.5`, and `du` at time zero shows the mass draining out of the first compartment into the second — the same generator the ODE and jump backends read, in Petri-net clothing.
 
-## The vectorfield reproduces the same trajectory
+## People in each place over time
 
 The demo script also integrates `vectorfield(built.petri_net)` forward (a plain fixed-step RK4, since the isolated environment carries no ODE solver of its own — see the demo source above) and prints the result as `TRAJ` rows, parsed back here into a `DataFrame` for plotting.
 """
@@ -83,22 +83,4 @@ draw(
     axis = (xlabel = "Time", ylabel = "Occupancy probability")
 )
 
-# The absorbed place is the Petri net's own view of the CDF: plotting it against the exact `Gamma(3, 1.5)` CDF is the same faithfulness check the ODE page makes, reached through the mass-action vectorfield instead of the linear Kolmogorov ODE.
-
-absorbed_df = @rsubset(traj_df, :place == absorbed)
-cdf_df = vcat(
-    DataFrame(
-        t = absorbed_df.t, value = absorbed_df.value,
-        kind = "Absorbed mass (Petri vectorfield)"
-    ),
-    DataFrame(
-        t = absorbed_df.t, value = cdf.(d, absorbed_df.t),
-        kind = "Exact Gamma CDF"
-    )
-)
-draw(
-    data(cdf_df) *
-        mapping(:t, :value, color = :kind, linestyle = :kind) *
-        visual(Lines, linewidth = 2);
-    axis = (xlabel = "Time", ylabel = "Probability")
-)
+# The absorbed place is the share who have finished the delay, so its curve is the cdf of the delay.
