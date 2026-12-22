@@ -197,8 +197,24 @@ function Distributions.cdf(d::PiecewiseMatrixExponential, t::Real)
     return accumulated / d.norm
 end
 
+# The integral of the density from `t` on: what is left of the interval holding
+# `t`, the later finite intervals, then the last interval's tail.
 function Distributions.ccdf(d::PiecewiseMatrixExponential, t::Real)
-    return one(float(t)) - Distributions.cdf(d, t)
+    t < 0 && return one(float(t))
+    τ = float(t)
+    a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, τ)
+    k = searchsortedlast(d.breaks, τ) + 1
+    left = zero(d.norm)
+    for j in k:length(d.breaks)
+        P, integral = _piecewise_step(
+            d.S, d.v, d.multipliers[j], d.breaks[j] - τ
+        )
+        left += sum(a .* integral)
+        a = transpose(P) * a
+        τ = oftype(τ, d.breaks[j])
+    end
+    left += sum(a .* _solve(-d.S, d.v)) / last(d.multipliers)
+    return left / d.norm
 end
 
 # Invert the cdf by bisection, doubling the upper bracket until it holds `u`.
