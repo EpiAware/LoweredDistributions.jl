@@ -48,6 +48,7 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
     TYPEDEF, TYPEDFIELDS, TYPEDSIGNATURES
 using EpiAwareADTools: EpiAwareADTools, matrix_exp, matrix_exp_scaled,
     matrix_expm1, primal
+using PrecompileTools: @compile_workload, @setup_workload
 using LinearAlgebra: I, SingularException, mul!
 using Random: AbstractRNG, randexp
 using Statistics: mean, var
@@ -109,5 +110,7 @@ export PhaseTypeDist, MatrixExponential
 @static if VERSION >= v"1.11"
     include("public.jl")
 end
+
+include("precompile.jl")
 
 end # module LoweredDistributions
