@@ -8,10 +8,7 @@ end
 # The start distribution over all the states: the first state unless given.
 function _start(m::CTMC)
     m.init === nothing || return m.init
-    return [
-        i == 1 ? one(eltype(m.Q)) : zero(eltype(m.Q))
-            for i in eachindex(m.states)
-    ]
+    return [i == 1 ? 1.0 : 0.0 for i in eachindex(m.states)]
 end
 
 @doc raw"""

@@ -455,12 +455,14 @@ function _as_ctmc(l::AbstractChainTrick)
     pt = PhaseType(l)
     k = length(pt.α)
     Q = _with_absorbing(pt.S, reshape(_exits(pt.S), k, 1))
-    init = _padded(pt.α, 1, eltype(Q))
-    return CTMC((ntuple(i -> Symbol("phase_", i), k)..., :absorbed), Q, init)
+    states = (ntuple(i -> Symbol("phase_", i), k)..., :absorbed)
+    return CTMC(states, Q, _padded(pt.α, 1))
 end
 
-# `x` followed by `n` zeros.
-function _padded(x::AbstractVector, n::Int, ::Type{T} = eltype(x)) where {T}
+# Start weights `x` followed by `n` zeros. They keep their own number type, as a
+# model can differentiate them and not the rates.
+function _padded(x::AbstractVector, n::Int)
+    T = promote_type(eltype(x), Float64)
     return T[i <= length(x) ? x[i] : zero(T) for i in 1:(length(x) + n)]
 end
 

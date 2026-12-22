@@ -38,5 +38,5 @@ function _convolve_two(p::PhaseType, q::PhaseType)
         end
             for i in 1:k, j in 1:k
     ]
-    return PhaseType(_padded(p.α, length(q.α), T), S)
+    return PhaseType(_padded(p.α, length(q.α)), S)
 end

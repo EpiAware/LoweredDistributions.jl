@@ -247,20 +247,30 @@ A no-event outcome starts, and stays, in its absorbing state.
 """
 function lower(d::Resolve, ::Type{CTMC})
     names = component_names(d)
-    causes = findall(x -> !(x isa NoEvent), collect(d.delays))
-    parts = [_canonical(d.delays[c]) for c in causes]
-    α, S = _mixture([d.branch_probs[c] for c in causes], parts)
-    phases = [(c, i) for (c, p) in zip(causes, parts) for i in eachindex(p.α)]
+    parts = map(x -> x isa NoEvent ? nothing : _canonical(x), d.delays)
+    α, S = _mixture(d.branch_probs, parts)
+    k, n = length(α), length(parts)
+    # The last phase of each outcome, and the outcome a phase belongs to.
+    ends = cumsum(collect(map(p -> length(_start_weights(p)), parts)))
+    outcome(r) = searchsortedfirst(ends, r)
     rates = _exits(S)
-    exits = [
-        c == first(phases[r]) ? rates[r] : zero(rates[r])
-            for r in eachindex(rates), c in eachindex(names)
+    exits = [c == outcome(r) ? rates[r] : zero(rates[r]) for r in 1:k, c in 1:n]
+    init = eltype(α)[
+        if r <= k
+            α[r]
+        elseif parts[r - k] === nothing
+            d.branch_probs[r - k]
+        else
+            0
+        end
+            for r in 1:(k + n)
     ]
-    never = [
-        x isa NoEvent ? w : zero(w) for (x, w) in zip(d.delays, d.branch_probs)
-    ]
-    states = ([Symbol(names[c], "_", i) for (c, i) in phases]..., names...)
-    return CTMC(states, _with_absorbing(S, exits), vcat(α, never))
+    phases = map(1:k) do r
+        c = outcome(r)
+        first_phase = c == 1 ? 0 : ends[c - 1]
+        return Symbol(names[c], "_", r - first_phase)
+    end
+    return CTMC((phases..., names...), _with_absorbing(S, exits), init)
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------
@@ -283,12 +293,27 @@ function lower(d::Resolve)
     return PhaseType(_mixture(d.branch_probs, map(_canonical, d.delays))...)
 end
 
-# The start weights and sub-generator of a mixture of phase types. The weights
-# sum to less than one when a no-event branch is left out.
+# The start weights and sub-generator of a mixture of phase types. A no-event
+# branch is `nothing`: it has no phases, so the weights sum to less than one.
 function _mixture(weights, parts)
-    α = [w * a for (w, p) in zip(weights, parts) for a in p.α]
-    return (α, _blockdiag(map(p -> p.S, parts)))
+    S = _blockdiag(map(_subgenerator, parts))
+    starts = map(_start_weights, parts)
+    T = mapreduce(eltype, promote_type, starts; init = eltype(weights))
+    α = zeros(T, size(S, 1))
+    offset = 0
+    for (w, x) in zip(weights, starts)
+        for i in eachindex(x)
+            α[offset + i] = w * x[i]
+        end
+        offset += length(x)
+    end
+    return (α, S)
 end
+
+_subgenerator(p::PhaseType) = p.S
+_subgenerator(::Nothing) = zeros(0, 0)
+_start_weights(p::PhaseType) = p.α
+_start_weights(::Nothing) = zeros(0)
 
 # --- Compete: competing-risks minimum ---------------------------------------
 
@@ -328,8 +353,8 @@ The chain starts from the product of the branches' initial distributions.
 """
 function lower(d::Parallel)
     return foldl(map(_branch, d.components, component_names(d))) do a, b
-        states = Tuple(Symbol(x, :__, y) for x in a.states for y in b.states)
-        CTMC(states, _kron_sum(a.Q, b.Q), _product(a.init, b.init))
+        states = _product(a.states, b.states, (x, y) -> Symbol(x, :__, y))
+        CTMC(Tuple(states), _kron_sum(a.Q, b.Q), _product(a.init, b.init))
     end
 end
 
@@ -355,7 +380,7 @@ To start in another, lower that alternative on its own.
 """
 function lower(d::Choose)
     branches = map(_branch, d.alternatives, component_names(d))
-    states = Tuple([x for b in branches for x in b.states])
+    states = Tuple(mapreduce(b -> collect(b.states), vcat, branches))
     start = first(branches).init
     return CTMC(
         states, _blockdiag(map(b -> b.Q, branches)),
@@ -365,8 +390,9 @@ end
 
 # --- Block matrices ---------------------------------------------------------
 
-# These are comprehensions and loops because ReverseDiff cannot take `kron` or a
-# broadcast over a matrix that mixes tracked and plain numbers.
+# Each array is made at its final size, element by element. ReverseDiff cannot
+# take `kron` or a broadcast that mixes tracked and plain numbers, and Enzyme
+# crashes on a comprehension that grows its array (`for x in a for y in b`).
 
 # The generator of two chains that move independently.
 function _kron_sum(A, B)
@@ -379,7 +405,7 @@ function _kron_sum(A, B)
 end
 
 # `f` of every pair from `a` and `b`, the second moving fastest.
-_product(a, b, f = *) = [f(x, y) for x in a for y in b]
+_product(a, b, f = *) = vec([f(x, y) for y in b, x in a])
 
 function _blockdiag(mats)
     T = mapreduce(eltype, promote_type, mats)
