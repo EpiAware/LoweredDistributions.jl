@@ -393,13 +393,14 @@ function _composed_joint_transition(θ)
 end
 
 # The chains that keep one absorbing state for each outcome, with `θ[2]` the
-# probability of the event in the `resolve`. The two-phase Gamma puts a
+# probability of the event in the `resolve`. It is used as it is, so ReverseDiff
+# sees two tracked types in `p` and `1 - p`. The two-phase Gamma puts a
 # within-delay transition on the path.
 function _composed_outcomes(θ)
     race = lower(
         compete(:a => Gamma(2.0, exp(θ[1])), :b => Exponential(3.0)), CTMC
     )
-    p = 1 / (1 + exp(-θ[2]))
+    p = θ[2]
     split = lower(
         resolve(:a => (Gamma(2.0, exp(θ[1])), p), :none => (NoEvent(), 1 - p)),
         CTMC

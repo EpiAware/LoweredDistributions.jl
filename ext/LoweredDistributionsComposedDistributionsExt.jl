@@ -298,7 +298,8 @@ end
 function _mixture(weights, parts)
     S = _blockdiag(map(_subgenerator, parts))
     starts = map(_start_weights, parts)
-    T = mapreduce(eltype, promote_type, starts; init = eltype(weights))
+    # Weight by weight: a tuple of two tracked types has no concrete `eltype`.
+    T = promote_type(map(typeof, weights)..., map(eltype, starts)...)
     α = zeros(T, size(S, 1))
     offset = 0
     for (w, x) in zip(weights, starts)
