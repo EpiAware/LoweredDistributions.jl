@@ -167,7 +167,8 @@ method recomputes it from the moments (`k / mean(dist)`), which can differ in
 the last unit in the last place. The structure — phase count, chain shape,
 matched mean — is the same.
 
-A composed tree or a sum of delays keeps the exact phase type of its parts instead of being fitted as one delay, unless `phases` is set.
+A composed tree or a sum of delays keeps the exact phase type of its parts
+instead of being fitted as one delay, unless `phases` is set.
 
 What the canonical form does cost is memory. It holds an explicit `k × k`
 sub-generator, where the `c² ≤ 1` fit needs `k = round(1 / c²)` phases, so a
