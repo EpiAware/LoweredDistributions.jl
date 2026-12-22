@@ -47,25 +47,15 @@ import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, PhaseTypeDist, state_index, _as_ctmc, _thinned, _split_noevent,
-    _flat, _unflatten
+    _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten
 
-# --- Canonical (α, S) view of a lowered component ---------------------------
+# --- The phase-type of a lowered component ----------------------------------
 
-# Every scalar composition works on the canonical phase-type pair (α, S): an
-# initial distribution over transient phases and a sub-generator. A component
-# is lowered first (a leaf through LoweredDistributions, a nested composer
-# through the methods below) and then canonicalised.
-_canonical(x) = _pair(_phasetype(lower(x)))
-_canonical(d::Sequential) = _fold(_series, map(_canonical, d.components)...)
-
-# Element type every composition assembles in: the widest of the parts,
-# floated. An AD dual promotes with `Float64` to itself, so a differentiated
-# rate carries through the assembly.
-_promoted(Ts::Type...) = promote_type(Ts..., Float64)
-_eltypes(xs...) = _promoted(map(eltype, xs)...)
-
-# The element type of an already-canonicalised `(α, S)` pair.
-_pair_eltype((α, S)) = _eltypes(α, S)
+# Every scalar composition works on phase types. A component is lowered first
+# (a leaf through LoweredDistributions, a nested composer through the methods
+# below) and then read as one.
+_canonical(x) = _phasetype(lower(x))
+_canonical(d::Sequential) = _fold(_convolve_two, map(_canonical, d.components)...)
 
 _phasetype(p::PhaseType) = p
 _phasetype(c::AbstractChainTrick) = PhaseType(c)
@@ -85,19 +75,8 @@ function _phasetype(m::CTMC)
                 "phase-type form, so it cannot nest inside a scalar composition"
         )
     )
-    q = m.Q[1, 1]
-    T = _promoted(typeof(q))
-    return PhaseType([one(T)], fill(convert(T, q), 1, 1))
+    return PhaseType(m)
 end
-
-function _pair(p::PhaseType)
-    T = _eltypes(p.α, p.S)
-    return (Vector{T}(p.α), Matrix{T}(p.S))
-end
-
-# The per-phase exit rate to absorption is the row shortfall of the
-# sub-generator.
-_exit(S) = [-sum(@view S[i, :]) for i in axes(S, 1)]
 
 # --- Deferred leaves: refused rather than lowered at their template ----------
 
@@ -168,7 +147,7 @@ function lower(
         ::Type{PhaseType}; phases::Union{Nothing, Int} = nothing, kwargs...
     )
     _refuse_deferred(d)
-    phases === nothing && return PhaseType(_canonical(d)...)
+    phases === nothing && return _canonical(d)
     return invoke(
         lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; phases, kwargs...
     )
@@ -198,7 +177,7 @@ time is the sum of the step delays.
 """
 function lower(d::Sequential)
     parts = map(_sequence_part, d.components)
-    pt = PhaseType(_fold(_series, map(first, parts)...)...)
+    pt = _fold(_convolve_two, map(first, parts)...)
     occurrence = _fold(_both, map(last, parts)...)
     occurrence === nothing && return pt
     return _thinned(_as_ctmc(pt), occurrence)
@@ -218,30 +197,15 @@ lower(d::Sequential, ::Type{CTMC}) = _as_ctmc(lower(d))
 function _sequence_part(c)
     l = lower(c)
     if l isa CTMC && state_index(l, :noevent) !== nothing
-        pt, p = _split_noevent(l)
-        return _pair(pt), p
+        return _split_noevent(l)
     end
-    return _pair(_phasetype(l)), nothing
+    return _phasetype(l), nothing
 end
 
 _both(::Nothing, ::Nothing) = nothing
 _both(a, ::Nothing) = a
 _both(::Nothing, b) = b
 _both(a, b) = a * b
-
-function _series((αa, Sa), (αb, Sb))
-    ka, kb = length(αa), length(αb)
-    T = _eltypes(αa, Sa, αb, Sb)
-    sa = _exit(Sa)
-    α = vcat(Vector{T}(αa), zeros(T, kb))
-    S = zeros(T, ka + kb, ka + kb)
-    S[1:ka, 1:ka] .= Sa
-    # a's exit feeds the start of b (the outer product of the exit rates and
-    # αb).
-    S[1:ka, (ka + 1):end] .= sa .* reshape(αb, 1, kb)
-    S[(ka + 1):end, (ka + 1):end] .= Sb
-    return (α, S)
-end
 
 # --- Labelled outcomes: a CTMC with one absorbing state per cause -----------
 
@@ -260,37 +224,17 @@ cause to exit decides which absorbing state the chain ends in.
 Absorbing states are named after the causes.
 """
 function lower(d::Compete, ::Type{CTMC})
-    names = collect(component_names(d))
-    pairs = map(_canonical, d.delays)
-    ks = map(p -> length(first(p)), pairs)
-    m = length(pairs)
-    T = _promoted(map(_pair_eltype, pairs)...)
-    joint = vec(collect(Iterators.product(map(k -> 1:k, ks)...)))
-    row = Dict(idx => r for (r, idx) in enumerate(joint))
-    nt = length(joint)
-    n = nt + m
-    Q = zeros(T, n, n)
-    init = zeros(T, n)
-    for (r, idx) in enumerate(joint)
-        init[r] = prod(pairs[c][1][idx[c]] for c in 1:m)
-        for c in 1:m
-            S = pairs[c][2]
-            i = idx[c]
-            for jp in 1:ks[c]
-                jp == i && continue
-                S[i, jp] > 0 || continue
-                moved = Base.setindex(idx, jp, c)
-                Q[r, row[moved]] += S[i, jp]
-            end
-            Q[r, nt + c] += _exit(S)[i]
-        end
-        Q[r, r] = -sum(Q[r, :])
-    end
+    parts = map(_canonical, d.delays)
+    joint = vec(collect(Iterators.product(map(p -> eachindex(p.α), parts)...)))
+    pt = foldl((a, b) -> _race(b, a), parts)
+    rates = map(p -> _exits(p.S), parts)
+    exits = [rates[c][idx[c]] for idx in joint, c in eachindex(parts)]
     states = (
         [Symbol("p", join(idx, "_")) for idx in joint]...,
-        Symbol.(names)...,
+        component_names(d)...,
     )
-    return CTMC(states, Q, init)
+    Q = _with_absorbing(pt.S, exits)
+    return CTMC(states, Q, _padded(pt.α, length(parts)))
 end
 
 @doc raw"""
@@ -304,41 +248,31 @@ and ends in the absorbing state named after that outcome.
 A no-event outcome starts, and stays, in its absorbing state.
 """
 function lower(d::Resolve, ::Type{CTMC})
-    names = collect(component_names(d))
-    weights = collect(float.(d.branch_probs))
-    pairs = [x isa NoEvent ? nothing : _canonical(x) for x in d.delays]
-    m = length(pairs)
-    pair_types = map(p -> p === nothing ? Float64 : _pair_eltype(p), pairs)
-    T = _promoted(typeof(first(weights)), pair_types...)
-    ks = [p === nothing ? 0 : length(first(p)) for p in pairs]
-    offsets = cumsum([0; ks])
-    nt = last(offsets)
-    n = nt + m
-    Q = zeros(T, n, n)
-    init = zeros(T, n)
-    for c in 1:m
-        if pairs[c] === nothing
-            init[nt + c] = weights[c]
-            continue
+    names = component_names(d)
+    parts = map(x -> x isa NoEvent ? nothing : _canonical(x), d.delays)
+    α, S = _mixture(d.branch_probs, parts)
+    k, n = length(α), length(parts)
+    # The last phase of each outcome, and the outcome a phase belongs to.
+    ends = cumsum(collect(map(p -> length(_start_weights(p)), parts)))
+    outcome(r) = searchsortedfirst(ends, r)
+    rates = _exits(S)
+    exits = [c == outcome(r) ? rates[r] : zero(rates[r]) for r in 1:k, c in 1:n]
+    init = eltype(α)[
+        if r <= k
+            α[r]
+        elseif parts[r - k] === nothing
+            d.branch_probs[r - k]
+        else
+            0
         end
-        α, S = pairs[c]
-        ex = _exit(S)
-        for i in 1:ks[c]
-            r = offsets[c] + i
-            init[r] = weights[c] * α[i]
-            for jp in 1:ks[c]
-                jp == i && continue
-                S[i, jp] > 0 && (Q[r, offsets[c] + jp] += S[i, jp])
-            end
-            Q[r, nt + c] += ex[i]
-            Q[r, r] = -sum(Q[r, :])
-        end
+            for r in 1:(k + n)
+    ]
+    phases = map(1:k) do r
+        c = outcome(r)
+        first_phase = c == 1 ? 0 : ends[c - 1]
+        return Symbol(names[c], "_", r - first_phase)
     end
-    states = (
-        [Symbol(names[c], "_", i) for c in 1:m for i in 1:ks[c]]...,
-        Symbol.(names)...,
-    )
-    return CTMC(states, Q, init)
+    return CTMC((phases..., names...), _with_absorbing(S, exits), init)
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------
@@ -358,22 +292,31 @@ function lower(d::Resolve)
                 "initial distribution cannot sum to one"
         )
     )
-    weights = collect(float.(d.branch_probs))
-    pairs = map(_canonical, d.delays)
-    return PhaseType(_mixture(weights, pairs)...)
+    return PhaseType(_mixture(d.branch_probs, map(_canonical, d.delays))...)
 end
 
-function _mixture(weights, pairs)
-    T = reduce(
-        promote_type, map(_pair_eltype, pairs);
-        init = _eltypes(weights)
-    )
-    α = T[]
-    for (w, (αi, _)) in zip(weights, pairs)
-        append!(α, w .* αi)
+# The start weights and sub-generator of a mixture of phase types. A no-event
+# branch is `nothing`: it has no phases, so the weights sum to less than one.
+function _mixture(weights, parts)
+    S = _blockdiag(map(_subgenerator, parts))
+    starts = map(_start_weights, parts)
+    # Weight by weight: a tuple of two tracked types has no concrete `eltype`.
+    T = promote_type(map(typeof, weights)..., map(eltype, starts)...)
+    α = zeros(T, size(S, 1))
+    offset = 0
+    for (w, x) in zip(weights, starts)
+        for i in eachindex(x)
+            α[offset + i] = w * x[i]
+        end
+        offset += length(x)
     end
-    return (α, _blockdiag(T, [S for (_, S) in pairs]))
+    return (α, S)
 end
+
+_subgenerator(p::PhaseType) = p.S
+_subgenerator(::Nothing) = zeros(0, 0)
+_start_weights(p::PhaseType) = p.α
+_start_weights(::Nothing) = zeros(0)
 
 # --- Compete: competing-risks minimum ---------------------------------------
 
@@ -384,32 +327,11 @@ Lower a racing-hazard one_of node to the competing-risks phase-type. The
 generator is the Kronecker sum of the cause-specific lowerings, so absorption is
 the first exit (the minimum of the racing delays).
 """
-function lower(d::Compete)
-    pair = _canonical(first(d.delays))
-    for c in Base.tail(d.delays)
-        pair = _min(pair, _canonical(c))
-    end
-    return PhaseType(pair...)
-end
+lower(d::Compete) = foldl(_race, map(_canonical, d.delays))
 
-function _min((αa, Sa), (αb, Sb))
-    ka, kb = length(αa), length(αb)
-    T = _eltypes(αa, Sa, αb, Sb)
-    α = Vector{T}(_kron(αa, αb))
-    S = zeros(T, ka * kb, ka * kb)
-    # (i, j) -> row (i - 1) * kb + j; exit when either sub-chain exits.
-    for i in 1:ka
-        for j in 1:kb
-            r = (i - 1) * kb + j
-            for ip in 1:ka
-                S[r, (ip - 1) * kb + j] += Sa[i, ip]
-            end
-            for jp in 1:kb
-                S[r, (i - 1) * kb + jp] += Sb[j, jp]
-            end
-        end
-    end
-    return (α, S)
+# Two phase types run side by side until either one exits.
+function _race(p::PhaseType, q::PhaseType)
+    return PhaseType(_product(p.α, q.α), _kron_sum(p.S, q.S))
 end
 
 # --- Shared: transparent tie ------------------------------------------------
@@ -433,8 +355,19 @@ space. The branches evolve independently, each reaching its own absorbing state.
 The chain starts from the product of the branches' initial distributions.
 """
 function lower(d::Parallel)
-    blocks = map(_full_block, d.components, component_names(d))
-    return _kron_sum_ctmc(blocks)
+    return foldl(map(_branch, d.components, component_names(d))) do a, b
+        states = _product(a.states, b.states, (x, y) -> Symbol(x, :__, y))
+        CTMC(Tuple(states), _kron_sum(a.Q, b.Q), _product(a.init, b.init))
+    end
+end
+
+# A branch as its chain, with the branch name on each state so the joint states
+# stay unique.
+function _branch(x, name::Symbol)
+    m = _as_ctmc(_canonical(x))
+    k = length(m.states) - 1
+    states = (ntuple(j -> Symbol(name, :_, j), k)..., Symbol(name, :_absorbed))
+    return CTMC(states, m.Q, m.init)
 end
 
 # --- Choose: selector-switched block-diagonal CTMC --------------------------
@@ -449,70 +382,45 @@ The chain starts in the first alternative.
 To start in another, lower that alternative on its own.
 """
 function lower(d::Choose)
-    blocks = map(_full_block, d.alternatives, component_names(d))
-    return _blockdiag_ctmc(blocks)
+    branches = map(_branch, d.alternatives, component_names(d))
+    states = Tuple(mapreduce(b -> collect(b.states), vcat, branches))
+    start = first(branches).init
+    return CTMC(
+        states, _blockdiag(map(b -> b.Q, branches)),
+        _padded(start, length(states) - length(start))
+    )
 end
 
-# A component's full generator (transient phases plus one absorbing state), its
-# initial distribution, and its state names, tagged with the branch name so the
-# joint states stay unique.
-function _full_block(x, name::Symbol)
-    m = _as_ctmc(PhaseType(_canonical(x)...))
-    k = length(m.states) - 1
-    names = Symbol[Symbol(name, :_, j) for j in 1:k]
-    push!(names, Symbol(name, :_absorbed))
-    return (names, m.Q, m.init)
+# --- Block matrices ---------------------------------------------------------
+
+# Each array is made at its final size, element by element. ReverseDiff cannot
+# take `kron` or a broadcast that mixes tracked and plain numbers, and Enzyme
+# crashes on a comprehension that grows its array (`for x in a for y in b`).
+
+# The generator of two chains that move independently.
+function _kron_sum(A, B)
+    T = promote_type(eltype(A), eltype(B))
+    states = _product(axes(A, 1), axes(B, 1), tuple)
+    return T[
+        (j == l ? A[i, k] : zero(T)) + (i == k ? B[j, l] : zero(T))
+            for (i, j) in states, (k, l) in states
+    ]
 end
 
-function _kron_sum_ctmc(blocks)
-    names, G, α = first(blocks)
-    for (nb, Gb, αb) in Base.tail(blocks)
-        names, G = _kron_sum((names, G), (nb, Gb))
-        α = _kron(α, αb)
-    end
-    return CTMC(Tuple(names), G, α)
-end
+# `f` of every pair from `a` and `b`, the second moving fastest.
+_product(a, b, f = *) = vec([f(x, y) for y in b, x in a])
 
-function _kron_sum((na, Ga), (nb, Gb))
-    ka, kb = length(na), length(nb)
-    T = _eltypes(Ga, Gb)
-    names = Symbol[Symbol(a, :__, b) for a in na for b in nb]
-    G = zeros(T, ka * kb, ka * kb)
-    for i in 1:ka
-        for j in 1:kb
-            r = (i - 1) * kb + j
-            for ip in 1:ka
-                G[r, (ip - 1) * kb + j] += Ga[i, ip]
-            end
-            for jp in 1:kb
-                G[r, (i - 1) * kb + jp] += Gb[j, jp]
-            end
-        end
-    end
-    return (names, G)
-end
-
-function _blockdiag_ctmc(blocks)
-    names = reduce(vcat, first.(blocks))
-    generators = getindex.(blocks, 2)
-    G = _blockdiag(_promoted(map(eltype, generators)...), generators)
-    α = first(blocks)[3]
-    init = vcat(α, zeros(eltype(α), length(names) - length(α)))
-    return CTMC(Tuple(names), G, init)
-end
-
-# --- small Base-only array helpers ------------------------------------------
-
-_kron(a::AbstractVector, b::AbstractVector) = [x * y for x in a for y in b]
-
-function _blockdiag(T::Type, mats)
-    total = sum(size(m, 1) for m in mats)
+function _blockdiag(mats)
+    T = mapreduce(eltype, promote_type, mats)
+    total = sum(m -> size(m, 1), mats)
     out = zeros(T, total, total)
     offset = 0
     for m in mats
-        k = size(m, 1)
-        out[(offset + 1):(offset + k), (offset + 1):(offset + k)] .= m
-        offset += k
+        block = offset .+ axes(m, 1)
+        for (j, l) in pairs(block), (i, k) in pairs(block)
+            out[k, l] = m[i, j]
+        end
+        offset += size(m, 1)
     end
     return out
 end

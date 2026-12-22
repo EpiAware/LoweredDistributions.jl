@@ -24,7 +24,8 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, quantile,
     var
-using ComposedDistributions: sequential, resolve, compete, parallel, choose
+using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
+    choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
@@ -86,6 +87,9 @@ const FIXED_K_ERLANG =
     "lower(dist, PhaseType; phases) fixed-count survival gradient"
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
+const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
+const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
+const ODE_WEIGHTS = "ode_problem solve gradient in a branch probability only"
 const WITH_PARAMETERS_ERLANG =
     "reconstruct(ErlangChain, rates) survival gradient"
 const WITH_PARAMETERS_COXIAN =
@@ -388,6 +392,43 @@ function _composed_joint_transition(θ)
         transition_probability(c, 5.0)[1, 2]
 end
 
+# The chains that keep one absorbing state for each outcome, with `θ[2]` the
+# probability of the event in the `resolve`. It is used as it is, so ReverseDiff
+# sees two tracked types in `p` and `1 - p`. The two-phase Gamma puts a
+# within-delay transition on the path.
+function _composed_outcomes(θ)
+    race = lower(
+        compete(:a => Gamma(2.0, exp(θ[1])), :b => Exponential(3.0)), CTMC
+    )
+    p = θ[2]
+    split = lower(
+        resolve(:a => (Gamma(2.0, exp(θ[1])), p), :none => (NoEvent(), 1 - p)),
+        CTMC
+    )
+    return absorption_probability(race, :a, 5.0) +
+        absorption_probability(split, :a, 5.0)
+end
+
+# Only the branch probability is differentiated, so the start weights carry the
+# derivative and the rates are plain numbers.
+function _mixed_delay(θ)
+    p = 1 / (1 + exp(-θ[1]))
+    return resolve(:a => (Exponential(1.5), p), :b => Gamma(2.0, 1.0))
+end
+function _composed_weights(θ)
+    joint = lower(parallel(:x => _mixed_delay(θ), :y => Exponential(3.0)))
+    switch = lower(choose(:x => _mixed_delay(θ), :y => Exponential(3.0)))
+    return sum(joint.init .* transition_probability(joint, 2.0)[:, end]) +
+        sum(switch.init .* transition_probability(switch, 2.0)[:, 4])
+end
+function _ode_weights(θ)
+    prob = ode_problem(lower(_mixed_delay(θ)), (0.0, 2.0))
+    sol = solve(
+        prob, Tsit5(); dt = 0.01, adaptive = false, save_everystep = false
+    )
+    return Array(sol)[end, end]
+end
+
 # The `with_parameters` verb: a fitting loop lowers once to fix the structure,
 # then rebuilds only the continuous parameters under the sampler. Every
 # scenario above differentiates `lower` itself, so none of them would catch a
@@ -682,6 +723,30 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 _reference(_composed_joint_transition, θ11, ()) : nothing
         )
     )
+
+    θ_outcomes = [log(2.0), 0.5]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_outcomes, θ_outcomes;
+            name = COMPOSED_OUTCOMES,
+            res1 = with_reference ?
+                _reference(_composed_outcomes, θ_outcomes, ()) : nothing
+        )
+    )
+
+    θ_weights = [0.5]
+    for (nm, fn) in (
+            (COMPOSED_WEIGHTS, _composed_weights), (ODE_WEIGHTS, _ode_weights),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ_weights; name = nm,
+                res1 = with_reference ? _reference(fn, θ_weights, ()) : nothing
+            )
+        )
+    end
 
     θ12 = [log(2.0)]
     push!(
