@@ -106,3 +106,37 @@ end
     share(β) = pdf(final_size(2, β, Exponential(1.0)), 2)
     @test ForwardDiff.derivative(share, 0.5) ≈ 1 / 1.5^2
 end
+
+@testitem "composed trees: parallel starts and exact phase types" begin
+    using LoweredDistributions, Distributions, ComposedDistributions, Test
+    using LoweredDistributions: transition_probability
+
+    # A delay more variable than an exponential starts in either of two phases.
+    G, E = Gamma(0.5, 2.0), Exponential(1.0)
+    alone = PhaseTypeDist(lower(G), 1.0)
+    joint = lower(parallel(:a => G, :b => E))
+    done(m, t, tag) = sum(
+        (m.init' * transition_probability(m, t))[
+            [occursin(tag, string(s)) for s in m.states],
+        ]
+    )
+    for t in (0.1, 1.0, 5.0)
+        @test done(joint, t, "a_absorbed") ≈ cdf(alone, t)
+        @test done(joint, t, "b_absorbed") ≈ cdf(E, t)
+        first_of_two = lower(choose(:a => G, :b => E))
+        @test done(first_of_two, t, "a_absorbed") ≈ cdf(alone, t)
+        @test done(first_of_two, t, "b_") ≈ 0 atol = 1.0e-12
+    end
+
+    for tree in (
+            sequential(:a => E, :b => Exponential(4.0)),
+            compete(:a => Gamma(2.0, 1.0), :b => E),
+            resolve(:a => (G, 0.3), :b => E),
+        )
+        exact, target = lower(tree), lower(tree, PhaseType)
+        @test target.S ≈ exact.S
+        @test target.α ≈ exact.α
+        @test length(lower(tree, PhaseType; phases = 3).α) == 3
+    end
+    @test_throws ArgumentError lower(parallel(:a => G, :b => E), PhaseType)
+end
