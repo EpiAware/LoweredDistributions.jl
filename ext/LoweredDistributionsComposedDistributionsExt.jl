@@ -55,7 +55,9 @@ using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
 # (a leaf through LoweredDistributions, a nested composer through the methods
 # below) and then read as one.
 _canonical(x) = _phasetype(lower(x))
-_canonical(d::Sequential) = _fold(_convolve_two, map(_canonical, d.components)...)
+function _canonical(d::Sequential)
+    return _fold(_convolve_two, map(_canonical, d.components)...)
+end
 
 _phasetype(p::PhaseType) = p
 _phasetype(c::AbstractChainTrick) = PhaseType(c)
