@@ -24,8 +24,8 @@ end
 # directly as `(α, S)` rather than via `compartment_stages`/`ErlangChain`: the
 # canonical form is a dense `k x k` sub-generator, so there is no reason to
 # route through the compact chain representation and back. It keeps the element
-# type of `m`, so this branch carries an AD dual (as does the `ErlangChain`
-# path now that `ChainStage` is parametric on its rate — see `chain_stage.jl`).
+# type of `m`, so this branch carries an AD dual, as the `ErlangChain` path
+# does.
 # `k` is the same `round(1 / c²)` moment match `compartment_stages` performs,
 # so the fitted chain has the same shape. The rate is recomputed from the
 # moments (`k / m`) rather than read off an exact leaf's scale (`1 / θ`), so

@@ -39,11 +39,9 @@ end
 @testitem "lower(::Truncated) refuses rather than dying inside mean" begin
     using LoweredDistributions, Distributions
 
-    # Lower used to die inside Statistics.mean's generic iterable fallback with
-    # a MethodError naming `iterate`, which told a caller nothing. Truncation
-    # has no dynamical-systems image (it conditions on the event, a change of
-    # measure over the whole path), so both adaptive and canonical lower refuse
-    # explicitly instead — including families where Truncated defines moments.
+    # Truncation conditions on the event, a change of measure over the whole
+    # path, so it has no dynamical-systems image, even for the families where
+    # `Truncated` has moments.
     @test_throws ArgumentError lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
     @test_throws ArgumentError lower(
         truncated(Exponential(2.0); lower = 0.5, upper = 5.0)
@@ -145,9 +143,8 @@ end
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
 
     # The AD suite differentiates this on every backend; this main-suite guard
-    # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff,
-    # which the concrete-Float64 ChainStage rate used to block outright. The
-    # gradient must agree with the type-stable canonical lowering.
+    # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff.
+    # The gradient must agree with the type-stable canonical lowering.
     # The package's matrix exponential (AD-friendly, unlike Base `exp` on a
     # dual-valued matrix) gives the phase-type survival P(T > t) =
     # sum(α'e^{St}).
