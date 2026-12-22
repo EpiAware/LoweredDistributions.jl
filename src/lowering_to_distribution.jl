@@ -76,7 +76,7 @@ end
 _exit_rates(pt::PhaseType) = -pt.S * ones(eltype(pt.S), length(pt.α))
 
 function Distributions.pdf(d::PhaseTypeDist, t::Real)
-    t < 0 && return zero(float(t))
+    (t < 0 || t == Inf) && return zero(float(t))
     E = matrix_exp(d.pt.S .* t)
     return d.occurrence * sum(d.pt.α .* (E * _exit_rates(d.pt)))
 end
@@ -84,7 +84,7 @@ end
 # Taken in log space so the right tail, where the density underflows, stays
 # finite.
 function Distributions.logpdf(d::PhaseTypeDist, t::Real)
-    t < 0 && return oftype(float(t), -Inf)
+    (t < 0 || t == Inf) && return oftype(float(t), -Inf)
     E, logscale = matrix_exp_scaled(d.pt.S .* t)
     dens = sum(d.pt.α .* (E * _exit_rates(d.pt)))
     return log(d.occurrence) + log(dens) + logscale
@@ -92,6 +92,7 @@ end
 
 function Distributions.ccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return one(float(t))
+    t == Inf && return one(d.occurrence) - d.occurrence
     surv = d.pt.α .* matrix_exp(d.pt.S .* t)
     return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
 end
@@ -100,6 +101,7 @@ end
 # right tail stays finite.
 function Distributions.logccdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
+    t == Inf && return log1p(-d.occurrence)
     d.occurrence < 1 && return log(Distributions.ccdf(d, t))
     E, logscale = matrix_exp_scaled(d.pt.S .* t)
     return log(sum(d.pt.α .* vec(sum(E; dims = 2)))) + logscale
@@ -110,6 +112,7 @@ end
 # the number of jumps, where every term is positive.
 function Distributions.cdf(d::PhaseTypeDist, t::Real)
     t < 0 && return zero(float(t))
+    t == Inf && return float(d.occurrence)
     pt = d.pt
     jumps = maximum(-pt.S[i, i] for i in eachindex(pt.α)) * t
     jumps <= 1 && return d.occurrence * _phase_cdf_series(pt, t)
@@ -139,9 +142,9 @@ function _phase_cdf_series(pt::PhaseType, t::Real)
     return total
 end
 
-# A quantile above the probability that the event occurs is never reached.
+# The cdf only reaches the probability that the event occurs in the limit.
 function Distributions.quantile(d::PhaseTypeDist, u::Real)
-    d.occurrence < u <= 1 && return Inf
+    d.occurrence <= u <= 1 && return Inf
     return _bisect_quantile(d, u, Statistics.mean(d))
 end
 
