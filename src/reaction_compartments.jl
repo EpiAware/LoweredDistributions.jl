@@ -4,14 +4,18 @@
     linear_chain_reactions(delay, from, to; prefix = :stage)
     linear_chain_reactions(delay, to; prefix = :stage)
 
-Build the Catalyst species and reactions that move individuals from `from` to `to` after a time that follows `delay`.
+Build the Catalyst species and reactions that move individuals from `from` to
+`to` after a time that follows `delay`.
 
 `from` is the first stage of the delay.
-An individual that enters `from` reaches `to` after a time drawn from the lowered delay, with one new species for each further stage.
+An individual that enters `from` reaches `to` after a time drawn from the
+lowered delay, with one new species for each further stage.
 
 A delay more variable than an exponential starts in either of two stages.
 It is rebuilt as an equivalent chain that starts in one.
-Any other delay that starts in several stages throws an `ArgumentError`; use the form without `from`, which returns every stage as a new species, and split arrivals between them with [`initial_distribution`](@ref).
+Any other delay that starts in several stages throws an `ArgumentError`; use the
+form without `from`, which returns every stage as a new species, and split
+arrivals between them with [`initial_distribution`](@ref).
 
 Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
@@ -66,9 +70,11 @@ end
 @doc raw"""
     reaction_system(delay, from, to; prefix = :stage, name = :lowered)
 
-Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to` after a time that follows `delay`.
+Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
+after a time that follows `delay`.
 
-It holds the reactions of [`linear_chain_reactions`](@ref), which describes how `from` is used.
+It holds the reactions of [`linear_chain_reactions`](@ref), which describes how
+`from` is used.
 
 Only defined when Catalyst.jl is loaded (`using Catalyst`).
 

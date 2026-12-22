@@ -22,7 +22,8 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, var
+using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, quantile,
+    var
 using ComposedDistributions: sequential, resolve, compete, parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
@@ -30,6 +31,8 @@ using LoweredDistributions
 using LoweredDistributions: with_parameters, parameters  # public, not exported
 using ComposedDistributions: reconstruct
 using EpiAwareADTools: EpiAwareADTools
+using CensoredDistributions: CensoredDistributions  # discretises the kernels
+using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: ode_problem
@@ -48,6 +51,8 @@ const MATRIX_EXPONENTIAL_CF = "MatrixExponential cf gradient (real part)"
 const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
 const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
 const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
+const MATRIX_EXPONENTIAL_KERNEL = "MatrixExponential renewal kernel gradient"
+const MATRIX_EXPONENTIAL_QUANTILE = "MatrixExponential quantile gradient"
 const COXIAN_PHASE_TYPE_DIST_CDF = "PhaseTypeDist of a Coxian cdf gradient"
 const COXIAN_PHASE_TYPE_DIST_LOGPDF =
     "PhaseTypeDist of a Coxian logpdf gradient"
@@ -56,6 +61,8 @@ const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
 const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
 const PIECEWISE_ME_MEAN = "MatrixExponential (piecewise) mean gradient"
 const PIECEWISE_ME_VAR = "MatrixExponential (piecewise) variance gradient"
+const PIECEWISE_ME_KERNEL =
+    "MatrixExponential (piecewise) renewal kernel gradient"
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
@@ -236,6 +243,13 @@ end
 _matrix_exponential_logpdf(θ) = logpdf(_coxian_matrix_exponential(θ), 6.0)
 _matrix_exponential_cdf(θ) = cdf(_coxian_matrix_exponential(θ), 1.7)
 _matrix_exponential_mean(θ) = mean(_coxian_matrix_exponential(θ))
+function _matrix_exponential_kernel(θ)
+    return sum(abs2, delay_masses(_coxian_matrix_exponential(θ), 8))
+end
+
+function _matrix_exponential_quantile(θ)
+    return quantile(_coxian_matrix_exponential(θ), 0.4)
+end
 
 # The phase-type law of a Coxian lowering, read off element by element as
 # `lowering_to_distribution` consumers do, so the sub-generator is built from
@@ -267,6 +281,9 @@ end
 _piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
 _piecewise_me_logpdf(θ) = logpdf(_piecewise_matrix_exponential(θ), 2.3)
 _piecewise_me_mean(θ) = mean(_piecewise_matrix_exponential(θ))
+function _piecewise_me_kernel(θ)
+    return sum(abs2, delay_masses(_piecewise_matrix_exponential(θ), 8))
+end
 _piecewise_me_var(θ) = var(_piecewise_matrix_exponential(θ))
 
 # The phase-type survival P(T > t) = sum(α' exp(S t)), read straight off a
@@ -506,6 +523,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (MATRIX_EXPONENTIAL_LOGPDF, _matrix_exponential_logpdf),
             (MATRIX_EXPONENTIAL_CDF, _matrix_exponential_cdf),
             (MATRIX_EXPONENTIAL_MEAN, _matrix_exponential_mean),
+            (MATRIX_EXPONENTIAL_KERNEL, _matrix_exponential_kernel),
+            (MATRIX_EXPONENTIAL_QUANTILE, _matrix_exponential_quantile),
         )
         push!(
             out,
@@ -536,6 +555,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (PIECEWISE_ME_CDF, _piecewise_me_cdf),
             (PIECEWISE_ME_LOGPDF, _piecewise_me_logpdf),
             (PIECEWISE_ME_MEAN, _piecewise_me_mean),
+            (PIECEWISE_ME_KERNEL, _piecewise_me_kernel),
             (PIECEWISE_ME_VAR, _piecewise_me_var),
         )
         push!(

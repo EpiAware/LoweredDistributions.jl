@@ -548,12 +548,15 @@ end
 @doc raw"""
     PhaseType(m::CTMC)
 
-Read a [`CTMC`](@ref) with one absorbing state as a [`PhaseType`](@ref): the law of the time until the chain is absorbed.
+Read a [`CTMC`](@ref) with one absorbing state as a [`PhaseType`](@ref): the law
+of the time until the chain is absorbed.
 
 The absorbing state is the one whose generator row is all zero.
-The other states are the phases, `S` is the generator restricted to them, and `α` is the chain's initial distribution over them.
+The other states are the phases, `S` is the generator restricted to them, and
+`α` is the chain's initial distribution over them.
 
-A chain with no absorbing state, or with more than one, throws an `ArgumentError`.
+A chain with no absorbing state, or with more than one, throws an
+`ArgumentError`.
 """
 function PhaseType(m::CTMC)
     n = length(m.states)

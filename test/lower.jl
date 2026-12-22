@@ -49,8 +49,9 @@ end
     @test_throws ArgumentError lower(
         truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType
     )
-    @test_throws ArgumentError lower(
-        truncated(Normal(5.0, 1.0); lower = 0.0, upper = 10.0), PhaseType
+    # Cutting a Normal at zero is how a delay is often made positive.
+    @test_throws "same mean and variance" lower(
+        truncated(Normal(5.0, 1.0); lower = 0.0), PhaseType
     )
     @test_throws ArgumentError lower(
         truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3
