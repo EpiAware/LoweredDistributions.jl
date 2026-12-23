@@ -17,6 +17,9 @@ so the transition-probability matrix is `P(t) = exp(Q t)` in closed form (see
 The chain starts in the first state unless `init` gives an initial
 distribution over the states.
 
+The rates that are parameters are those above zero.
+`transitions` lists them instead when some of them may be zero.
+
 Build it with [`ctmc`](@ref).
 
 # See also
@@ -61,7 +64,6 @@ struct CTMC{
         return new{St, M, V, P}(states, Q, init, transitions)
     end
 end
-
 
 # By loops, because Enzyme cannot compile `allunique` over a tuple of names.
 function _check_different(states::Tuple)
