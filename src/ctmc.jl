@@ -35,8 +35,8 @@ struct CTMC{
     "The initial distribution over the states, or `nothing` to start in the " *
         "first state."
     init::V
-    "The transitions `(from, to)`, row by row, whose rates are parameters, or " *
-        "`nothing` for those with a rate above zero."
+    "The transitions `(from, to)`, row by row, whose rates are parameters, " *
+        "or `nothing` for those with a rate above zero."
     transitions::P
 
     function CTMC(
@@ -184,20 +184,27 @@ end
 # An initial distribution given by state name, as a `NamedTuple` or a tuple of
 # `state => probability` pairs, as a vector in the order of `states`.
 _init_vector(::Nothing, states) = nothing
+_init_vector(init::NamedTuple, states) =
+    _init_vector(keys(init), values(init), states)
 function _init_vector(init, states)
-    entries = init isa NamedTuple ? collect(pairs(init)) : collect(init)
-    T = promote_type(Float64, map(e -> typeof(last(e)), entries)...)
-    v = zeros(T, length(states))
-    for (name, p) in entries
-        i = findfirst(==(name), states)
-        i === nothing && throw(
+    entries = Tuple(init)
+    return _init_vector(map(first, entries), map(last, entries), states)
+end
+function _init_vector(names::Tuple, weights::Tuple, states)
+    for name in names
+        any(s -> s === name, states) || throw(
             ArgumentError(
                 "the initial distribution names `:$name`, which is not a state"
             )
         )
-        v[i] += p
     end
-    return v
+    T = promote_type(Float64, map(typeof, weights)...)
+    return T[_weight_of(T, s, names, weights) for s in states]
+end
+_weight_of(::Type{T}, state, ::Tuple{}, ::Tuple{}) where {T} = zero(T)
+function _weight_of(::Type{T}, state, names::Tuple, weights::Tuple) where {T}
+    rest = _weight_of(T, state, Base.tail(names), Base.tail(weights))
+    return state === first(names) ? rest + first(weights) : rest
 end
 
 _push_state(states::Tuple, s::Symbol) = s in states ? states : (states..., s)
@@ -425,12 +432,16 @@ function _long_run_absorption(m::CTMC, j::Int)
     ]
     leaving = Vector{T}(undef, n)
     for k in n:-1:1
-        others = [1:(k - 1); n + 1; n + 2]
-        out = sum(c -> R[k, c], others)
+        # The states still in come first, and the two outcomes last.
+        left(c) = c < k || c > n
+        out = zero(T)
+        for c in 1:(n + 2)
+            left(c) && (out += R[k, c])
+        end
         out > 0 || _throw_never_absorbs(m.states[transient[k]])
         leaving[k] = out
-        for r in 1:(k - 1), c in others
-            c == r || (R[r, c] += R[r, k] * R[k, c] / out)
+        for r in 1:(k - 1), c in 1:(n + 2)
+            left(c) && c != r && (R[r, c] += R[r, k] * R[k, c] / out)
         end
     end
     x = Vector{T}(undef, n)

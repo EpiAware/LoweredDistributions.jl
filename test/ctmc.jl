@@ -288,15 +288,17 @@ end
     # An infinite horizon is the long run.
     @test absorption_probability(slow, :won, Inf) ==
         absorption_probability(slow, :won)
-    @test_throws "never left" absorption_probability(
-        ctmc(:a => (:b => 1.0, :d => 1.0), :b => (:c => 1.0), :c => (:b => 1.0)),
-        :d
+    trapped = ctmc(
+        :a => (:b => 1.0, :d => 1.0), :b => (:c => 1.0), :c => (:b => 1.0)
     )
+    @test_throws "never left" absorption_probability(trapped, :d)
 end
 
 @testitem "a chain needs different state names" begin
     using LoweredDistributions
     using LoweredDistributions: CTMC
 
-    @test_throws "must be different" CTMC((:a, :a), [-1.0 1.0; 0.0 0.0], nothing)
+    @test_throws "must be different" CTMC(
+        (:a, :a), [-1.0 1.0; 0.0 0.0], nothing
+    )
 end
