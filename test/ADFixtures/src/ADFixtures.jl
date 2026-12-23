@@ -36,7 +36,7 @@ using CensoredDistributions: CensoredDistributions  # discretises the kernels
 using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
-using LoweredDistributions: ode_problem
+using LoweredDistributions: PiecewiseCTMC, final_size, ode_problem
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
@@ -67,6 +67,10 @@ const PIECEWISE_ME_KERNEL =
 const PHASE_TYPE_DIST_CDF = "PhaseTypeDist cdf gradient"
 const PHASE_TYPE_DIST_CDF_SHORT =
     "PhaseTypeDist cdf gradient (short time series)"
+const LONG_RUN_ABSORPTION =
+    "absorption_probability with no horizon, rates and start fitted"
+const FINAL_SIZE = "final_size with both rates fitted"
+const PIECEWISE_BREAK = "PiecewiseCTMC with a fitted break"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
 const PHASE_TYPE_DIST_ALPHA_CDF =
@@ -390,6 +394,28 @@ function _composed_joint_transition(θ)
     c = lower(choose(:a => Exponential(exp(θ[1])), :b => Exponential(3.0)))
     return transition_probability(p, 5.0)[1, end] +
         transition_probability(c, 5.0)[1, 2]
+end
+
+# Which outcome a chain ends in, with its rates and where it starts fitted. The
+# two living states are visited in turn, so one is taken out into the other.
+function _long_run_absorption(θ)
+    a, b, c = exp.(θ[1:3])
+    m = ctmc(
+        :a => (:b => a, :won => b), :b => (:a => 0.5, :lost => c);
+        init = (a = θ[4], b = 1 - θ[4])
+    )
+    race = lower(compete(:x => Gamma(2.0, a), :y => Exponential(b)), CTMC)
+    return absorption_probability(m, :won) + absorption_probability(race, :x)
+end
+
+function _final_size(θ)
+    return logpdf(final_size(4, exp(θ[1]), Exponential(exp(θ[2]))), 3)
+end
+
+function _piecewise_break(θ)
+    chain = ctmc(:on => :off => exp(θ[1]))
+    m = PiecewiseCTMC(chain, [exp(θ[2])], [1.0, 2.0])
+    return absorption_probability(m, :off, 3.0)
 end
 
 # The chains that keep one absorbing state for each outcome, with `θ[2]` the
@@ -734,6 +760,23 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 _reference(_composed_outcomes, θ_outcomes, ()) : nothing
         )
     )
+
+    for (nm, fn, θ) in (
+            (
+                LONG_RUN_ABSORPTION, _long_run_absorption,
+                [-0.4, -1.6, -1.2, 0.6],
+            ),
+            (FINAL_SIZE, _final_size, [-0.9, 0.7]),
+            (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
+        )
+        push!(
+            out,
+            DIT.Scenario{:gradient, :out}(
+                fn, θ; name = nm,
+                res1 = with_reference ? _reference(fn, θ, ()) : nothing
+            )
+        )
+    end
 
     θ_weights = [0.5]
     for (nm, fn) in (

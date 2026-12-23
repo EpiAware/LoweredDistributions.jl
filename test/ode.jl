@@ -5,6 +5,15 @@
     @test_throws ArgumentError ode_problem(1, (0.0, 1.0))
 end
 
+@testitem "ode_problem solves a delay through its lowering" begin
+    using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
+
+    prob = ode_problem(Gamma(3.0, 1.0), (0.0, 3.0))
+    sol = solve(prob, Tsit5(); reltol = 1.0e-10, abstol = 1.0e-12)
+    @test sol.u[end][end] ≈ cdf(Gamma(3.0, 1.0), 3.0) atol = 1.0e-8
+end
+
 @testitem "ode_problem solves a CTMC to match transition_probability" begin
     using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
     using LoweredDistributions: ctmc, transition_probability, ode_problem

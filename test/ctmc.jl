@@ -234,6 +234,29 @@ end
     @test support(fs3) == 1:3 || collect(support(fs3)) == [1, 2, 3]
 end
 
+@testitem "final_size matches the epidemic built as a chain" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability, ctmc, final_size
+
+    n, β, γ = 5, 0.4, 0.5
+    size(k) = Symbol("size_", k)
+    state(s, i) = Symbol("s", s, "i", i)
+    specs = [
+        state(s, i) => (
+            (i == 1 ? size(n - s) : state(s, i - 1)) => i * γ,
+            (s > 0 ? ((state(s - 1, i + 1) => β * s * i),) : ())...,
+        ) for s in (n - 1):-1:0 for i in 1:(n - s)
+    ]
+    chain = ctmc(specs...)
+    law = final_size(n, β, Exponential(inv(γ)))
+    for k in 1:n
+        @test pdf(law, k) ≈ absorption_probability(chain, size(k))
+    end
+    # A household far too large for the chain above.
+    large = final_size(500, 0.02, Exponential(2.0))
+    @test sum(probs(large)) ≈ 1
+end
+
 @testitem "final_size is one with no transmission and grows with β" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: final_size
@@ -246,4 +269,36 @@ end
     @test sum(pdf(final_size(5, 0.4, Exponential(2.0)), k) for k in 1:5) ≈ 1
     @test_throws ArgumentError final_size(0, 0.4, Exponential(2.0))
     @test_throws ArgumentError final_size(3, -0.1, Exponential(2.0))
+end
+
+@testitem "long-run absorption stays a probability" begin
+    using LoweredDistributions
+    using LoweredDistributions: absorption_probability, ctmc, with_parameters
+
+    # Rates fourteen orders apart, where solving with a difference gave 1.0008.
+    slow = ctmc(
+        :a => (:b => 1.0, :won => 1.0e-14), :b => (:a => 1.0, :lost => 3.0e-14)
+    )
+    won = absorption_probability(slow, :won; from = :b)
+    @test won ≈ 0.25 rtol = 1.0e-10
+    @test absorption_probability(slow, :lost; from = :b) ≈ 0.75 rtol = 1.0e-10
+    one_way = ctmc(:a => (:b => 1.0, :c => 1.0e-14), :b => (:c => 1.0))
+    @test absorption_probability(one_way, :c) == 1
+
+    # An infinite horizon is the long run.
+    @test absorption_probability(slow, :won, Inf) ==
+        absorption_probability(slow, :won)
+    trapped = ctmc(
+        :a => (:b => 1.0, :d => 1.0), :b => (:c => 1.0), :c => (:b => 1.0)
+    )
+    @test_throws "never left" absorption_probability(trapped, :d)
+end
+
+@testitem "a chain needs different state names" begin
+    using LoweredDistributions
+    using LoweredDistributions: CTMC
+
+    @test_throws "must be different" CTMC(
+        (:a, :a), [-1.0 1.0; 0.0 0.0], nothing
+    )
 end

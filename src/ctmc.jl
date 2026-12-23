@@ -17,6 +17,9 @@ so the transition-probability matrix is `P(t) = exp(Q t)` in closed form (see
 The chain starts in the first state unless `init` gives an initial
 distribution over the states.
 
+The rates that are parameters are those above zero.
+`transitions` lists them instead when some of them may be zero.
+
 Build it with [`ctmc`](@ref).
 
 # See also
@@ -26,6 +29,7 @@ Build it with [`ctmc`](@ref).
 """
 struct CTMC{
         St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector},
+        P <: Union{Nothing, Vector{Tuple{Int, Int}}},
     } <: AbstractLowering
     "Ordered state names; the `Q` rows / columns follow this order."
     states::St
@@ -34,12 +38,16 @@ struct CTMC{
     "The initial distribution over the states, or `nothing` to start in the " *
         "first state."
     init::V
+    "The transitions `(from, to)`, row by row, whose rates are parameters, " *
+        "or `nothing` for those with a rate above zero."
+    transitions::P
 
     function CTMC(
-            states::St, Q::M, init::V
+            states::St, Q::M, init::V, transitions::P = nothing
         ) where {
             St <: Tuple, M <: AbstractMatrix,
             V <: Union{Nothing, AbstractVector},
+            P <: Union{Nothing, Vector{Tuple{Int, Int}}},
         }
         n = length(states)
         size(Q) == (n, n) || throw(
@@ -50,12 +58,25 @@ struct CTMC{
         )
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
+        _check_different(states)
         _validate_generator(Q)
         _validate_init(init, n)
-        return new{St, M, V}(states, Q, init)
+        return new{St, M, V, P}(states, Q, init, transitions)
     end
 end
 
+# By loops, because Enzyme cannot compile `allunique` over a tuple of names.
+function _check_different(states::Tuple)
+    for i in eachindex(states), j in 1:(i - 1)
+        states[i] === states[j] && throw(
+            ArgumentError(
+                "every state name must be different; got " *
+                    "$(repr(states[i])) twice"
+            )
+        )
+    end
+    return nothing
+end
 
 _validate_init(::Nothing, n::Int) = nothing
 function _validate_init(init::AbstractVector, n::Int)
@@ -165,20 +186,27 @@ end
 # An initial distribution given by state name, as a `NamedTuple` or a tuple of
 # `state => probability` pairs, as a vector in the order of `states`.
 _init_vector(::Nothing, states) = nothing
+_init_vector(init::NamedTuple, states) =
+    _init_vector(keys(init), values(init), states)
 function _init_vector(init, states)
-    entries = init isa NamedTuple ? collect(pairs(init)) : collect(init)
-    T = promote_type(Float64, map(e -> typeof(last(e)), entries)...)
-    v = zeros(T, length(states))
-    for (name, p) in entries
-        i = findfirst(==(name), states)
-        i === nothing && throw(
+    entries = Tuple(init)
+    return _init_vector(map(first, entries), map(last, entries), states)
+end
+function _init_vector(names::Tuple, weights::Tuple, states)
+    for name in names
+        any(s -> s === name, states) || throw(
             ArgumentError(
                 "the initial distribution names `:$name`, which is not a state"
             )
         )
-        v[i] += p
     end
-    return v
+    T = promote_type(Float64, map(typeof, weights)...)
+    return T[_weight_of(T, s, names, weights) for s in states]
+end
+_weight_of(::Type{T}, state, ::Tuple{}, ::Tuple{}) where {T} = zero(T)
+function _weight_of(::Type{T}, state, names::Tuple, weights::Tuple) where {T}
+    rest = _weight_of(T, state, Base.tail(names), Base.tail(weights))
+    return state === first(names) ? rest + first(weights) : rest
 end
 
 _push_state(states::Tuple, s::Symbol) = s in states ? states : (states..., s)
@@ -366,6 +394,7 @@ function absorption_probability(
     )
     t >= 0 ||
         throw(ArgumentError("the time horizon must be non-negative; got $t"))
+    isinf(t) && return absorption_probability(m, outcome; from)
     j = _checked_outcome(m, outcome)
     return _weighted_start(m, from, transition_probability(m, t)[:, j])
 end
@@ -387,30 +416,64 @@ function _weighted_start(m::CTMC, from, p::AbstractVector)
 end
 
 # The long-run probability of absorption in state `j`, from every state.
+# Transient states are taken out one at a time, and the rates through each are
+# shared among those left (Grassmann, Taksar and Heyman). It only adds and
+# divides positive numbers, so the answer stays between zero and one however
+# far apart the rates are.
 function _long_run_absorption(m::CTMC, j::Int)
     absorbing = _absorbing_states(m)
-    T = eltype(m.Q)
-    p = [k == j ? one(T) : zero(T) for k in axes(m.Q, 1)]
     transient = [k for k in axes(m.Q, 1) if !(k in absorbing)]
-    isempty(transient) && return p
-    A = -m.Q[transient, transient]
-    b = m.Q[transient, j]
-    x = try
-        A \ b
-    catch e
-        e isa SingularException || rethrow()
-        throw(
-            ArgumentError(
-                "the long-run absorption probability needs absorption to be " *
-                    "certain " *
-                    "from every transient state; this chain has a closed " *
-                    "class that " *
-                    "never absorbs. Give a time horizon `t` instead."
-            )
-        )
+    T = eltype(m.Q)
+    n = length(transient)
+    # The rates between transient states, then to `j` and to any other outcome.
+    R = T[
+        c <= n ? m.Q[transient[r], transient[c]] :
+            c == n + 1 ? m.Q[transient[r], j] :
+            _rate_to_others(m.Q, transient[r], absorbing, j)
+            for r in 1:n, c in 1:(n + 2)
+    ]
+    leaving = Vector{T}(undef, n)
+    for k in n:-1:1
+        # The states still in come first, and the two outcomes last.
+        left(c) = c < k || c > n
+        out = zero(T)
+        for c in 1:(n + 2)
+            left(c) && (out += R[k, c])
+        end
+        out > 0 || _throw_never_absorbs(m.states[transient[k]])
+        leaving[k] = out
+        for r in 1:(k - 1), c in 1:(n + 2)
+            left(c) && c != r && (R[r, c] += R[r, k] * R[k, c] / out)
+        end
     end
-    p[transient] .= x
-    return p
+    x = Vector{T}(undef, n)
+    for k in 1:n
+        total = R[k, n + 1]
+        for c in 1:(k - 1)
+            total += R[k, c] * x[c]
+        end
+        x[k] = total / leaving[k]
+    end
+    return T[
+        k == j ? one(T) : k in absorbing ? zero(T) :
+            x[searchsortedfirst(transient, k)] for k in axes(m.Q, 1)
+    ]
+end
+function _rate_to_others(Q, i::Int, absorbing, j::Int)
+    total = zero(eltype(Q))
+    for k in absorbing
+        k == j || (total += Q[i, k])
+    end
+    return total
+end
+@noinline function _throw_never_absorbs(state)
+    throw(
+        ArgumentError(
+            "the long-run absorption probability needs every state to reach " *
+                "an absorbing one, and `:$state` is in a set of states that " *
+                "is never left. Give a finite time horizon `t` instead."
+        )
+    )
 end
 
 function _checked_outcome(m::CTMC, outcome::Symbol)

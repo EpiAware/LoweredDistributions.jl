@@ -194,3 +194,20 @@ end
     @test with_parameters(m, parameters(m)) == m
     @test_throws ArgumentError reconstruct(m, [1.0, 2.0])
 end
+
+@testitem "a rate set to zero can be set again" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: ctmc, parameters, with_parameters
+
+    m = ctmc(:a => (:b => 0.5, :c => 1.0))
+    off = with_parameters(m, (rates = [0.0, 1.0],))
+    @test parameters(off).rates == [0.0, 1.0]
+    @test with_parameters(off, (rates = [0.5, 1.0],)) == m
+
+    # A stage that is never left is no delay.
+    for rate in (0.0, -1.0, NaN)
+        @test_throws "must be positive" with_parameters(
+            lower(Gamma(3.0, 1.0)), (rates = [rate],)
+        )
+    end
+end

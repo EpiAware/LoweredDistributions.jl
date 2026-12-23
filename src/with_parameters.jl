@@ -177,16 +177,16 @@ end
 
 # --- CTMC: existing off-diagonal transition rates, row-major -----------------
 
-# The structurally present off-diagonal positions, row-major (state i outer,
-# j inner). "Present" means a non-zero rate in the lowered object's generator;
-# a zero off-diagonal is an absent transition and stays absent under
-# `with_parameters`.
+# The positions of the transitions, row by row. They are kept apart from the
+# rates, so that a transition whose rate is set to zero can be set again.
 function _ctmc_transitions(m::CTMC)
-    n = length(m.states)
+    return m.transitions === nothing ? _nonzero_rates(m.Q) : m.transitions
+end
+function _nonzero_rates(Q::AbstractMatrix)
+    n = size(Q, 1)
     ix = Tuple{Int, Int}[]
     for i in 1:n, j in 1:n
-
-        i != j && !iszero(m.Q[i, j]) && push!(ix, (i, j))
+        i != j && !iszero(Q[i, j]) && push!(ix, (i, j))
     end
     return ix
 end
@@ -241,7 +241,7 @@ function _unflatten(m::CTMC, rates::AbstractVector)
         i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j]
             for i in 1:n, j in 1:n
     ]
-    return CTMC(m.states, Q, m.init)
+    return CTMC(m.states, Q, m.init, ix)
 end
 
 _flat(m::CTMC) = parameters(m).rates

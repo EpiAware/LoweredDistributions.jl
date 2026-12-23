@@ -7,7 +7,7 @@ The distribution of the total number infected in a household of `n` people that 
 
 The within-household epidemic is a Markov chain on `(susceptible, infectious)` counts.
 Each susceptible is infected by each infectious person at rate `β`, and each infectious person recovers at rate `1 / mean(infectious_period)`.
-The chain is built with [`ctmc`](@ref) and the probability of each final size is read off the absorbing states with [`absorption_probability`](@ref).
+The probability of each final size is summed over the order of infections and recoveries.
 
 Returns a `DiscreteNonParametric` on `1:n`: the index case counts, so the support starts at one.
 
@@ -32,7 +32,7 @@ julia> pdf(fs, 1)
 
 # See also
 
-  - [`ctmc`](@ref) and [`absorption_probability`](@ref): the chain and the read-out this is built from.
+  - [`ctmc`](@ref) and [`absorption_probability`](@ref): the same epidemic as a chain, for a question this does not answer.
 """
 function final_size(n::Integer, β::Real, infectious_period::Exponential)
     n >= 1 ||
@@ -40,31 +40,31 @@ function final_size(n::Integer, β::Real, infectious_period::Exponential)
     β >= 0 || throw(
         ArgumentError("the infection rate must be non-negative; got $β")
     )
-    γ = inv(mean(infectious_period))
-    m = _household_chain(n, β, γ)
-    # The number of states is only known at run time, so the type is given.
-    T = typeof(float(β * γ))
-    probs = T[absorption_probability(m, _size_state(k)) for k in 1:n]
-    return Distributions.DiscreteNonParametric(
-        collect(1:n), probs ./ sum(probs)
-    )
+    probs = _size_probabilities(Int(n), β, inv(mean(infectious_period)))
+    return Distributions.DiscreteNonParametric(collect(1:n), probs)
 end
 
-_size_state(k::Integer) = Symbol("size_", k)
-_household_state(s::Integer, i::Integer) = Symbol("s", s, "i", i)
-
-# Transient states are `(s, i)` with at least one infectious; the absorbing
-# state for `k` ever infected is `size_k`, reached when the last infectious
-# recovers with `n - k` susceptibles left.
-function _household_chain(n::Integer, β::Real, γ::Real)
+# With `s` susceptible and `i` infectious, the next event is an infection with
+# probability `βs / (βs + γ)`, whatever `i` is, and a recovery otherwise.
+# `visit[i]` is the probability of ever being at `(s, i)`, for one `s` at a
+# time from `n - 1` down. The outbreak ends with `s` left when the last
+# infectious person recovers.
+function _size_probabilities(n::Int, β::Real, γ::Real)
     T = typeof(float(β * γ))
-    specs = Pair{Symbol, Tuple{Vararg{Pair{Symbol, T}}}}[]
-    for s in (n - 1):-1:0, i in 1:(n - s)
-        recover = i == 1 ? _size_state(n - s) : _household_state(s, i - 1)
-        edges = Pair{Symbol, T}[recover => i * γ]
-        s > 0 && β > 0 &&
-            push!(edges, _household_state(s - 1, i + 1) => β * s * i)
-        push!(specs, _household_state(s, i) => Tuple(edges))
+    probs = Vector{T}(undef, n)
+    visit = zeros(T, n + 1)
+    visit[1] = one(T)
+    for s in (n - 1):-1:0
+        infect = β * s / (β * s + γ)
+        recover = γ / (β * s + γ)
+        for i in (n - s - 1):-1:1
+            visit[i] += visit[i + 1] * recover
+        end
+        probs[n - s] = visit[1] * recover
+        for i in (n - s + 1):-1:2
+            visit[i] = visit[i - 1] * infect
+        end
+        visit[1] = zero(T)
     end
-    return ctmc(specs...)
+    return probs
 end

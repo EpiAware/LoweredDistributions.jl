@@ -69,6 +69,7 @@ _phasetype(c::AbstractChainTrick) = PhaseType(c)
 # scalar phase-type form, so it stops here rather than being silently recast as
 # the time to the joint absorbing state.
 function _phasetype(m::CTMC)
+    state_index(m, :noevent) === nothing || _throw_may_not_happen()
     n = length(m.states)
     n == 2 || throw(
         ArgumentError(
@@ -125,16 +126,20 @@ lower(d::Union{Uncertain, Varying}, ::Type{PhaseType}; kwargs...) = lower(d)
 # A fixed phase count is a moment fit of the whole tree, which would read an
 # uncertain or varying leaf's template values and drop the missing mass of a
 # leaf that may never happen, so both are refused first.
+_refuse_deferred(::NoEvent) = _throw_may_not_happen()
 function _refuse_deferred(leaf)
-    LoweredDistributions._is_defective(leaf) && throw(
+    LoweredDistributions._is_defective(leaf) && _throw_may_not_happen()
+    return nothing
+end
+@noinline function _throw_may_not_happen()
+    throw(
         ArgumentError(
-            "cannot lower a tree holding a defective (thinned) leaf to a " *
+            "cannot lower a tree holding a leaf that may not happen to a " *
                 "PhaseType: the event may never happen, which a proper phase " *
                 "type cannot represent. Use `lower(tree, CTMC)`, which keeps " *
                 "the missing probability in a `:noevent` sink."
         )
     )
-    return nothing
 end
 _refuse_deferred(leaf::Union{Uncertain, Varying}) = lower(leaf)
 function _refuse_deferred(
@@ -232,7 +237,10 @@ function lower(d::Compete, ::Type{CTMC})
     rates = map(p -> _exits(p.S), parts)
     exits = [rates[c][idx[c]] for idx in joint, c in eachindex(parts)]
     states = (
-        [Symbol("p", join(idx, "_")) for idx in joint]...,
+        [
+            _free_name(Symbol("p", join(idx, "_")), component_names(d))
+                for idx in joint
+        ]...,
         component_names(d)...,
     )
     Q = _with_absorbing(pt.S, exits)
@@ -247,34 +255,69 @@ outcome.
 
 The chain starts in outcome `k`'s phases with probability `branch_probs[k]`,
 and ends in the absorbing state named after that outcome.
-A no-event outcome starts, and stays, in its absorbing state.
+A no-event outcome starts, and stays, in an absorbing state named `:noevent`,
+as a thinned delay does.
 """
 function lower(d::Resolve, ::Type{CTMC})
-    names = component_names(d)
-    parts = map(x -> x isa NoEvent ? nothing : _canonical(x), d.delays)
-    α, S = _mixture(d.branch_probs, parts)
-    k, n = length(α), length(parts)
+    names, delays, weights = _event_outcomes(d)
+    parts = map(_canonical, delays)
+    α, S = _mixture(weights, parts)
+    # Nothing leaves for the `:noevent` state, which holds the weight left over.
+    certain = length(names) == length(d.delays)
+    outcomes = certain ? names : (names..., :noevent)
+    k, n = length(α), length(outcomes)
     # The last phase of each outcome, and the outcome a phase belongs to.
-    ends = cumsum(collect(map(p -> length(_start_weights(p)), parts)))
+    ends = cumsum(collect(map(p -> length(p.α), parts)))
     outcome(r) = searchsortedfirst(ends, r)
     rates = _exits(S)
     exits = [c == outcome(r) ? rates[r] : zero(rates[r]) for r in 1:k, c in 1:n]
-    init = eltype(α)[
-        if r <= k
-            α[r]
-        elseif parts[r - k] === nothing
-            d.branch_probs[r - k]
-        else
-            0
-        end
-            for r in 1:(k + n)
-    ]
     phases = map(1:k) do r
         c = outcome(r)
         first_phase = c == 1 ? 0 : ends[c - 1]
-        return Symbol(names[c], "_", r - first_phase)
+        return _free_name(Symbol(names[c], "_", r - first_phase), outcomes)
     end
-    return CTMC((phases..., names...), _with_absorbing(S, exits), init)
+    return CTMC(
+        (phases..., outcomes...), _with_absorbing(S, exits),
+        certain ? _padded(α, n) : _start_or_noevent(α, n)
+    )
+end
+
+# Start weights `α` followed by `n` absorbing states, the last of which is
+# `:noevent` and takes what `α` leaves.
+function _start_or_noevent(α, n)
+    init = _padded(α, n)
+    rest = one(eltype(init)) - sum(α)
+    init[end] = max(rest, zero(rest))
+    return init
+end
+
+# The outcomes that are events: their names, delays and probabilities.
+function _event_outcomes(d::Resolve)
+    names, delays, weights = _event_outcomes(
+        component_names(d), Tuple(d.delays), Tuple(d.branch_probs)
+    )
+    isempty(names) && throw(
+        ArgumentError(
+            "no outcome of this Resolve is an event, so there is " *
+                "no delay to lower"
+        )
+    )
+    return names, delays, weights
+end
+_event_outcomes(::Tuple{}, ::Tuple{}, ::Tuple{}) = (), (), ()
+function _event_outcomes(names::Tuple, delays::Tuple, weights::Tuple)
+    ns, ds, ws = _event_outcomes(map(Base.tail, (names, delays, weights))...)
+    first(delays) isa NoEvent && return ns, ds, ws
+    return (first(names), ns...), (first(delays), ds...),
+        (first(weights), ws...)
+end
+
+# A phase name that no outcome has.
+function _free_name(name::Symbol, taken::Tuple)
+    while any(t -> t === name, taken)
+        name = Symbol(name, "_")
+    end
+    return name
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------
@@ -285,23 +328,27 @@ end
 Lower a fixed-probability one_of node to the hyper-phase-type that mixes the
 outcome lowerings, weighting each outcome's initial distribution by its branch
 probability.
+
+With a no-event branch the result is a `CTMC` with a `:noevent` state, as for a
+thinned delay.
 """
 function lower(d::Resolve)
-    any(x -> x isa NoEvent, d.delays) && throw(
-        ArgumentError(
-            "a Resolve with a no-event branch is defective (it places " *
-                "mass at no event) and has no phase-type lowering; its " *
-                "initial distribution cannot sum to one"
-        )
+    _, delays, weights = _event_outcomes(d)
+    α, S = _mixture(weights, map(_canonical, delays))
+    length(delays) == length(d.delays) && return PhaseType(α, S)
+    k = length(α)
+    exits = [c == 1 ? r : zero(r) for r in _exits(S), c in 1:2]
+    return CTMC(
+        (ntuple(i -> Symbol("phase_", i), k)..., :absorbed, :noevent),
+        _with_absorbing(S, exits), _start_or_noevent(α, 2)
     )
-    return PhaseType(_mixture(d.branch_probs, map(_canonical, d.delays))...)
 end
 
-# The start weights and sub-generator of a mixture of phase types. A no-event
-# branch is `nothing`: it has no phases, so the weights sum to less than one.
+# The start weights and sub-generator of a mixture of phase types. The weights
+# sum to less than one when a branch is not an event.
 function _mixture(weights, parts)
-    S = _blockdiag(map(_subgenerator, parts))
-    starts = map(_start_weights, parts)
+    S = _blockdiag(map(p -> p.S, parts))
+    starts = map(p -> p.α, parts)
     # Weight by weight: a tuple of two tracked types has no concrete `eltype`.
     T = promote_type(map(typeof, weights)..., map(eltype, starts)...)
     α = zeros(T, size(S, 1))
@@ -314,11 +361,6 @@ function _mixture(weights, parts)
     end
     return (α, S)
 end
-
-_subgenerator(p::PhaseType) = p.S
-_subgenerator(::Nothing) = zeros(0, 0)
-_start_weights(p::PhaseType) = p.α
-_start_weights(::Nothing) = zeros(0)
 
 # --- Compete: competing-risks minimum ---------------------------------------
 

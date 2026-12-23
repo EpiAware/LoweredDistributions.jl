@@ -111,14 +111,16 @@ end
 end
 
 @testitem "Composed extension: unsupported structures error clearly" begin
-    using LoweredDistributions: lower
+    using LoweredDistributions: PhaseType, lower
     using ComposedDistributions: resolve, sequential, parallel, NoEvent
     using Distributions
 
-    # A no-event Resolve is defective: its initial distribution cannot sum to
-    # one, so it has no phase-type lowering.
+    # A split that may end with no event has no phase type, which is certain.
     res = resolve(:event => (Exponential(2.0), 0.4), :none => (NoEvent(), 0.6))
-    @test_throws ArgumentError lower(res)
+    @test_throws "may not happen" lower(res, PhaseType)
+    @test_throws "may not happen" lower(
+        sequential(:first => Exponential(1.0), :then => res), PhaseType
+    )
 
     # A vector composer nested inside a scalar composition lowers to a
     # multi-absorbing CTMC that cannot fold into a phase-type.
@@ -192,18 +194,46 @@ end
 
 @testitem "Composed extension: a no-event branch becomes an absorbing outcome" begin
     using LoweredDistributions
-    using LoweredDistributions: absorption_probability
-    using ComposedDistributions: resolve, NoEvent
+    using LoweredDistributions: absorption_probability,
+        lowering_to_distribution
+    using ComposedDistributions: resolve, sequential, NoEvent
     using Distributions
 
-    # The phase-type refuses a no-event branch; the labelled CTMC keeps it.
+    # A no-event branch is the `:noevent` state, as for a thinned delay.
     d = resolve(:event => (Exponential(2.0), 0.4), :none => (NoEvent(), 0.6))
-    @test_throws ArgumentError lower(d)
     m = lower(d, CTMC)
-    @test absorption_probability(m, :none) ≈ 0.6
+    @test absorption_probability(m, :noevent) ≈ 0.6
     @test absorption_probability(m, :event) ≈ 0.4
-    @test absorption_probability(m, :none, 0.0) ≈ 0.6
+    @test absorption_probability(m, :noevent, 0.0) ≈ 0.6
     @test absorption_probability(m, :event, 1.0e3) ≈ 0.4
+
+    # The law of the time to the event, from the split and from a chain that
+    # ends in it.
+    law = lowering_to_distribution(m)
+    @test ccdf(law, 3.0) ≈ 1 - 0.4 * cdf(Exponential(2.0), 3.0)
+    @test ccdf(lowering_to_distribution(lower(d)), 3.0) ≈ ccdf(law, 3.0)
+    first_step = Exponential(3.0)
+    chain = lower(sequential(:a => first_step, :b => d), CTMC)
+    total = sequential(:a => first_step, :b => Exponential(2.0))
+    @test ccdf(lowering_to_distribution(chain), 4.0) ≈
+        1 - 0.4 * cdf(lowering_to_distribution(lower(total)), 4.0)
+
+    # An event with no chance leaves everything in `:noevent`.
+    no_chance = resolve(
+        :event => (Exponential(2.0), 0.0), :none => (NoEvent(), 1.0)
+    )
+    for m in (lower(no_chance), lower(no_chance, CTMC))
+        @test absorption_probability(m, :noevent) == 1
+    end
+
+    # Two ways for nothing to happen share the state.
+    two = resolve(
+        :event => (Exponential(2.0), 0.4), :lost => (NoEvent(), 0.35),
+        :well => (NoEvent(), 0.25)
+    )
+    @test absorption_probability(lower(two, CTMC), :noevent) ≈ 0.6
+    never = resolve(:lost => (NoEvent(), 0.4), :well => (NoEvent(), 0.6))
+    @test_throws "no delay to lower" lower(never)
 end
 
 @testitem "Composed extension: Uncertain and Varying leaves are refused" begin
@@ -296,4 +326,16 @@ end
     @test lower(plain, PhaseType) isa PhaseType
     @test lower(plain, CTMC) isa CTMC
     @test state_index(lower(plain, CTMC), :noevent) === nothing
+end
+
+@testitem "Composed extension: an outcome can be named like a phase" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+
+    split = resolve(:x => (Gamma(2.0, 1.5), 0.3), :x_1 => Exponential(3.0))
+    m = lower(split, CTMC)
+    @test allunique(m.states)
+    @test absorption_probability(m, :x_1) ≈ 0.7
+    race = compete(:p1_1 => Exponential(1.0), :other => Exponential(3.0))
+    @test absorption_probability(lower(race, CTMC), :p1_1) ≈ 0.75
 end

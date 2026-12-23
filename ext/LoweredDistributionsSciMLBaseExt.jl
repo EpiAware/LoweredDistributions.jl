@@ -9,7 +9,7 @@ module LoweredDistributionsSciMLBaseExt
 # solver's own state buffers rather than silently truncating back to Float64.
 
 import LoweredDistributions: ode_problem
-using LoweredDistributions: AbstractLowering, _generator
+using LoweredDistributions: AbstractLowering, _generator, lower
 using LoweredDistributions: _kolmogorov!, PiecewiseCTMC, _PiecewiseKolmogorov,
     _piecewise_parameters
 using SciMLBase: ODEFunction, ODEProblem, FullSpecialize, DiscreteCallback
@@ -23,6 +23,9 @@ function ode_problem(m::AbstractLowering, tspan; u0 = nothing)
     f = ODEFunction{true, FullSpecialize}(_kolmogorov!)
     return ODEProblem(f, u0v, tspan, Qt)
 end
+
+# Any delay, through the chain it lowers to.
+ode_problem(d, tspan; kwargs...) = ode_problem(lower(d), tspan; kwargs...)
 
 # A piecewise chain solves `du/dt = c(t) Q' u`, with the break times as stop
 # points so a fixed-step or adaptive solver lands on each switch.

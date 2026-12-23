@@ -13,10 +13,17 @@ representation (an [`AbstractLowering`](@ref)).
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
     two-phase hyperexponential [`PhaseType`](@ref) otherwise.
-  - Any other `Distribution` lowers by matching its first two moments: an
+  - Any other `Distribution` lowers by its mean and variance: an
     [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
-    for `c² > 1`. Only the mean and the variance are matched; every other
-    feature of the law (its skewness, its tail, its family) is dropped.
+    for `c² > 1`. Every other feature of the law (its skewness, its tail, its
+    family) is dropped.
+
+An `ErlangChain` has a whole number of stages, so it is exact only for a
+`Gamma` with an integer shape.
+For any other delay with `c² ≤ 1` its mean is exact and its variance is as near
+as rounding `1 / c²` to a whole number of stages allows.
+The variance is furthest off for a delay with few stages: `Gamma(1.4999, 1.0)`
+lowers to one stage, with a variance half as large again.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural

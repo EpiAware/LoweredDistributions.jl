@@ -30,7 +30,9 @@ lower(Exponential(2.0))
 lower(Gamma(3.0, 1.5))
 
 # A delay with no exact chain, such as a LogNormal, still lowers to an
-# `ErlangChain`, but by matching the first two moments rather than exactly.
+# `ErlangChain`.
+# Its mean is exact, and its variance is as near as a whole number of stages
+# allows.
 
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1
 
@@ -108,8 +110,8 @@ lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal)
 # |:--|:--|:--|:--|
 # | `Exponential` | `= 1` | [`CTMC`](@ref) | exact |
 # | integer-shape `Gamma` | `≤ 1` | [`ErlangChain`](@ref) | exact |
-# | other `c² ≤ 1` delays | `≤ 1` | [`ErlangChain`](@ref) | two moments |
-# | `c² > 1` delays | `> 1` | [`PhaseType`](@ref) | two moments |
+# | other `c² ≤ 1` delays | `≤ 1` | [`ErlangChain`](@ref) | mean, and nearest variance |
+# | `c² > 1` delays | `> 1` | [`PhaseType`](@ref) | mean and variance |
 #
 # `lower(dist, PhaseType)` returns the canonical `(α, S)` for any of these.
 # [`Coxian`](@ref) is reachable by conversion, not from `lower`.
