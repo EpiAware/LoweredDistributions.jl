@@ -170,3 +170,28 @@ end
     @test quantile(law, 0.6) == Inf
     @test isfinite(quantile(law, 0.59))
 end
+
+# Enzyme's forward mode can return a wrong gradient, without an error, for an
+# objective whose return type does not infer.
+@testitem "objectives that lower a delay inside a sum infer" begin
+    using LoweredDistributions, Distributions, ComposedDistributions, Test
+    using LoweredDistributions: absorption_probability, ctmc, final_size,
+        PhaseTypeDist
+
+    law(phases) = PhaseTypeDist(phases, 1.0)
+    chain(θ) = sequential(:a => Gamma(2.0, θ[1]), :b => Exponential(θ[2]))
+    race(θ) = compete(:a => Gamma(2.0, θ[1]), :b => Exponential(θ[2]))
+    objectives = (
+        (θ, t) -> logpdf(law(lower(Gamma(3.0, θ[1]), PhaseType)), t),
+        (θ, t) -> logpdf(law(lower(chain(θ), PhaseType)), t),
+        (θ, t) -> logpdf(law(lower(race(θ), PhaseType)), t),
+        (θ, t) -> t * absorption_probability(
+            ctmc(:i => (:r => θ[1], :d => θ[2])), :d
+        ),
+        (θ, t) -> t * logpdf(final_size(3, θ[1], Exponential(θ[2])), 2),
+    )
+    total(f, θ, times) = sum(t -> f(θ, t), times)
+    for f in objectives
+        @test @inferred(total(f, [2.0, 0.6], (1.0, 1.5))) isa Float64
+    end
+end
