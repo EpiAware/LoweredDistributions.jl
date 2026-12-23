@@ -262,7 +262,10 @@ function lower(d::Resolve, ::Type{CTMC})
     names, delays, weights = _event_outcomes(d)
     parts = map(_canonical, delays)
     α, S = _mixture(weights, parts)
-    k, n = length(α), length(parts)
+    # Nothing leaves for the `:noevent` state, which holds the weight left over.
+    certain = length(names) == length(d.delays)
+    outcomes = certain ? names : (names..., :noevent)
+    k, n = length(α), length(outcomes)
     # The last phase of each outcome, and the outcome a phase belongs to.
     ends = cumsum(collect(map(p -> length(p.α), parts)))
     outcome(r) = searchsortedfirst(ends, r)
@@ -271,14 +274,21 @@ function lower(d::Resolve, ::Type{CTMC})
     phases = map(1:k) do r
         c = outcome(r)
         first_phase = c == 1 ? 0 : ends[c - 1]
-        return _free_name(Symbol(names[c], "_", r - first_phase), names)
+        return _free_name(Symbol(names[c], "_", r - first_phase), outcomes)
     end
-    occurs = sum(weights)
-    chain = CTMC(
-        (phases..., names...), _with_absorbing(S, exits),
-        _padded(α ./ occurs, n)
+    return CTMC(
+        (phases..., outcomes...), _with_absorbing(S, exits),
+        certain ? _padded(α, n) : _start_or_noevent(α, n)
     )
-    return length(names) == length(d.delays) ? chain : _thinned(chain, occurs)
+end
+
+# Start weights `α` followed by `n` absorbing states, the last of which is
+# `:noevent` and takes what `α` leaves.
+function _start_or_noevent(α, n)
+    init = _padded(α, n)
+    rest = one(eltype(init)) - sum(α)
+    init[end] = max(rest, zero(rest))
+    return init
 end
 
 # The outcomes that are events: their names, delays and probabilities.
@@ -326,8 +336,12 @@ function lower(d::Resolve)
     _, delays, weights = _event_outcomes(d)
     α, S = _mixture(weights, map(_canonical, delays))
     length(delays) == length(d.delays) && return PhaseType(α, S)
-    occurs = sum(weights)
-    return _thinned(_as_ctmc(PhaseType(α ./ occurs, S)), occurs)
+    k = length(α)
+    exits = [c == 1 ? r : zero(r) for r in _exits(S), c in 1:2]
+    return CTMC(
+        (ntuple(i -> Symbol("phase_", i), k)..., :absorbed, :noevent),
+        _with_absorbing(S, exits), _start_or_noevent(α, 2)
+    )
 end
 
 # The start weights and sub-generator of a mixture of phase types. The weights

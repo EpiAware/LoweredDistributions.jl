@@ -409,20 +409,22 @@ end
 # Which outcome a chain ends in, with its rates and where it starts fitted. The
 # two living states are visited in turn, so one is taken out into the other.
 function _long_run_absorption(θ)
+    a, b, c = exp.(θ[1:3])
     m = ctmc(
-        :a => (:b => θ[1], :won => θ[2]), :b => (:a => 0.5, :lost => θ[3]);
+        :a => (:b => a, :won => b), :b => (:a => 0.5, :lost => c);
         init = (a = θ[4], b = 1 - θ[4])
     )
-    race = lower(
-        compete(:x => Gamma(2.0, θ[1]), :y => Exponential(θ[2])), CTMC
-    )
+    race = lower(compete(:x => Gamma(2.0, a), :y => Exponential(b)), CTMC)
     return absorption_probability(m, :won) + absorption_probability(race, :x)
 end
 
-_final_size(θ) = logpdf(final_size(4, θ[1], Exponential(θ[2])), 3)
+function _final_size(θ)
+    return logpdf(final_size(4, exp(θ[1]), Exponential(exp(θ[2]))), 3)
+end
 
 function _piecewise_break(θ)
-    m = PiecewiseCTMC(ctmc(:on => :off => θ[1]), [θ[2]], [1.0, 2.0])
+    chain = ctmc(:on => :off => exp(θ[1]))
+    m = PiecewiseCTMC(chain, [exp(θ[2])], [1.0, 2.0])
     return absorption_probability(m, :off, 3.0)
 end
 
@@ -772,9 +774,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     for (nm, fn, θ) in (
-            (LONG_RUN_ABSORPTION, _long_run_absorption, [0.7, 0.2, 0.3, 0.6]),
-            (FINAL_SIZE, _final_size, [0.4, 2.0]),
-            (PIECEWISE_BREAK, _piecewise_break, [0.7, 1.0]),
+            (
+                LONG_RUN_ABSORPTION, _long_run_absorption,
+                [-0.4, -1.6, -1.2, 0.6],
+            ),
+            (FINAL_SIZE, _final_size, [-0.9, 0.7]),
+            (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
         )
         push!(
             out,
