@@ -372,3 +372,14 @@ end
     certain = rand(Xoshiro(1), PhaseTypeDist(phases, 1.0), 3, 2)
     @test certain isa Matrix{Float64}
 end
+
+@testitem "a delay that may not happen has no named family" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: ctmc, lowering_to_distribution
+
+    m = ctmc(
+        :a => :b => 1.0, :noevent => (); init = (a = 0.4, noevent = 0.6)
+    )
+    @test_throws "may not happen" lowering_to_distribution(m, LogNormal)
+    @test cdf(lowering_to_distribution(m), Inf) ≈ 0.4
+end

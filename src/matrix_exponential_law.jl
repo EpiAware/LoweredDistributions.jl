@@ -102,55 +102,6 @@ function Base.show(io::IO, d::MatrixExponential)
     return nothing
 end
 
-function Distributions.pdf(d::MatrixExponential, t::Real)
-    (t < 0 || t == Inf) && return zero(float(t))
-    return sum(d.α .* (matrix_exp(d.S .* t) * d.v)) / d.norm
-end
-
-function Distributions.logpdf(d::MatrixExponential, t::Real)
-    (t < 0 || t == Inf) && return oftype(float(t), -Inf)
-    E, logscale = matrix_exp_scaled(d.S .* t)
-    dens = sum(d.α .* (E * d.v))
-    return log(dens) + logscale - log(d.norm)
-end
-
-# `exp(S t) - I` is formed by `matrix_expm1`, which keeps the left tail
-# accurate. `S^-1` commutes with `exp(S t)`, so it is applied to `v` first.
-function Distributions.cdf(d::MatrixExponential, t::Real)
-    t < 0 && return zero(float(t))
-    t == Inf && return one(float(t))
-    return sum(d.α .* (matrix_expm1(d.S .* t) * _solve(d.S, d.v))) / d.norm
-end
-
-# The survival is `α' exp(S t) (-S)^-1 v / norm`, taken directly so the right
-# tail does not round to zero.
-function Distributions.ccdf(d::MatrixExponential, t::Real)
-    return exp(Distributions.logccdf(d, t))
-end
-function Distributions.logccdf(d::MatrixExponential, t::Real)
-    t < 0 && return zero(float(t))
-    t == Inf && return oftype(float(t), -Inf)
-    E, logscale = matrix_exp_scaled(d.S .* t)
-    return log(sum(d.α .* (E * _solve(-d.S, d.v)))) + logscale - log(d.norm)
-end
-
-# `E[T^k] = k! α' (-S)^-(k+1) v / norm`.
-function _me_moments(d::MatrixExponential)
-    N = -d.S
-    w1 = _solve(N, d.v)
-    w2 = _solve(N, w1)
-    m1 = sum(d.α .* w2) / d.norm
-    m2 = 2 * sum(d.α .* _solve(N, w2)) / d.norm
-    return m1, m2 - m1^2
-end
-
-Statistics.mean(d::MatrixExponential) = first(_me_moments(d))
-Statistics.var(d::MatrixExponential) = last(_me_moments(d))
-
-function Distributions.quantile(d::MatrixExponential, u::Real)
-    return _bisect_quantile(d, u, Statistics.mean(d))
-end
-
 function Base.rand(rng::AbstractRNG, d::MatrixExponential)
     return Distributions.quantile(d, rand(rng))
 end
