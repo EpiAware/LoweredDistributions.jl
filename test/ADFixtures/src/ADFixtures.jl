@@ -22,7 +22,7 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, cf, logpdf, mean, mgf, quantile,
+using Distributions: Gamma, Exponential, cdf, cf, logccdf, logpdf, mean, mgf, quantile,
     var
 using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
     choose
@@ -51,6 +51,8 @@ const MATRIX_EXPONENTIAL_MGF = "MatrixExponential mgf gradient"
 const MATRIX_EXPONENTIAL_CF = "MatrixExponential cf gradient (real part)"
 const MATRIX_EXPONENTIAL_LOGPDF = "MatrixExponential logpdf gradient"
 const MATRIX_EXPONENTIAL_CDF = "MatrixExponential cdf gradient"
+const MATRIX_EXPONENTIAL_CDF_SHORT =
+    "MatrixExponential cdf gradient (short time series)"
 const MATRIX_EXPONENTIAL_MEAN = "MatrixExponential mean gradient"
 const MATRIX_EXPONENTIAL_KERNEL = "MatrixExponential renewal kernel gradient"
 const MATRIX_EXPONENTIAL_QUANTILE = "MatrixExponential quantile gradient"
@@ -60,6 +62,8 @@ const COXIAN_PHASE_TYPE_DIST_LOGPDF =
 const COXIAN_PHASE_TYPE_DIST_MEAN = "PhaseTypeDist of a Coxian mean gradient"
 const PIECEWISE_ME_CDF = "MatrixExponential (piecewise) cdf gradient"
 const PIECEWISE_ME_LOGPDF = "MatrixExponential (piecewise) logpdf gradient"
+const PIECEWISE_ME_FAR =
+    "MatrixExponential (piecewise) far tail gradient"
 const PIECEWISE_ME_MEAN = "MatrixExponential (piecewise) mean gradient"
 const PIECEWISE_ME_VAR = "MatrixExponential (piecewise) variance gradient"
 const PIECEWISE_ME_KERNEL =
@@ -250,6 +254,7 @@ function _coxian_matrix_exponential(θ)
 end
 _matrix_exponential_logpdf(θ) = logpdf(_coxian_matrix_exponential(θ), 6.0)
 _matrix_exponential_cdf(θ) = cdf(_coxian_matrix_exponential(θ), 1.7)
+_matrix_exponential_cdf_short(θ) = cdf(_coxian_matrix_exponential(θ), 0.05)
 _matrix_exponential_mean(θ) = mean(_coxian_matrix_exponential(θ))
 function _matrix_exponential_kernel(θ)
     return sum(abs2, delay_masses(_coxian_matrix_exponential(θ), 8))
@@ -287,6 +292,11 @@ function _piecewise_matrix_exponential(θ)
     )
 end
 _piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
+# Late enough that the density and the survival underflow.
+function _piecewise_me_far(θ)
+    law = _piecewise_matrix_exponential(θ)
+    return logpdf(law, 3000.0) + logccdf(law, 3000.0)
+end
 _piecewise_me_logpdf(θ) = logpdf(_piecewise_matrix_exponential(θ), 2.3)
 _piecewise_me_mean(θ) = mean(_piecewise_matrix_exponential(θ))
 function _piecewise_me_kernel(θ)
@@ -587,6 +597,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     for (nm, fn) in (
             (MATRIX_EXPONENTIAL_LOGPDF, _matrix_exponential_logpdf),
             (MATRIX_EXPONENTIAL_CDF, _matrix_exponential_cdf),
+            (MATRIX_EXPONENTIAL_CDF_SHORT, _matrix_exponential_cdf_short),
             (MATRIX_EXPONENTIAL_MEAN, _matrix_exponential_mean),
             (MATRIX_EXPONENTIAL_KERNEL, _matrix_exponential_kernel),
             (MATRIX_EXPONENTIAL_QUANTILE, _matrix_exponential_quantile),
@@ -618,6 +629,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     θp = [log(2.0), log(1.5), log(2.0)]
     for (nm, fn) in (
             (PIECEWISE_ME_CDF, _piecewise_me_cdf),
+            (PIECEWISE_ME_FAR, _piecewise_me_far),
             (PIECEWISE_ME_LOGPDF, _piecewise_me_logpdf),
             (PIECEWISE_ME_MEAN, _piecewise_me_mean),
             (PIECEWISE_ME_KERNEL, _piecewise_me_kernel),

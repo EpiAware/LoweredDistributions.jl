@@ -166,7 +166,7 @@ function _piecewise_step(S, v, m, Δ)
     return E[1:n, 1:n], E[1:n, n + 1]
 end
 
-# `α' P(τ)` and `∫_0^τ α' P(u) v du`, the two quantities every method reads.
+# `α' P(τ)` and `∫_0^τ α' P(u) v du`, the two parts of the cdf and the normaliser.
 function _piecewise_scan(α, S, v, breaks, multipliers, τ)
     isnan(τ) && throw(DomainError(τ, "the time must be a number"))
     a = α
@@ -194,15 +194,38 @@ function _piecewise_total(α, S, v, breaks, multipliers)
     return accumulated + tail
 end
 
+# `α' P(τ)` without its scale, and the log of that scale, so that a late time
+# does not underflow.
+function _piecewise_start(d::PiecewiseMatrixExponential, τ)
+    isnan(τ) && throw(DomainError(τ, "the time must be a number"))
+    a = d.α
+    logscale = zero(d.norm)
+    lower = zero(τ)
+    for k in eachindex(d.multipliers)
+        upper = k <= length(d.breaks) ? min(d.breaks[k], τ) : τ
+        if upper > lower
+            E, scale = matrix_exp_scaled(
+                (d.multipliers[k] * (upper - lower)) .* d.S
+            )
+            a = transpose(E) * a
+            logscale += scale
+            lower = upper
+        end
+        lower >= τ && break
+    end
+    return a, logscale
+end
+
 function Distributions.pdf(d::PiecewiseMatrixExponential, t::Real)
     (t < 0 || t == Inf) && return zero(float(t))
-    a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, float(t))
-    return sum(a .* d.v) / d.norm
+    a, logscale = _piecewise_start(d, float(t))
+    return exp(logscale) * sum(a .* d.v) / d.norm
 end
 
 function Distributions.logpdf(d::PiecewiseMatrixExponential, t::Real)
     (t < 0 || t == Inf) && return oftype(float(t), -Inf)
-    return log(Distributions.pdf(d, t))
+    a, logscale = _piecewise_start(d, float(t))
+    return log(sum(a .* d.v)) + logscale - log(d.norm)
 end
 
 function Distributions.cdf(d::PiecewiseMatrixExponential, t::Real)
@@ -214,16 +237,26 @@ function Distributions.cdf(d::PiecewiseMatrixExponential, t::Real)
     return accumulated / d.norm
 end
 
-# The integral of the density from `t` on: what is left of the interval holding
-# `t`, the later finite intervals, then the last interval's tail.
 function Distributions.ccdf(d::PiecewiseMatrixExponential, t::Real)
     t < 0 && return one(float(t))
     t == Inf && return zero(float(t))
-    τ = float(t)
-    a, _ = _piecewise_scan(d.α, d.S, d.v, d.breaks, d.multipliers, τ)
-    k = searchsortedlast(d.breaks, τ) + 1
+    a, logscale = _piecewise_start(d, float(t))
+    return exp(logscale) * _piecewise_left(d, a, float(t)) / d.norm
+end
+
+function Distributions.logccdf(d::PiecewiseMatrixExponential, t::Real)
+    t < 0 && return zero(float(t))
+    t == Inf && return oftype(float(t), -Inf)
+    a, logscale = _piecewise_start(d, float(t))
+    return log(_piecewise_left(d, a, float(t))) + logscale - log(d.norm)
+end
+
+# The integral of the density from `τ` on, for the stages `a` at `τ`: what is
+# left of the interval holding `τ`, the later finite intervals, then the last
+# interval's tail.
+function _piecewise_left(d::PiecewiseMatrixExponential, a, τ)
     left = zero(d.norm)
-    for j in k:length(d.breaks)
+    for j in (searchsortedlast(d.breaks, τ) + 1):length(d.breaks)
         P, integral = _piecewise_step(
             d.S, d.v, d.multipliers[j], d.breaks[j] - τ
         )
@@ -231,8 +264,7 @@ function Distributions.ccdf(d::PiecewiseMatrixExponential, t::Real)
         a = transpose(P) * a
         τ = oftype(τ, d.breaks[j])
     end
-    left += sum(a .* _solve(-d.S, d.v)) / last(d.multipliers)
-    return left / d.norm
+    return left + sum(a .* _solve(-d.S, d.v)) / last(d.multipliers)
 end
 
 function Distributions.quantile(d::PiecewiseMatrixExponential, u::Real)

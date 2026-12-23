@@ -72,79 +72,6 @@ function Base.show(io::IO, d::PhaseTypeDist)
     return nothing
 end
 
-function Distributions.pdf(d::PhaseTypeDist, t::Real)
-    (t < 0 || t == Inf) && return zero(float(t))
-    E = matrix_exp(d.pt.S .* t)
-    return d.occurrence * sum(d.pt.α .* (E * _exits(d.pt.S)))
-end
-
-# Taken in log space so the right tail, where the density underflows, stays
-# finite.
-function Distributions.logpdf(d::PhaseTypeDist, t::Real)
-    (t < 0 || t == Inf) && return oftype(float(t), -Inf)
-    E, logscale = matrix_exp_scaled(d.pt.S .* t)
-    dens = sum(d.pt.α .* (E * _exits(d.pt.S)))
-    return log(d.occurrence) + log(dens) + logscale
-end
-
-function Distributions.ccdf(d::PhaseTypeDist, t::Real)
-    t < 0 && return one(float(t))
-    t == Inf && return one(d.occurrence) - d.occurrence
-    surv = d.pt.α .* matrix_exp(d.pt.S .* t)
-    return one(d.occurrence) - d.occurrence + d.occurrence * sum(surv)
-end
-
-# The log survival is taken in log space where the event is certain, so the
-# right tail stays finite.
-function Distributions.logccdf(d::PhaseTypeDist, t::Real)
-    t < 0 && return zero(float(t))
-    t == Inf && return log1p(-d.occurrence)
-    d.occurrence < 1 && return log(Distributions.ccdf(d, t))
-    E, logscale = matrix_exp_scaled(d.pt.S .* t)
-    return log(sum(d.pt.α .* vec(sum(E; dims = 2)))) + logscale
-end
-
-# `1 - ccdf` would lose the left tail, and so does `-(exp(S t) - I)` when the
-# cdf is small against its largest term. A small cdf is therefore summed over
-# the number of jumps, where every term is positive.
-function Distributions.cdf(d::PhaseTypeDist, t::Real)
-    t < 0 && return zero(float(t))
-    t == Inf && return float(d.occurrence)
-    pt = d.pt
-    jumps = maximum(-pt.S[i, i] for i in eachindex(pt.α)) * t
-    jumps <= 1 && return d.occurrence * _phase_cdf_series(pt, t)
-    value = -sum(pt.α .* matrix_expm1(pt.S .* t))
-    if value < 1.0e-3 && jumps <= 500
-        value = _phase_cdf_series(pt, t)
-    end
-    return d.occurrence * value
-end
-
-# Watch the chain at the ticks of a Poisson clock of rate `q`, its fastest exit
-# rate: `P(T <= t) = Σ_k P(k ticks by t) P(absorbed within k ticks)`.
-function _phase_cdf_series(pt::PhaseType, t::Real)
-    q = maximum(-pt.S[i, i] for i in eachindex(pt.α))
-    w = _exits(pt.S) ./ q
-    ticks = exp(-q * t)
-    absorbed = zero(sum(pt.α .* w))
-    total = zero(ticks * absorbed)
-    phases = length(pt.α)
-    for k in 1:(phases + 2000)
-        ticks = ticks * (q * t) / k
-        absorbed += sum(pt.α .* w)
-        total += ticks * absorbed
-        k > max(phases, q * t) && ticks <= eps(Float64) * total && break
-        w = w + pt.S * w ./ q
-    end
-    return total
-end
-
-# The cdf only reaches the probability that the event occurs in the limit.
-function Distributions.quantile(d::PhaseTypeDist, u::Real)
-    d.occurrence <= u <= 1 && return Inf
-    return _bisect_quantile(d, u, Statistics.mean(d))
-end
-
 # The quantile of a law on `t ≥ 0`. The search is on plain numbers, and one
 # Newton step from its answer gives the derivative of the cdf's inverse.
 function _bisect_quantile(d, u::Real, start::Real)
@@ -172,21 +99,6 @@ function _quantile_root(::Type, d, u::Real, start::Real)
     end
     return (lo + hi) / 2
 end
-
-# Moments from the fundamental matrix: `m1 = α' (-S)^-1 1` and
-# `m2 = 2 α' (-S)^-2 1`. The dense solve is confined here — the named-family
-# branches of `lowering_to_distribution` never reach it.
-function _phase_moments(pt::PhaseType)
-    N = -pt.S
-    ones_v = ones(eltype(pt.S), length(pt.α))
-    m1v = _solve(N, ones_v)
-    m1 = sum(pt.α .* m1v)
-    m2 = 2 * sum(pt.α .* _solve(N, m1v))
-    return m1, m2 - m1^2
-end
-
-Statistics.mean(d::PhaseTypeDist) = first(_phase_moments(d.pt))
-Statistics.var(d::PhaseTypeDist) = last(_phase_moments(d.pt))
 
 # Sample by walking the phases: draw a start from `α`, hold an exponential time
 # in each phase, and jump until the exit competes successfully.
