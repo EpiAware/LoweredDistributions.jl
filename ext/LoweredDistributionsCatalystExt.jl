@@ -14,7 +14,9 @@ function linear_chain_reactions(dist, args...; kwargs...)
     return linear_chain_reactions(lower(dist), args...; kwargs...)
 end
 
-function linear_chain_reactions(chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing)
+function linear_chain_reactions(
+        chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing
+    )
     pt = PhaseType(chain)
     stages = map(_species, _stage_names(chain, pt, prefix))
     _check_new(stages, (to,))
@@ -124,7 +126,8 @@ function linear_chain_reactions(
 end
 
 function reaction_system(
-        dist, from, to; prefix::Union{Symbol, Nothing} = nothing, name::Symbol = :lowered
+        dist, from, to; prefix::Union{Symbol, Nothing} = nothing,
+        name::Symbol = :lowered
     )
     built = linear_chain_reactions(dist, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
