@@ -38,6 +38,13 @@ end
     # The weight after `t` is `exp(-2) exp(-3 (t - 2)) / 3` past the break.
     total = 1 - exp(-2) + exp(-2) / 3
     @test logccdf(piecewise, 40.0) ≈ -2 - 3 * 38 - log(3 * total)
+    @test logpdf(piecewise, 2000.0) ≈ -2 - 3 * 1998 - log(total)
+    @test logccdf(piecewise, 2000.0) ≈ -2 - 3 * 1998 - log(3 * total)
+    # The second of two equal stages is weighted, which is a Gamma of shape two.
+    two_stage = MatrixExponential([1.0, 0.0], [-2.0 2.0; 0.0 -2.0], [0.0, 1.0])
+    for t in (1.0e-8, 1.0e-4, 0.6, 5.0)
+        @test cdf(two_stage, t) ≈ cdf(Gamma(2.0, 0.5), t) rtol = 1.0e-12
+    end
 
     # An Erlang time is after `t` when fewer than `k` events happen by `t`.
     log_events(j, t) = j * log(big(t)) - t - log(factorial(big(j)))
