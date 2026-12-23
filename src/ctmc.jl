@@ -26,6 +26,7 @@ Build it with [`ctmc`](@ref).
 """
 struct CTMC{
         St <: Tuple, M <: AbstractMatrix, V <: Union{Nothing, AbstractVector},
+        P <: Union{Nothing, Vector{Tuple{Int, Int}}},
     } <: AbstractLowering
     "Ordered state names; the `Q` rows / columns follow this order."
     states::St
@@ -34,14 +35,16 @@ struct CTMC{
     "The initial distribution over the states, or `nothing` to start in the " *
         "first state."
     init::V
-    "The transitions `(from, to)`, row by row, whose rates are parameters."
-    transitions::Vector{Tuple{Int, Int}}
+    "The transitions `(from, to)`, row by row, whose rates are parameters, or " *
+        "`nothing` for those with a rate above zero."
+    transitions::P
 
     function CTMC(
-            states::St, Q::M, init::V, transitions = nothing
+            states::St, Q::M, init::V, transitions::P = nothing
         ) where {
             St <: Tuple, M <: AbstractMatrix,
             V <: Union{Nothing, AbstractVector},
+            P <: Union{Nothing, Vector{Tuple{Int, Int}}},
         }
         n = length(states)
         size(Q) == (n, n) || throw(
@@ -52,17 +55,26 @@ struct CTMC{
         )
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
-        allunique(states) || throw(
-            ArgumentError("every state name must be different; got $states")
-        )
+        _check_different(states)
         _validate_generator(Q)
         _validate_init(init, n)
-        return new{St, M, V}(
-            states, Q, init, something(transitions, _nonzero_rates(Q))
-        )
+        return new{St, M, V, P}(states, Q, init, transitions)
     end
 end
 
+
+# By loops, because Enzyme cannot compile `allunique` over a tuple of names.
+function _check_different(states::Tuple)
+    for i in eachindex(states), j in 1:(i - 1)
+        states[i] === states[j] && throw(
+            ArgumentError(
+                "every state name must be different; got " *
+                    "$(repr(states[i])) twice"
+            )
+        )
+    end
+    return nothing
+end
 
 _validate_init(::Nothing, n::Int) = nothing
 function _validate_init(init::AbstractVector, n::Int)

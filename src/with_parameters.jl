@@ -179,12 +179,16 @@ end
 
 # The positions of the transitions, row by row. They are kept apart from the
 # rates, so that a transition whose rate is set to zero can be set again.
-_ctmc_transitions(m::CTMC) = m.transitions
+function _ctmc_transitions(m::CTMC)
+    return m.transitions === nothing ? _nonzero_rates(m.Q) : m.transitions
+end
 function _nonzero_rates(Q::AbstractMatrix)
     n = size(Q, 1)
-    return [
-        (i, j) for i in 1:n for j in 1:n if i != j && !iszero(Q[i, j])
-    ]
+    ix = Tuple{Int, Int}[]
+    for i in 1:n, j in 1:n
+        i != j && !iszero(Q[i, j]) && push!(ix, (i, j))
+    end
+    return ix
 end
 
 parameters(m::CTMC) = (; rates = [m.Q[i, j] for (i, j) in _ctmc_transitions(m)])
@@ -237,7 +241,7 @@ function _unflatten(m::CTMC, rates::AbstractVector)
         i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j]
             for i in 1:n, j in 1:n
     ]
-    return CTMC(m.states, Q, m.init, m.transitions)
+    return CTMC(m.states, Q, m.init, ix)
 end
 
 _flat(m::CTMC) = parameters(m).rates

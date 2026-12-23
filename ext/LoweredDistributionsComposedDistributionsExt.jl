@@ -277,8 +277,11 @@ function lower(d::Resolve, ::Type{CTMC})
 end
 
 # A phase name that no outcome has.
-function _free_name(name::Symbol, taken)
-    return name in taken ? _free_name(Symbol(name, "_"), taken) : name
+function _free_name(name::Symbol, taken::Tuple)
+    while any(t -> t === name, taken)
+        name = Symbol(name, "_")
+    end
+    return name
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------

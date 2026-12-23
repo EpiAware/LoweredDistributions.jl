@@ -234,6 +234,29 @@ end
     @test support(fs3) == 1:3 || collect(support(fs3)) == [1, 2, 3]
 end
 
+@testitem "final_size matches the epidemic built as a chain" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability, ctmc, final_size
+
+    n, β, γ = 5, 0.4, 0.5
+    size(k) = Symbol("size_", k)
+    state(s, i) = Symbol("s", s, "i", i)
+    specs = [
+        state(s, i) => (
+            (i == 1 ? size(n - s) : state(s, i - 1)) => i * γ,
+            (s > 0 ? ((state(s - 1, i + 1) => β * s * i),) : ())...,
+        ) for s in (n - 1):-1:0 for i in 1:(n - s)
+    ]
+    chain = ctmc(specs...)
+    law = final_size(n, β, Exponential(inv(γ)))
+    for k in 1:n
+        @test pdf(law, k) ≈ absorption_probability(chain, size(k))
+    end
+    # A household far too large for the chain above.
+    large = final_size(500, 0.02, Exponential(2.0))
+    @test sum(probs(large)) ≈ 1
+end
+
 @testitem "final_size is one with no transmission and grows with β" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: final_size

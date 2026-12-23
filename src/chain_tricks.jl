@@ -157,8 +157,8 @@ function _validate_subgenerator(S::AbstractMatrix)
             )
         )
     end
-    stuck = findfirst(!, _can_finish(S))
-    stuck === nothing || throw(
+    stuck = _stuck_phase(S)
+    stuck == 0 || throw(
         ArgumentError(
             "phase $stuck can never reach the end, so the delay would never " *
                 "finish; every phase needs a way out through the others"
@@ -167,18 +167,25 @@ function _validate_subgenerator(S::AbstractMatrix)
     return nothing
 end
 
-# Whether the end can be reached from each phase: a phase that leaves to it, up
-# to rounding, or that moves to one that can finish.
-function _can_finish(S::AbstractMatrix)
+# The first phase that cannot reach the end, or zero. A phase can when it leaves
+# to the end, up to rounding, or moves to one that can.
+function _stuck_phase(S::AbstractMatrix)
     n = size(S, 1)
-    finishes = [
-        -sum(view(S, i, :)) > -1.0e-9 * S[i, i] for i in 1:n
-    ]
-    for _ in 1:n, i in 1:n
-        finishes[i] = finishes[i] ||
-            any(j -> j != i && finishes[j] && S[i, j] > 0, 1:n)
+    finishes = fill(false, n)
+    for i in 1:n
+        exit = zero(eltype(S))
+        for j in 1:n
+            exit -= S[i, j]
+        end
+        finishes[i] = exit > -1.0e-9 * S[i, i]
     end
-    return finishes
+    for _ in 1:n, i in 1:n, j in 1:n
+        i != j && finishes[j] && S[i, j] > 0 && (finishes[i] = true)
+    end
+    for i in 1:n
+        finishes[i] || return i
+    end
+    return 0
 end
 
 function PhaseType(c::Coxian)

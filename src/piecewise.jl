@@ -93,7 +93,10 @@ end
 function transition_probability(m::PiecewiseCTMC, t::Real)
     t >= 0 || throw(ArgumentError("the time gap must be non-negative; got $t"))
     n = length(m.chain.states)
-    T = promote_type(eltype(m.chain.Q), eltype(m.multipliers), typeof(float(t)))
+    T = promote_type(
+        eltype(m.chain.Q), eltype(m.multipliers), eltype(m.breaks),
+        typeof(float(t))
+    )
     P = T[i == j ? one(T) : zero(T) for i in 1:n, j in 1:n]
     lower = zero(T)
     for k in eachindex(m.multipliers)
