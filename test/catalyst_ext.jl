@@ -153,3 +153,56 @@ end
     full = Dict(S => 1.0, R => 0.0, beta => 0.5, sigma => 0.2, gamma => 0.25)
     @test_throws ArgumentError next_generation_matrices(rs, [A], full)
 end
+
+@testitem "linear_chain_reactions: a tree's stages are named after its steps" begin
+    using LoweredDistributions, ComposedDistributions, Distributions, Catalyst
+    using LoweredDistributions: linear_chain_reactions
+
+    t = Catalyst.default_t()
+    @species E(t) I(t) admit_death_2(t)
+    tree = sequential(
+        :onset_admit => Gamma(2.0, 1.0), :admit_death => Gamma(3.0, 1.0)
+    )
+    named = lower(tree, CTMC)
+    names(built) = string.(built.species)
+    @test names(linear_chain_reactions(named, E, I)) == [
+        "E(t)", "onset_admit_2(t)", "admit_death_1(t)", "admit_death_2(t)",
+        "admit_death_3(t)",
+    ]
+    @test first(names(linear_chain_reactions(named, I))) == "onset_admit_1(t)"
+    # A prefix numbers them, as for a delay with no names.
+    @test names(linear_chain_reactions(named, E, I; prefix = :x)) ==
+        ["E(t)", "x2(t)", "x3(t)", "x4(t)", "x5(t)"]
+    @test_throws "has the name of the species" linear_chain_reactions(
+        named, E, admit_death_2
+    )
+end
+
+@testitem "next_generation_matrices at a time when a rate changes" begin
+    using LoweredDistributions, Catalyst
+    using LoweredDistributions: next_generation_matrices
+
+    t = Catalyst.default_t()
+    @species S(t) E(t) I(t) R(t)
+    @parameters beta
+    at(time) = Dict(S => 1.0, R => 0.0, beta => 0.5, t => time)
+    network(rate) = complete(
+        ReactionSystem(
+            [
+                Reaction(rate, [S, I], [E, I]), Reaction(0.2, [E], [I]),
+                Reaction(0.25, [I], [R]),
+            ], t; name = :seir
+        )
+    )
+    seasonal = network(beta * (1 + 0.2 * sin(t)))
+    m = next_generation_matrices(seasonal, [E, I], at(2.0))
+    @test m.F ≈ [0.0 0.5 * (1 + 0.2 * sin(2.0)); 0.0 0.0]
+    @test m.V ≈ [0.2 0.0; -0.2 0.25]
+    lockdown = network(ifelse(t < 3, beta, beta / 2))
+    F(time) = next_generation_matrices(lockdown, [E, I], at(time)).F[1, 2]
+    @test F(2.0) ≈ 0.5
+    @test F(4.0) ≈ 0.25
+    @test_throws "the time `t`" next_generation_matrices(
+        seasonal, [E, I], Dict(S => 1.0, R => 0.0, beta => 0.5)
+    )
+end
