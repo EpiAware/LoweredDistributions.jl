@@ -47,7 +47,7 @@ import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, PhaseTypeDist, state_index, _as_ctmc, _thinned, _split_noevent,
-    _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten
+    _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
 
 # --- The phase-type of a lowered component ----------------------------------
 
@@ -194,9 +194,106 @@ end
 _fold(f, x) = x
 _fold(f, x, y, rest...) = _fold(f, f(x, y), rest...)
 
-# The same chain as a `CTMC`: with an absorbing state for the event, and a
-# `:noevent` sink when a step is thinned.
-lower(d::Sequential, ::Type{CTMC}) = _as_ctmc(lower(d))
+@doc raw"""
+    lower(d::Sequential, ::Type{CTMC})
+
+Lower a chain of steps to a `CTMC` whose states are named after the steps.
+
+Phase `j` of step `name` is the state `name_j`, so the time to an event is the
+time to leave its step's phases.
+The last step keeps its own outcomes: a chain that ends in a race or a split
+ends in one absorbing state per outcome, named after it, as
+`lower(outcome, CTMC)` gives.
+A last step with one outcome ends in an absorbing state named after the step.
+A step that may not happen sends that share to a `:noevent` state.
+"""
+function lower(d::Sequential, ::Type{CTMC})
+    names = component_names(d)
+    last_chain = _named_chain(d.components[end], names[end])
+    length(d.components) == 1 && return last_chain
+    steps = Base.front(d.components)
+    parts = map(_sequence_part, steps)
+    return _then(parts, Base.front(names), last_chain)
+end
+
+# A step as a chain with its states named after it. A race or split keeps its
+# outcome names, and a nested chain names its own steps.
+function _named_chain(c::Union{Sequential, Compete, Resolve}, name::Symbol)
+    return lower(c, CTMC)
+end
+_named_chain(c::Shared, name::Symbol) = _named_chain(c.dist, name)
+function _named_chain(c, name::Symbol)
+    m = _as_ctmc(lower(c))
+    phase = 0
+    states = map(m.states) do s
+        s === :noevent && return s
+        s === :absorbed && return name
+        phase += 1
+        return Symbol(name, :_, phase)
+    end
+    return CTMC(states, m.Q, _start(m))
+end
+
+# The steps before the last, each a phase type and the probability that it
+# happens (`nothing` for always), run in turn and then into `final`. Whether
+# each step happens is settled at the start, as for a thinned chain, so the
+# share in which one does not starts in `:noevent`, added if `final` has none.
+function _then(parts, names, final::CTMC)
+    pts = map(first, parts)
+    sizes = map(p -> length(p.α), pts)
+    offsets = (0, cumsum(collect(sizes))[1:(end - 1)]...)
+    k = sum(sizes)
+    sink = state_index(final, :noevent)
+    entry, final_occurs = _entry(final, sink)
+    occurs = prod(p -> something(p[2], 1), parts) * final_occurs
+    thinned = sink !== nothing || any(p -> !isnothing(p[2]), parts)
+    needs_sink = sink === nothing && thinned
+    n = k + length(final.states) + needs_sink
+    T = promote_type(
+        Float64, map(p -> eltype(p.S), pts)..., map(p -> eltype(p.α), pts)...,
+        typeof(occurs), eltype(final.Q), eltype(entry)
+    )
+    Q = zeros(T, n, n)
+    init = zeros(T, n)
+    for (j, pt) in enumerate(pts)
+        block = offsets[j] .+ eachindex(pt.α)
+        Q[block, block] .= pt.S
+        next_α = j < length(pts) ? pts[j + 1].α : entry
+        next = j < length(pts) ? offsets[j + 1] : k
+        for (a, r) in zip(block, _exits(pt.S)), (b, w) in pairs(next_α)
+            Q[a, next + b] += r * w
+        end
+    end
+    tail = k .+ eachindex(final.states)
+    Q[tail, tail] .= final.Q
+    init[eachindex(first(pts).α)] .= occurs .* first(pts).α
+    thinned && (init[sink === nothing ? n : k + sink] += 1 - occurs)
+    states = (
+        map(names, pts) do name, pt
+            ntuple(length(pt.α)) do i
+                _free_name(Symbol(name, :_, i), final.states)
+            end
+        end...,
+    )
+    all_states = (
+        Iterators.flatten(states)..., final.states...,
+        (needs_sink ? (:noevent,) : ())...,
+    )
+    return CTMC(all_states, Q, init)
+end
+
+# Where a chain enters `final`, given that its own event happens, and the
+# probability that it does: the share starting in `:noevent` is set apart.
+_entry(final::CTMC, ::Nothing) = _start(final), 1
+function _entry(final::CTMC, sink::Int)
+    start = _start(final)
+    occurs = 1 - start[sink]
+    return [i == sink ? zero(x) : x / occurs for (i, x) in pairs(start)],
+        occurs
+end
+
+# The same for a parallel or selector node, whose `lower` is already a CTMC.
+lower(d::Union{Parallel, Choose}, ::Type{CTMC}) = lower(d)
 
 # One step as its delay given that it happens, and the probability that it
 # happens (`nothing` for a step that always does). A thinned step lowers to a
