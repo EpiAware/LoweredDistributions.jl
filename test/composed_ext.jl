@@ -339,3 +339,67 @@ end
     race = compete(:p1_1 => Exponential(1.0), :other => Exponential(3.0))
     @test absorption_probability(lower(race, CTMC), :p1_1) ≈ 0.75
 end
+
+@testitem "Composed extension: a chain into a race or split keeps its outcomes" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: sequential, compete, resolve
+
+    # Onset, then death or recovery: the outcomes are absorbing states.
+    race = compete(:death => Exponential(10.0), :recover => Exponential(5.0))
+    m = lower(sequential(:onset => Exponential(2.0), :outcome => race), CTMC)
+    @test :death in m.states && :recover in m.states
+    @test :onset_1 in m.states
+    @test absorption_probability(m, :death) ≈ 1 / 3
+    # Death by day 6 needs onset first: the race on its own after a delay.
+    alone = lower(race, CTMC)
+    @test absorption_probability(m, :death, 6.0) <
+        absorption_probability(alone, :death, 6.0)
+
+    split = resolve(
+        :death => (Exponential(10.0), 0.2), :recover => (Exponential(5.0), 0.8)
+    )
+    m2 = lower(sequential(:onset => Gamma(2.0, 1.0), :outcome => split), CTMC)
+    @test (:onset_1, :onset_2) == m2.states[1:2]
+    @test absorption_probability(m2, :death) ≈ 0.2
+    @test absorption_probability(m2, :recover) ≈ 0.8
+end
+
+@testitem "Composed extension: a chain's states are named after its steps" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using LoweredDistributions: absorption_probability,
+        lowering_to_distribution, transition_probability, state_index
+    using ModifiedDistributions: thin
+
+    chain = sequential(
+        :onset => thin(Exponential(2.0), 0.8), :admit => Gamma(2.0, 1.0),
+        :death => Exponential(1.0)
+    )
+    m = lower(chain, CTMC)
+    @test m.states == (:onset_1, :admit_1, :admit_2, :death_1, :death, :noevent)
+    @test absorption_probability(m, :noevent) ≈ 0.2
+    @test absorption_probability(m, :death) ≈ 0.8
+    @test mean(lowering_to_distribution(m)) ≈ 2.0 + 2.0 + 1.0
+
+    # Onset has happened once the chain has left the onset phase.
+    t = 3.0
+    P = m.init' * transition_probability(m, t)
+    in_onset = P[state_index(m, :onset_1)]
+    never = P[state_index(m, :noevent)]
+    @test 1 - in_onset - never ≈ 0.8 * cdf(Exponential(2.0), t)
+end
+
+@testitem "Composed extension: parallel and selector nodes take the CTMC target" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: parallel, choose, sequential
+
+    p = parallel(:a => Exponential(1.0), :b => Gamma(2.0, 1.0))
+    @test lower(p, CTMC).states == lower(p).states
+    # A chain into a parallel node keeps the joint states.
+    m = lower(sequential(:onset => Exponential(2.0), :after => p), CTMC)
+    @test m.states == (:onset_1, lower(p).states...)
+    @test absorption_probability(m, :a_absorbed__b_absorbed) ≈ 1
+    ch = choose(:fast => Exponential(1.0), :slow => Exponential(4.0))
+    @test lower(ch, CTMC).Q == lower(ch).Q
+end

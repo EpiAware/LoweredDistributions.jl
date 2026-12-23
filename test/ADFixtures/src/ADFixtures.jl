@@ -453,8 +453,17 @@ function _composed_outcomes(θ)
         resolve(:a => (Gamma(2.0, exp(θ[1])), p), :none => (NoEvent(), 1 - p)),
         CTMC
     )
+    # A chain into a race keeps the race's outcomes.
+    chain = lower(
+        sequential(
+            :onset => Gamma(2.0, exp(θ[1])),
+            :outcome => compete(:a => Exponential(2.0), :b => Exponential(3.0))
+        ),
+        CTMC
+    )
     return absorption_probability(race, :a, 5.0) +
-        absorption_probability(split, :a, 5.0)
+        absorption_probability(split, :a, 5.0) +
+        absorption_probability(chain, :a, 5.0)
 end
 
 # Only the branch probability is differentiated, so the start weights carry the
