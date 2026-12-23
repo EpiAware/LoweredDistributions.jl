@@ -359,3 +359,16 @@ end
     # The Laplace transform exists for every non-negative rate.
     @test 0 < mgf(d, -50.0) < 1
 end
+
+@testitem "several draws of a delay that may not happen" begin
+    using LoweredDistributions, Distributions, Random
+    using LoweredDistributions: PhaseTypeDist
+
+    phases = PhaseType(lower(Gamma(3.0, 1.5)))
+    draws = rand(Xoshiro(1), PhaseTypeDist(phases, 0.4), 4000)
+    @test eltype(draws) == Union{Missing, Float64}
+    @test count(ismissing, draws) / 4000 ≈ 0.6 atol = 0.03
+    @test mean(skipmissing(draws)) ≈ 4.5 rtol = 0.05
+    certain = rand(Xoshiro(1), PhaseTypeDist(phases, 1.0), 3, 2)
+    @test certain isa Matrix{Float64}
+end

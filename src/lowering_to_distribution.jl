@@ -208,6 +208,12 @@ function Base.rand(rng::AbstractRNG, d::PhaseTypeDist)
     return
 end
 
+# Several draws of an event that may not happen can hold `missing`.
+function Base.rand(rng::AbstractRNG, d::PhaseTypeDist, dims::Dims)
+    T = d.occurrence < 1 ? Union{Missing, Float64} : Float64
+    return T[rand(rng, d) for _ in CartesianIndices(dims)]
+end
+
 @doc """
     lowering_to_distribution(l)
     lowering_to_distribution(l, ::Type{F})
