@@ -30,8 +30,9 @@ lower(Exponential(2.0))
 lower(Gamma(3.0, 1.5))
 
 # A delay with no exact chain, such as a LogNormal, still lowers to an
-# `ErlangChain`. Its mean is exact, and its variance is as near as a whole
-# number of stages allows.
+# `ErlangChain`.
+# Its mean is exact, and its variance is as near as a whole number of stages
+# allows.
 
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1
 

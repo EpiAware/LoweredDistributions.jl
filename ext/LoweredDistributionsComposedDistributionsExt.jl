@@ -298,7 +298,8 @@ _event_outcomes(::Tuple{}, ::Tuple{}, ::Tuple{}) = (), (), ()
 function _event_outcomes(names::Tuple, delays::Tuple, weights::Tuple)
     ns, ds, ws = _event_outcomes(map(Base.tail, (names, delays, weights))...)
     first(delays) isa NoEvent && return ns, ds, ws
-    return (first(names), ns...), (first(delays), ds...), (first(weights), ws...)
+    return (first(names), ns...), (first(delays), ds...),
+        (first(weights), ws...)
 end
 
 # A phase name that no outcome has.
