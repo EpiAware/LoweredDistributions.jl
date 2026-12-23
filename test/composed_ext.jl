@@ -383,10 +383,15 @@ end
 
 @testitem "Composed extension: parallel and selector nodes take the CTMC target" begin
     using LoweredDistributions, Distributions
-    using ComposedDistributions: parallel, choose
+    using LoweredDistributions: absorption_probability
+    using ComposedDistributions: parallel, choose, sequential
 
     p = parallel(:a => Exponential(1.0), :b => Gamma(2.0, 1.0))
     @test lower(p, CTMC).states == lower(p).states
+    # A chain into a parallel node keeps the joint states.
+    m = lower(sequential(:onset => Exponential(2.0), :after => p), CTMC)
+    @test m.states == (:onset_1, lower(p).states...)
+    @test absorption_probability(m, :a_absorbed__b_absorbed) ≈ 1
     ch = choose(:fast => Exponential(1.0), :slow => Exponential(4.0))
     @test lower(ch, CTMC).Q == lower(ch).Q
 end

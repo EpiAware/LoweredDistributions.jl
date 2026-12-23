@@ -217,8 +217,11 @@ function lower(d::Sequential, ::Type{CTMC})
 end
 
 # A step as a chain with its states named after it. A race or split keeps its
-# outcome names, and a nested chain names its own steps.
-function _named_chain(c::Union{Sequential, Compete, Resolve}, name::Symbol)
+# outcome names, a nested chain names its own steps, and a parallel or
+# selector node keeps the joint states it names after its branches.
+function _named_chain(
+        c::Union{Sequential, Compete, Resolve, Parallel, Choose}, name::Symbol
+    )
     return lower(c, CTMC)
 end
 _named_chain(c::Shared, name::Symbol) = _named_chain(c.dist, name)
