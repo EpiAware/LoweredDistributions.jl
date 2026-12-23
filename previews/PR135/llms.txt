@@ -1,6 +1,6 @@
 # LoweredDistributions.jl
 
-> _A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+> Turn a delay distribution into compartments for an ODE or stochastic model.
 
 Base URL: https://lowereddistributions.epiaware.org/previews/PR135/
 
@@ -28,14 +28,14 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `final_size`: The distribution of the total number infected in a household of `n` people that starts with one infectious case.
 - `initial_distribution`: The probability of starting in each transient state of `m`, in the order of `subgenerator`.
 - `jump_problem`: Build a `JumpProcesses.JumpProblem` that exactly simulates a single individual jumping between `m`'s states at its generator rates (a Gillespie/Doob sample path of the underlying continuous-time Markov chain).
-- `linear_chain_reactions`: Build the Catalyst reactions threading `from`, through one species per phase of `chain` (or `lower(dist)`), to `to`.
+- `linear_chain_reactions`: Build the Catalyst species and reactions that move individuals from `from` to `to` after a time that follows `delay`.
 - `lower`: Lower a `Distribution` (or any distribution-shaped object defining `Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems representation (an `AbstractLowering`).
 - `lowering_to_distribution`: Map a lowering back to a `Distributions.Distribution`.
 - `next_generation_matrices`: Split the reaction network `rs` into the new-infection matrix `F` and the transition matrix `V` of the infected species, at a disease-free state.
 - `ode_problem`: Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a `SciMLBase.ODEProblem`, ready to `solve` with any OrdinaryDiffEq-compatible algorithm.
 - `parameters`: The continuous parameters of a lowered object as a `NamedTuple`, its structure held fixed.
 - `petri_net`: Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space generator, plus the name-indexed rate and initial-condition `Dict`s `AlgebraicPetri.vectorfield`'s own mass-action ODE function needs (it indexes `u`/`p` by species/transition name, not position).
-- `reaction_system`: Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the `from` and `to` species — `linear_chain_reactions` wrapped into a complete model, ready for the Catalyst/ModelingToolkit ODE, SDE, or jump conversion.
+- `reaction_system`: Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to` after a time that follows `delay`.
 - `state_index`: The index of state `s` in `m.states`, or `nothing` if `s` is not present.
 - `subgenerator`: The generator of `m` restricted to its transient states.
 - `transition_probability`: The transition-probability matrix `P(t) = exp(Q t)` of a `CTMC` over a time gap `t`.
@@ -43,20 +43,21 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 
 ## Overview
 
-- [Home](index.md): _A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+- [Home](index.md): Turn a delay distribution into compartments for an ODE or stochastic model.
 - [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
 
 ## Tutorials
 
 - [Overview](tutorials/index.md): `LoweredDistributions` maps a delay distribution onto the dynamical system it is equivalent to.
 - [The forms a lowering can take](tutorials/lowering-forms.md): `lower` returns one of three representations, chosen from the value of the distribution you give it.
-- [Lowering a distribution to a dynamical system](tutorials/lowering-backends.md): A delay distribution and a compartmental model are two views of the same thing.
-- [SciMLBase: the ODE view](tutorials/backend-sciml.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
-- [Catalyst: reaction networks](tutorials/backend-catalyst.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
-- [JumpProcesses: stochastic simulation](tutorials/backend-jump.md): Start from a lowering — a `Gamma(3, 1.5)` delay as its chain — the same starting point every backend page uses.
+- [Lowering a distribution to a dynamical system](tutorials/lowering-backends.md): A delay distribution and a compartmental model can describe the same thing.
+- [SciMLBase: the ODE view](tutorials/backend-sciml.md): `ode_problem` builds the ODE for the share of people in each compartment.
+- [Catalyst: reaction networks](tutorials/backend-catalyst.md): Use this backend to put a delay inside a larger model.
+- [JumpProcesses: stochastic simulation](tutorials/backend-jump.md): `jump_problem` simulates individuals who move from compartment to compartment at random times.
 - [AlgebraicPetri: Petri nets](tutorials/backend-petri.md): `petri_net` returns a `LabelledPetriNet` alongside the name-indexed rate and initial-condition `Dict`s that AlgebraicPetri's own `vectorfield` needs (it indexes by species and transition name, not by position).
-- [Composing delays](tutorials/composing-delays.md): The [lowering overview](/tutorials/lowering-backends#lowering-backends) and the per-backend pages each lowered a single `Distributions.Distribution`.
-- [Fitting under AD (Turing)](tutorials/fitting-ad-stable.md): To fit a lowered delay inside a gradient-based sampler (Turing, say), the lowering has to be differentiable.
+- [Composing delays](tutorials/composing-delays.md): `lower` takes a sum of delays, or a chain of named steps, as readily as a single delay.
+- [An outbreak model from a tree of delays](tutorials/outbreak-model.md): The stages of a compartmental model can come from the delays of a case.
+- [Fitting under AD (Turing)](tutorials/fitting-ad-stable.md): A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters.
 
 ## Reference
 

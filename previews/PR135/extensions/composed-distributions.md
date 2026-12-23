@@ -40,7 +40,7 @@ LoweredDistributions.lower
 lower(d::Choose)
 ```
 
-Lower a selector switch to the block-diagonal continuous-time Markov chain that unions the alternative generators. Exactly one alternative is active, chosen externally by the selector, so the alternatives share no transitions.
+Lower a selector switch to the block-diagonal continuous-time Markov chain that unions the alternative generators. Exactly one alternative is active, chosen externally by the selector, so the alternatives share no transitions. The chain starts in the first alternative. To start in another, lower that alternative on its own.
 
 LoweredDistributions.lower
 
@@ -66,7 +66,7 @@ LoweredDistributions.lower
 lower(d::Parallel)
 ```
 
-Lower independent branches to the joint continuous-time Markov chain whose generator is the Kronecker sum of the branch generators over the product state space. The branches evolve independently, each reaching its own absorbing state.
+Lower independent branches to the joint continuous-time Markov chain whose generator is the Kronecker sum of the branch generators over the product state space. The branches evolve independently, each reaching its own absorbing state. The chain starts from the product of the branches' initial distributions.
 
 LoweredDistributions.lower
 
@@ -76,7 +76,7 @@ lower(d::Resolve, ::Type{CTMC})
 
 Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per outcome.
 
-The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in its absorbing state.
+The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in an absorbing state named `:noevent`, as a thinned delay does.
 
 LoweredDistributions.lower
 
@@ -85,6 +85,18 @@ lower(d::Resolve)
 ```
 
 Lower a fixed-probability one_of node to the hyper-phase-type that mixes the outcome lowerings, weighting each outcome's initial distribution by its branch probability.
+
+With a no-event branch the result is a `CTMC` with a `:noevent` state, as for a thinned delay.
+
+LoweredDistributions.lower
+
+```julia
+lower(d::Sequential, ::Type{CTMC})
+```
+
+Lower a chain of steps to a `CTMC` whose states are named after the steps.
+
+Phase `j` of step `name` is the state `name_j`, so the time to an event is the time to leave its step's phases. The last step keeps its own outcomes: a chain that ends in a race or a split ends in one absorbing state per outcome, named after it, as `lower(outcome, CTMC)` gives. A last step with one outcome ends in an absorbing state named after the step. A step that may not happen sends that share to a `:noevent` state.
 
 LoweredDistributions.lower
 

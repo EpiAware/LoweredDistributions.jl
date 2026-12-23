@@ -36,7 +36,7 @@ lower(Gamma(3.0, 1.5))
 ErlangChain(3 compartments)
 ```
 
-A delay with no exact chain, such as a LogNormal, still lowers to an `ErlangChain`, but by matching the first two moments rather than exactly.
+A delay with no exact chain, such as a LogNormal, still lowers to an `ErlangChain`. Its mean is exact, and its variance is as near as a whole number of stages allows.
 
 ```julia
 lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1
@@ -126,7 +126,8 @@ lowering_to_distribution(lower(Gamma(0.5, 1.0)))
 ```ansi
 PhaseTypeDist distribution
 Parameters:
-  pt         = PhaseType(2 phases)
+  α          = [0.7886751345948129, 0.21132486540518713]
+  S          = [-3.1547005383792515 0.0; 0.0 -0.8452994616207485]
   occurrence = 1.0
 ```
 
@@ -139,21 +140,21 @@ lowering_to_distribution(lower(LogNormal(0.0, 0.5)), LogNormal)
 ```ansi
 LogNormal distribution
 Parameters:
-  μ = 0.013428224342895118
-  σ = 0.47238072707743883
+  μ = 0.013428224342895104
+  σ = 0.4723807270774389
 ```
 
 That round trip is not the identity. The mean survives, but `lower` quantised `c²` onto the `1/k` grid on the way down, so the recovered variance sits on that grid too.
 
 ## Summary
 
-| Input                 | `c²`  | `lower` returns                                               | Exact or fitted |
-|:--------------------- |:----- |:------------------------------------------------------------- |:--------------- |
-| `Exponential`         | `= 1` | [`CTMC`](/lib/public#LoweredDistributions.CTMC)               | exact           |
-| integer-shape `Gamma` | `≤ 1` | [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain) | exact           |
-| other `c² ≤ 1` delays | `≤ 1` | [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain) | two moments     |
-| `c² > 1` delays       | `> 1` | [`PhaseType`](/lib/public#LoweredDistributions.PhaseType)     | two moments     |
+| Input                 | `c²`  | `lower` returns                                               | Exact or fitted            |
+|:--------------------- |:----- |:------------------------------------------------------------- |:-------------------------- |
+| `Exponential`         | `= 1` | [`CTMC`](/lib/public#LoweredDistributions.CTMC)               | exact                      |
+| integer-shape `Gamma` | `≤ 1` | [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain) | exact                      |
+| other `c² ≤ 1` delays | `≤ 1` | [`ErlangChain`](/lib/public#LoweredDistributions.ErlangChain) | mean, and nearest variance |
+| `c² > 1` delays       | `> 1` | [`PhaseType`](/lib/public#LoweredDistributions.PhaseType)     | mean and variance          |
 
 `lower(dist, PhaseType)` returns the canonical `(α, S)` for any of these. [`Coxian`](/lib/public#LoweredDistributions.Coxian) is reachable by conversion, not from `lower`.
 
-See the [lowering tutorial](/tutorials/lowering-backends#lowering-backends) for how faithfully each fit reproduces the density it came from, and for the backends that consume the canonical form.
+See the [lowering tutorial](/tutorials/lowering-backends#lowering-backends) for the backends that use a lowering.

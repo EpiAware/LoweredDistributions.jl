@@ -1,19 +1,15 @@
 # LoweredDistributions
 
-_A distribution-lowering hub: `lower` maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation._
+Turn a delay distribution into compartments for an ODE or stochastic model.
 
 ## Why LoweredDistributions?
-- A delay distribution and a compartmental model are two views of the same thing, and `lower` gives you the compartmental view without hand-deriving the generator.
+- Use a delay estimated from data in a compartmental model without working out the compartments by hand.
 
-- Exact phase-type matches are used where they exist (Erlang chains, two-state continuous-time Markov chains, Coxian and general phase-type), with moment-matching as a documented fallback.
+- Get exact compartments where they exist, and otherwise an approximation with the same mean.
 
-- Every lowering converges on one canonical `PhaseType(α, S)` shape, so a new backend only has to consume that single interface.
+- Turn a whole chain of delays, or a sum of delays, into compartments at once.
 
-- Four backend extensions (Catalyst, SciMLBase, JumpProcesses, AlgebraicPetri) share the same lowering, so switching backend does not mean re-deriving the dynamical system.
-
-- A composed chain (ComposedDistributions.jl) or a convolved series (ConvolvedDistributions.jl) lowers as a whole, so a multi-step delay collapses to one dynamical system.
-
-- Lowering is exact where the maths allows it and explicit about the rest, so a shape with no meaningful lowering raises a clear error.
+- Use the result as an ODE model, a reaction network, a Petri net or a stochastic simulation.
 
 See the [lowering tutorial](/tutorials/lowering-backends#lowering-backends) for the full hierarchy, the fitting criterion, and a worked example across all four backends.
 
@@ -58,18 +54,18 @@ ErlangChain(3 compartments)
 
 Some leaves have no single lowering and are refused with an `ArgumentError`. These include `Truncated` distributions and the deferred leaves `uncertain` and `varying` from ComposedDistributions.jl.
 
-The [tutorial](/tutorials/lowering-backends#lowering-backends) takes one delay through all four backends and checks each against the distribution it came from. See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
+The [tutorial](/tutorials/lowering-backends#lowering-backends) says what each of the four backends is for. See the [documentation](https://lowereddistributions.epiaware.org/dev/) for the tutorials and the API reference.
 
 ## Related packages
-- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) composes distributions into event-tree chains. Loaded alongside this package, it lets `lower` take a whole `Sequential`, `Resolve`, `Compete`, `Parallel` or `Choose` chain and return one dynamical system.
+- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/): when you want to join the delays between events, such as symptom onset, admission and death, into one model.
 
-- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) sums independent delays. A lowering extension here lowers a convolved series as a whole.
+- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/stable/): when you want the total of several delays, or the difference between two, without the steps in between.
 
-- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) wraps a distribution with one behaviour change at a time. The modifiers that carry dynamics lower: an `affine` rescale, a hazard `modify` (a piecewise one to a `PiecewiseCTMC`) on an `Exponential`, and `thin`. The observation-only ones (a shift, a `weight`, a forward transform) are refused rather than silently approximated.
+- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/stable/): when event times are only known to the day or to a range.
 
-- [CensoredDistributions.jl](https://censoreddistributions.epiaware.org/stable/) adds primary-event and interval censoring on top of a delay distribution, upstream of any lowering.
+- [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/): when you want to rescale, shift or weight a delay, or change its hazard.
 
-- [DistributionsInference.jl](https://github.com/EpiAware/DistributionsInference.jl) is the emerging home for probabilistic-programming integrations across the EpiAware distribution packages.
+- [DistributionsInference.jl](https://distributionsinference.epiaware.org/stable/): when you want to estimate the parameters of a model from data.
 
 ## Where to learn more
 - Run code with the [tutorials](/tutorials/index#getting-started).

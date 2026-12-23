@@ -14,9 +14,9 @@ Two branches populate the hierarchy:
     canonical `PhaseType(α, S)` view;
   - the memoryless generator, [`CTMC`](@ref), built with [`ctmc`](@ref).
 
-[`lower`](@ref) dispatches a `Distribution` to one of these, matching the first
-two moments ([`ErlangChain`](@ref) for `c² ≤ 1`, [`PhaseType`](@ref) for
-`c² > 1`) for anything without an exact lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
+[`lower`](@ref) dispatches a `Distribution` to one of these. One without an
+exact lowering is fitted by its mean and variance ([`ErlangChain`](@ref) for
+`c² ≤ 1`, [`PhaseType`](@ref) for `c² > 1`). Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
 into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 [`linear_chain_reactions`](@ref), or a full `ReactionSystem` via
 [`reaction_system`](@ref)), SciMLBase.jl (the linear forward-Kolmogorov
@@ -68,6 +68,9 @@ so the transition-probability matrix is `P(t) = exp(Q t)` in closed form (see
 
 The chain starts in the first state unless `init` gives an initial
 distribution over the states.
+
+The rates that are parameters are those above zero.
+`transitions` lists them instead when some of them may be zero.
 
 Build it with [`ctmc`](@ref).
 
@@ -196,6 +199,18 @@ absorbing state).
     type generalises; both convert here via `PhaseType(::Coxian)` /
     `PhaseType(::ErlangChain)`.
   - [`lower`](@ref): the adaptive dispatch that returns this for `c² > 1`.
+
+    PhaseType(m::CTMC)
+
+Read a [`CTMC`](@ref) with one absorbing state as a [`PhaseType`](@ref): the law
+of the time until the chain is absorbed.
+
+The absorbing state is the one whose generator row is all zero.
+The other states are the phases, `S` is the generator restricted to them, and
+`α` is the chain's initial distribution over them.
+
+A chain with no absorbing state, or with more than one, throws an
+`ArgumentError`.
 
 ## `PhaseTypeDist`
 
@@ -434,7 +449,7 @@ The distribution of the total number infected in a household of `n` people that 
 
 The within-household epidemic is a Markov chain on `(susceptible, infectious)` counts.
 Each susceptible is infected by each infectious person at rate `β`, and each infectious person recovers at rate `1 / mean(infectious_period)`.
-The chain is built with [`ctmc`](@ref) and the probability of each final size is read off the absorbing states with [`absorption_probability`](@ref).
+The probability of each final size is summed over the order of infections and recoveries.
 
 Returns a `DiscreteNonParametric` on `1:n`: the index case counts, so the support starts at one.
 
@@ -459,7 +474,7 @@ julia> pdf(fs, 1)
 
 # See also
 
-  - [`ctmc`](@ref) and [`absorption_probability`](@ref): the chain and the read-out this is built from.
+  - [`ctmc`](@ref) and [`absorption_probability`](@ref): the same epidemic as a chain, for a question this does not answer.
 
 ## `initial_distribution`
 
@@ -556,32 +571,37 @@ sum(sol.u[end])
 
 ## `linear_chain_reactions`
 
-    linear_chain_reactions(chain::AbstractChainTrick, from, to; prefix = :stage)
-    linear_chain_reactions(dist, from, to; kwargs...)
+    linear_chain_reactions(delay, from, to; prefix = :stage)
+    linear_chain_reactions(delay, to; prefix = :stage)
 
-Build the Catalyst reactions threading `from`, through one species per phase of
-`chain` (or `lower(dist)`), to `to`.
+Build the Catalyst species and reactions that move individuals from `from` to
+`to` after a time that follows `delay`.
 
-Only defined when Catalyst.jl is loaded (`using Catalyst`); the methods live in
-the `LoweredDistributionsCatalystExt` package extension.
+`from` is the first stage of the delay.
+An individual that enters `from` reaches `to` after a time drawn from the
+lowered delay, with one new species for each further stage.
 
-The `Distribution` form needs `lower(dist) isa AbstractChainTrick`; a
-distribution lowering to a bare [`CTMC`](@ref) (e.g. `lower(::Exponential)`,
-the degenerate two-state form) is not a `from -> to` compartment pipe and is
-out of scope for this bridge — pass `ErlangChain(dist)` explicitly, or lower it
-via [`lower`](@ref) / [`compartment_stages`](@ref) directly, for the
-Exponential/Erlang case.
+A delay more variable than an exponential starts in either of two stages.
+It is rebuilt as an equivalent chain that starts in one.
+Any other delay that starts in several stages throws an `ArgumentError`; use the
+form without `from`, which returns every stage as a new species, and split
+arrivals between them with [`initial_distribution`](@ref).
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Arguments
 
-  - `chain`: the [`AbstractChainTrick`](@ref) to build reactions for, or a
-    `Distribution` that lowers to one.
-  - `from`, `to`: the upstream and downstream Catalyst species.
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: the Catalyst species before and after the delay.
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` prefixing the generated sub-compartment species names
-    (default `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species (default
+    `:stage`).
+
+# Returns
+
+A named tuple of `species`, the stages with `from` first, and `reactions`.
 
 # Examples
 
@@ -590,20 +610,21 @@ using LoweredDistributions, Distributions, Catalyst
 using LoweredDistributions: linear_chain_reactions
 
 t = Catalyst.default_t()
-@species From(t) To(t)
-built = linear_chain_reactions(Gamma(3.0, 1.5), From, To; prefix = :I)
-length(built.species)
+@species I(t) R(t)
+built = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
+string.(built.species)
 
 # output
 
-3
+3-element Vector{String}:
+ "I(t)"
+ "I2(t)"
+ "I3(t)"
 ```
 
 # See also
 
-  - [`reaction_system`](@ref): wraps this into a full `ReactionSystem`.
-  - [`lower`](@ref), [`AbstractChainTrick`](@ref): produce the `chain` this
-    reads.
+  - [`reaction_system`](@ref): the same reactions as a `ReactionSystem`.
 
 ## `lower`
 
@@ -619,10 +640,17 @@ representation (an [`AbstractLowering`](@ref)).
   - `Gamma` (including integer-shape Erlang) lowers to an [`ErlangChain`](@ref)
     when `c² = var / mean² ≤ 1` (always true for `shape ≥ 1`), and to a
     two-phase hyperexponential [`PhaseType`](@ref) otherwise.
-  - Any other `Distribution` lowers by matching its first two moments: an
+  - Any other `Distribution` lowers by its mean and variance: an
     [`ErlangChain`](@ref) for `c² ≤ 1`, a hyperexponential [`PhaseType`](@ref)
-    for `c² > 1`. Only the mean and the variance are matched; every other
-    feature of the law (its skewness, its tail, its family) is dropped.
+    for `c² > 1`. Every other feature of the law (its skewness, its tail, its
+    family) is dropped.
+
+An `ErlangChain` has a whole number of stages, so it is exact only for a
+`Gamma` with an integer shape.
+For any other delay with `c² ≤ 1` its mean is exact and its variance is as near
+as rounding `1 / c²` to a whole number of stages allows.
+The variance is furthest off for a delay with few stages: `Gamma(1.4999, 1.0)`
+lowers to one stage, with a variance half as large again.
 
 Which representation comes back therefore depends on `dist`'s value, not only
 on its type, so this method's return type is a `Union`. When the structural
@@ -721,10 +749,13 @@ method recomputes it from the moments (`k / mean(dist)`), which can differ in
 the last unit in the last place. The structure — phase count, chain shape,
 matched mean — is the same.
 
+A composed tree or a sum of delays keeps the exact phase type of its parts
+instead of being fitted as one delay, unless `phases` is set.
+
 What the canonical form does cost is memory. It holds an explicit `k × k`
 sub-generator, where the `c² ≤ 1` fit needs `k = round(1 / c²)` phases, so a
 tight (near-deterministic) delay asks for a very large dense matrix:
-`Normal(5, 0.001)` has `c² = 4e-8`, hence 25 million phases. An
+`Gamma(2.5e7, 2e-7)` has `c² = 4e-8`, hence 25 million phases. An
 [`ErlangChain`](@ref) stores the same chain as a phase *count* and does not
 grow with `k` at all. `max_phases` caps the fit so that case raises an
 actionable error rather than exhausting memory; raise it if a long chain is
@@ -811,6 +842,7 @@ two moments. This is the only way back to the family a delay started as:
 [`lower`](@ref) keeps a delay's mean and squared coefficient of variation and
 nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
 the same chain and the family cannot be read back from it.
+A lowering whose event may not happen has no such projection, and is an error.
 
 !!! note "The round trip is not the identity"
     `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
@@ -1061,28 +1093,25 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
 
 ## `reaction_system`
 
-    reaction_system(chain::AbstractChainTrick, from, to; prefix = :stage, name = :lowered)
-    reaction_system(dist, from, to; kwargs...)
+    reaction_system(delay, from, to; prefix = :stage, name = :lowered)
 
-Build a Catalyst `ReactionSystem` for `chain` (or `lower(dist)`) between the
-`from` and `to` species — [`linear_chain_reactions`](@ref) wrapped into a
-complete model, ready for the Catalyst/ModelingToolkit ODE, SDE, or jump
-conversion.
+Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
+after a time that follows `delay`.
 
-Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in
-the `LoweredDistributionsCatalystExt` package extension.
+It holds the reactions of [`linear_chain_reactions`](@ref), which describes how
+`from` is used.
+
+Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Arguments
 
-  - `chain`: the [`AbstractChainTrick`](@ref) to build the system for, or a
-    `Distribution` that lowers to one (see [`linear_chain_reactions`](@ref) for
-    the scope of that form).
-  - `from`, `to`: the upstream and downstream Catalyst species.
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: the Catalyst species before and after the delay.
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` prefixing the generated sub-compartment species names
-    (default `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species (default
+    `:stage`).
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples
@@ -1092,19 +1121,19 @@ using LoweredDistributions, Distributions, Catalyst
 using LoweredDistributions: reaction_system
 
 t = Catalyst.default_t()
-@species From(t) To(t)
-rs = reaction_system(Gamma(3.0, 1.5), From, To; name = :chain)
+@species I(t) R(t)
+rs = reaction_system(Gamma(3.0, 1.5), I, R; name = :chain)
 length(Catalyst.reactions(rs))
 
 # output
 
-4
+3
 ```
 
 # See also
 
-  - [`linear_chain_reactions`](@ref): the lower-level species/reaction builder
-    this wraps.
+  - [`linear_chain_reactions`](@ref): the species and reactions on their own, to
+    add to a larger model.
 
 ## `state_index`
 
