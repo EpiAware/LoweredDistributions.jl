@@ -55,6 +55,9 @@ using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
 # (a leaf through LoweredDistributions, a nested composer through the methods
 # below) and then read as one.
 _canonical(x) = _phasetype(lower(x))
+function _canonical(d::Sequential)
+    return _fold(_convolve_two, map(_canonical, d.components)...)
+end
 
 _phasetype(p::PhaseType) = p
 _phasetype(c::AbstractChainTrick) = PhaseType(c)
@@ -146,7 +149,7 @@ function lower(
         ::Type{PhaseType}; phases::Union{Nothing, Int} = nothing, kwargs...
     )
     _refuse_deferred(d)
-    phases === nothing && return PhaseType(lower(d))
+    phases === nothing && return _canonical(d)
     return invoke(
         lower, Tuple{Any, Type{PhaseType}}, d, PhaseType; phases, kwargs...
     )
@@ -175,15 +178,16 @@ lowerings. Phase `i`'s exit feeds the start of phase `i + 1`, so the absorbing
 time is the sum of the step delays.
 """
 function lower(d::Sequential)
-    pt, occurrence = _sequence_part(first(d.components))
-    for c in Base.tail(d.components)
-        next, p = _sequence_part(c)
-        pt = _convolve_two(pt, next)
-        occurrence = _both(occurrence, p)
-    end
+    parts = map(_sequence_part, d.components)
+    pt = _fold(_convolve_two, map(first, parts)...)
+    occurrence = _fold(_both, map(last, parts)...)
     occurrence === nothing && return pt
     return _thinned(_as_ctmc(pt), occurrence)
 end
+
+# A fold over a tuple whose entries differ in type, by recursion so it infers.
+_fold(f, x) = x
+_fold(f, x, y, rest...) = _fold(f, f(x, y), rest...)
 
 # The same chain as a `CTMC`: with an absorbing state for the event, and a
 # `:noevent` sink when a step is thinned.
