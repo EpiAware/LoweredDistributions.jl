@@ -166,7 +166,7 @@ function _piecewise_step(S, v, m, Δ)
     return E[1:n, 1:n], E[1:n, n + 1]
 end
 
-# `α' P(τ)` and `∫_0^τ α' P(u) v du`, the two parts of the cdf and the normaliser.
+# `α' P(τ)` and `∫_0^τ α' P(u) v du`, for the cdf and the normaliser.
 function _piecewise_scan(α, S, v, breaks, multipliers, τ)
     isnan(τ) && throw(DomainError(τ, "the time must be a number"))
     a = α

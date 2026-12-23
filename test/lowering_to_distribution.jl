@@ -373,7 +373,7 @@ end
     @test certain isa Matrix{Float64}
 end
 
-@testitem "a delay that may not happen does not project onto a named family" begin
+@testitem "a delay that may not happen has no named family" begin
     using LoweredDistributions, Distributions
     using LoweredDistributions: ctmc, lowering_to_distribution
 

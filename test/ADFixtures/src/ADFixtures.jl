@@ -424,7 +424,7 @@ function _final_size(θ)
     return logpdf(final_size(4, exp(θ[1]), Exponential(exp(θ[2]))), 3)
 end
 
-# A fitted phase type and a chain of equal stages, each read back as a LogNormal.
+# A fitted phase type and a chain of equal stages, each read as a LogNormal.
 function _projection(θ)
     delay = LogNormal(θ[1], exp(θ[2]))
     dispersed = lowering_to_distribution(lower(delay, PhaseType), LogNormal)
