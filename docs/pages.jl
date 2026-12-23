@@ -39,6 +39,7 @@ pages = [
             "JumpProcesses: stochastic simulation" => "tutorials/backend-jump.md",
             "AlgebraicPetri: Petri nets" => "tutorials/backend-petri.md",
             "Composing delays" => "tutorials/composing-delays.md",
+            "An outbreak model from a tree of delays" => "tutorials/outbreak-model.md",
         ],
         "Fitting under AD (Turing)" => "tutorials/fitting-ad-stable.md",
     ],
