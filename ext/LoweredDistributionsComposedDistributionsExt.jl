@@ -227,12 +227,11 @@ end
 _named_chain(c::Shared, name::Symbol) = _named_chain(c.dist, name)
 function _named_chain(c, name::Symbol)
     m = _as_ctmc(lower(c))
-    phase = 0
-    states = map(m.states) do s
-        s === :noevent && return s
-        s === :absorbed && return name
-        phase += 1
-        return Symbol(name, :_, phase)
+    phase(s) = s !== :noevent && s !== :absorbed
+    states = ntuple(length(m.states)) do i
+        s = m.states[i]
+        phase(s) || return s === :absorbed ? name : s
+        return Symbol(name, :_, count(phase, m.states[1:i]))
     end
     return CTMC(states, m.Q, _start(m))
 end
@@ -246,11 +245,12 @@ function _then(parts, names, final::CTMC)
     sizes = map(p -> length(p.α), pts)
     offsets = (0, cumsum(collect(sizes))[1:(end - 1)]...)
     k = sum(sizes)
-    sink = state_index(final, :noevent)
+    # The index of `final`'s `:noevent` state, or zero when it has none.
+    sink = something(state_index(final, :noevent), 0)
     entry, final_occurs = _entry(final, sink)
     occurs = prod(p -> something(p[2], 1), parts) * final_occurs
-    thinned = sink !== nothing || any(p -> !isnothing(p[2]), parts)
-    needs_sink = sink === nothing && thinned
+    thinned = sink > 0 || any(p -> !isnothing(p[2]), parts)
+    needs_sink = sink == 0 && thinned
     n = k + length(final.states) + needs_sink
     T = promote_type(
         Float64, map(p -> eltype(p.S), pts)..., map(p -> eltype(p.α), pts)...,
@@ -261,16 +261,16 @@ function _then(parts, names, final::CTMC)
     for (j, pt) in enumerate(pts)
         block = offsets[j] .+ eachindex(pt.α)
         Q[block, block] .= pt.S
-        next_α = j < length(pts) ? pts[j + 1].α : entry
-        next = j < length(pts) ? offsets[j + 1] : k
-        for (a, r) in zip(block, _exits(pt.S)), (b, w) in pairs(next_α)
-            Q[a, next + b] += r * w
+        if j < length(pts)
+            _join!(Q, block, _exits(pt.S), offsets[j + 1], pts[j + 1].α)
+        else
+            _join!(Q, block, _exits(pt.S), k, entry)
         end
     end
     tail = k .+ eachindex(final.states)
     Q[tail, tail] .= final.Q
     init[eachindex(first(pts).α)] .= occurs .* first(pts).α
-    thinned && (init[sink === nothing ? n : k + sink] += 1 - occurs)
+    thinned && (init[sink == 0 ? n : k + sink] += 1 - occurs)
     states = (
         map(names, pts) do name, pt
             ntuple(length(pt.α)) do i
@@ -285,12 +285,21 @@ function _then(parts, names, final::CTMC)
     return CTMC(all_states, Q, init)
 end
 
+# The exits of `block` into the states after `offset`, entered with weights
+# `α`.
+function _join!(Q, block, exits, offset, α)
+    for (a, r) in zip(block, exits), (b, w) in pairs(α)
+        Q[a, offset + b] += r * w
+    end
+    return Q
+end
+
 # Where a chain enters `final`, given that its own event happens, and the
-# probability that it does: the share starting in `:noevent` is set apart.
-_entry(final::CTMC, ::Nothing) = _start(final), 1
+# probability that it does: the share starting in `:noevent` (state `sink`,
+# or none when `sink` is zero) is set apart.
 function _entry(final::CTMC, sink::Int)
     start = _start(final)
-    occurs = 1 - start[sink]
+    occurs = sink == 0 ? one(eltype(start)) : 1 - start[sink]
     return [i == sink ? zero(x) : x / occurs for (i, x) in pairs(start)],
         occurs
 end
