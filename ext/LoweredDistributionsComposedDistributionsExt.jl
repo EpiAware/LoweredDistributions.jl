@@ -242,57 +242,65 @@ end
 # share in which one does not starts in `:noevent`, added if `final` has none.
 function _then(parts, names, final::CTMC)
     pts = map(first, parts)
-    sizes = map(p -> length(p.α), pts)
-    offsets = (0, cumsum(collect(sizes))[1:(end - 1)]...)
-    k = sum(sizes)
+    # The steps before the last run back to back: one phase type, whose
+    # phases keep the steps' order.
+    pt = _fold(_convolve_two, pts...)
+    k = length(pt.α)
     # The index of `final`'s `:noevent` state, or zero when it has none.
     sink = something(state_index(final, :noevent), 0)
     entry, final_occurs = _entry(final, sink)
     occurs = prod(p -> something(p[2], 1), parts) * final_occurs
     thinned = sink > 0 || any(p -> !isnothing(p[2]), parts)
     needs_sink = sink == 0 && thinned
-    n = k + length(final.states) + needs_sink
+    m = length(final.states)
+    n = k + m + needs_sink
+    noevent = sink == 0 ? n : k + sink
+    exits = _exits(pt.S)
     T = promote_type(
-        Float64, map(p -> eltype(p.S), pts)..., map(p -> eltype(p.α), pts)...,
-        typeof(occurs), eltype(final.Q), eltype(entry)
+        Float64, eltype(pt.S), eltype(pt.α), typeof(occurs), eltype(final.Q),
+        eltype(entry)
     )
-    Q = zeros(T, n, n)
-    init = zeros(T, n)
-    for (j, pt) in enumerate(pts)
-        block = offsets[j] .+ eachindex(pt.α)
-        Q[block, block] .= pt.S
-        if j < length(pts)
-            _join!(Q, block, _exits(pt.S), offsets[j + 1], pts[j + 1].α)
+    # Each array at its final size, element by element, as the block helpers
+    # below are, so that every AD backend takes it.
+    Q = T[
+        if i <= k && j <= k
+            pt.S[i, j]
+        elseif i <= k
+            j <= k + m ? exits[i] * entry[j - k] : zero(T)
+        elseif i <= k + m && k < j <= k + m
+            final.Q[i - k, j - k]
         else
-            _join!(Q, block, _exits(pt.S), k, entry)
+            zero(T)
         end
+            for i in 1:n, j in 1:n
+    ]
+    init = T[
+        (i <= k ? occurs * pt.α[i] : zero(T)) +
+            (thinned && i == noevent ? 1 - occurs : zero(T))
+            for i in 1:n
+    ]
+    sizes = map(p -> length(p.α), pts)
+    all_states = ntuple(n) do i
+        i > k + m && return :noevent
+        i > k && return final.states[i - k]
+        return _phase_name(names, sizes, i, final.states)
     end
-    tail = k .+ eachindex(final.states)
-    Q[tail, tail] .= final.Q
-    init[eachindex(first(pts).α)] .= occurs .* first(pts).α
-    thinned && (init[sink == 0 ? n : k + sink] += 1 - occurs)
-    states = (
-        map(names, pts) do name, pt
-            ntuple(length(pt.α)) do i
-                _free_name(Symbol(name, :_, i), final.states)
-            end
-        end...,
-    )
-    all_states = (
-        Iterators.flatten(states)..., final.states...,
-        (needs_sink ? (:noevent,) : ())...,
-    )
     return CTMC(all_states, Q, init)
 end
 
-# The exits of `block` into the states after `offset`, entered with weights
-# `α`.
-function _join!(Q, block, exits, offset, α)
-    for (a, r) in zip(block, exits), (b, w) in pairs(α)
-        Q[a, offset + b] += r * w
+# The name of phase `i` of the steps run back to back: phase `j` of step
+# `name` is `name_j`, kept apart from the names in `taken`.
+function _phase_name(names, sizes, i, taken)
+    for (name, size) in zip(names, sizes)
+        i <= size && return _unused(Symbol(name, :_, i), taken)
+        i -= size
     end
-    return Q
+    throw(BoundsError(sizes, i))
 end
+
+# `name`, or `name_` when a state of `final` already has it. One check, not
+# `_free_name`'s loop, which Enzyme's reverse mode cannot compile here.
+_unused(name::Symbol, taken) = name in taken ? Symbol(name, :_) : name
 
 # Where a chain enters `final`, given that its own event happens, and the
 # probability that it does: the share starting in `:noevent` (state `sink`,
