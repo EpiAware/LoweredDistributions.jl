@@ -22,8 +22,8 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, cf, logccdf, logpdf, mean, mgf,
-    quantile, var
+using Distributions: Gamma, Exponential, LogNormal, cdf, cf, logccdf, logpdf,
+    mean, mgf, quantile, var
 using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
     choose
 using SciMLBase: solve
@@ -37,6 +37,7 @@ using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: PiecewiseCTMC, final_size, ode_problem
+using LoweredDistributions: ChainStage, lowering_to_distribution
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
@@ -74,6 +75,7 @@ const PHASE_TYPE_DIST_CDF_SHORT =
 const LONG_RUN_ABSORPTION =
     "absorption_probability with no horizon, rates and start fitted"
 const FINAL_SIZE = "final_size with both rates fitted"
+const PROJECTION = "lowering_to_distribution onto a named family"
 const PIECEWISE_BREAK = "PiecewiseCTMC with a fitted break"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
@@ -420,6 +422,16 @@ end
 
 function _final_size(θ)
     return logpdf(final_size(4, exp(θ[1]), Exponential(exp(θ[2]))), 3)
+end
+
+# A fitted phase type and a chain of equal stages, each read back as a LogNormal.
+function _projection(θ)
+    delay = LogNormal(θ[1], exp(θ[2]))
+    dispersed = lowering_to_distribution(lower(delay, PhaseType), LogNormal)
+    stages = lowering_to_distribution(
+        ErlangChain([ChainStage(:a, exp(θ[1]), 3)]), LogNormal
+    )
+    return logpdf(dispersed, 2.0) + logpdf(stages, 2.0)
 end
 
 function _piecewise_break(θ)
@@ -779,6 +791,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 [-0.4, -1.6, -1.2, 0.6],
             ),
             (FINAL_SIZE, _final_size, [-0.9, 0.7]),
+            (PROJECTION, _projection, [0.1, 0.3]),
             (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
         )
         push!(

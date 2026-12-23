@@ -141,6 +141,7 @@ two moments. This is the only way back to the family a delay started as:
 [`lower`](@ref) keeps a delay's mean and squared coefficient of variation and
 nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
 the same chain and the family cannot be read back from it.
+A lowering whose event may not happen has no such projection, and is an error.
 
 !!! note "The round trip is not the identity"
     `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
@@ -215,8 +216,30 @@ end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where
     {F <: Distribution}
+    return _from_moments(F, _delay_moments(l)...)
+end
+
+# The mean and variance of a lowering's law. They are read without
+# `lowering_to_distribution(l)`, whose type depends on the values of `l`: Enzyme
+# cannot differentiate through that.
+function _delay_moments(l::AbstractLowering)
     d = lowering_to_distribution(l)
-    return _from_moments(F, mean(d), var(d))
+    return mean(d), var(d)
+end
+_delay_moments(p::PhaseType) = _stage_moments(_certain(p))
+_delay_moments(l::AbstractChainTrick) = _delay_moments(PhaseType(l))
+function _delay_moments(e::ErlangChain)
+    return sum(s -> s.stages / s.rate, e.stages),
+        sum(s -> s.stages / s.rate^2, e.stages)
+end
+function _delay_moments(m::CTMC)
+    state_index(m, :noevent) === nothing || throw(
+        ArgumentError(
+            "the event may not happen, which a named family cannot say; use " *
+                "`lowering_to_distribution(l)`"
+        )
+    )
+    return _delay_moments(PhaseType(m))
 end
 
 @doc """
