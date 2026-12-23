@@ -22,8 +22,8 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, cdf, cf, logccdf, logpdf, mean, mgf, quantile,
-    var
+using Distributions: Gamma, Exponential, cdf, cf, logccdf, logpdf, mean, mgf,
+    quantile, var
 using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
     choose
 using SciMLBase: solve
