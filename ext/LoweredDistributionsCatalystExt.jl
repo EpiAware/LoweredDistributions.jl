@@ -5,7 +5,7 @@ module LoweredDistributionsCatalystExt
 import LoweredDistributions: linear_chain_reactions, reaction_system,
     next_generation_matrices
 using LoweredDistributions: AbstractChainTrick, CTMC, PhaseType, PiecewiseCTMC,
-    lower
+    _transient_states, lower
 using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
 
 const _Stages = Union{AbstractChainTrick, CTMC}
@@ -14,28 +14,56 @@ function linear_chain_reactions(dist, args...; kwargs...)
     return linear_chain_reactions(lower(dist), args...; kwargs...)
 end
 
-function linear_chain_reactions(chain::_Stages, to; prefix::Symbol = :stage)
+function linear_chain_reactions(
+        chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing
+    )
     pt = PhaseType(chain)
-    stages = [_stage(prefix, j) for j in eachindex(pt.α)]
+    stages = map(_species, _stage_names(chain, pt, prefix))
+    _check_new(stages, (to,))
     return (species = stages, reactions = _stage_reactions(pt, stages, to))
 end
 
 function linear_chain_reactions(
-        chain::_Stages, from, to; prefix::Symbol = :stage
+        chain::_Stages, from, to; prefix::Union{Symbol, Nothing} = nothing
     )
-    pt = _single_start(PhaseType(chain))
+    law = PhaseType(chain)
+    pt = _single_start(law)
     first_stage = findfirst(>(0), pt.α)
-    stages = map(eachindex(pt.α)) do j
-        j == first_stage ? from : _stage(prefix, j)
-    end
-    reactions = _stage_reactions(pt, stages, to)
+    # A chain rebuilt to start in one stage no longer has the stages it named.
+    stages = map(_species, _stage_names(pt === law ? chain : pt, pt, prefix))
     others = deleteat!(copy(stages), first_stage)
+    _check_new(others, (from, to))
+    stages[first_stage] = from
+    reactions = _stage_reactions(pt, stages, to)
     return (species = [from; others], reactions = reactions)
 end
 
-function _stage(prefix::Symbol, j::Int)
+function _species(name::Symbol)
     t = default_t()
-    return only(@species $(Symbol(prefix, j))(t))
+    return only(@species $name(t))
+end
+# A `CTMC` names its own stages; those of another chain are numbered.
+_stage_names(chain, pt, ::Nothing) = _stage_names(chain, pt, :stage)
+function _stage_names(chain, pt, prefix::Symbol)
+    return [Symbol(prefix, j) for j in eachindex(pt.α)]
+end
+function _stage_names(chain::CTMC, pt, ::Nothing)
+    return [Symbol(chain.states[j]) for j in _transient_states(chain)]
+end
+_stage_names(chain::CTMC, pt, prefix::Symbol) =
+    _stage_names(pt, pt, prefix)
+
+# Two stages with one name would be one species, and the delay would be wrong.
+function _check_new(stages, given)
+    for x in stages, g in given
+        isequal(x, g) && throw(
+            ArgumentError(
+                "a stage of this delay has the name of the species $g; give " *
+                    "`prefix` to number the stages instead"
+            )
+        )
+    end
+    return nothing
 end
 
 # The moves between stages, and out of each stage to `to`.
@@ -79,7 +107,7 @@ end
 # A piecewise hazard on an exponential base is one reaction whose rate is the
 # base rate times the multiplier in force at `t`.
 function linear_chain_reactions(
-        m::PiecewiseCTMC, from, to; prefix::Symbol = :stage
+        m::PiecewiseCTMC, from, to; prefix::Union{Symbol, Nothing} = nothing
     )
     length(m.chain.states) == 2 || throw(
         ArgumentError(
@@ -98,7 +126,8 @@ function linear_chain_reactions(
 end
 
 function reaction_system(
-        dist, from, to; prefix::Symbol = :stage, name::Symbol = :lowered
+        dist, from, to; prefix::Union{Symbol, Nothing} = nothing,
+        name::Symbol = :lowered
     )
     built = linear_chain_reactions(dist, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
@@ -140,13 +169,17 @@ function _new_infection(rs::ReactionSystem, rows, r::Int)
 end
 
 function _evaluate(M, values)
-    substituted = Catalyst.Symbolics.substitute.(M, Ref(values))
+    # `fold` works out a rate in time to a number once the time is in.
+    substituted = Catalyst.Symbolics.substitute.(
+        M, Ref(values); fold = Val(true)
+    )
     out = Catalyst.Symbolics.value.(substituted)
     unresolved = unique(string.(filter(x -> !(x isa Real), out)))
     isempty(unresolved) || throw(
         ArgumentError(
-            "`values` must give a number for every parameter and every " *
-                "species that is not infected; got $unresolved"
+            "`values` must give a number for every parameter, every species " *
+                "that is not infected and, when a rate changes over time, " *
+                "the time `t`; got $unresolved"
         )
     )
     return Float64.(out)
