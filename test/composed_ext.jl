@@ -218,6 +218,14 @@ end
     @test ccdf(lowering_to_distribution(chain), 4.0) ≈
         1 - 0.4 * cdf(lowering_to_distribution(lower(total)), 4.0)
 
+    # An event with no chance leaves everything in `:noevent`.
+    no_chance = resolve(
+        :event => (Exponential(2.0), 0.0), :none => (NoEvent(), 1.0)
+    )
+    for m in (lower(no_chance), lower(no_chance, CTMC))
+        @test absorption_probability(m, :noevent) == 1
+    end
+
     # Two ways for nothing to happen share the state.
     two = resolve(
         :event => (Exponential(2.0), 0.4), :lost => (NoEvent(), 0.35),
