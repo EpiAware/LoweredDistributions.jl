@@ -228,7 +228,10 @@ function lower(d::Compete, ::Type{CTMC})
     rates = map(p -> _exits(p.S), parts)
     exits = [rates[c][idx[c]] for idx in joint, c in eachindex(parts)]
     states = (
-        [Symbol("p", join(idx, "_")) for idx in joint]...,
+        [
+            _free_name(Symbol("p", join(idx, "_")), component_names(d))
+                for idx in joint
+        ]...,
         component_names(d)...,
     )
     Q = _with_absorbing(pt.S, exits)
@@ -268,9 +271,14 @@ function lower(d::Resolve, ::Type{CTMC})
     phases = map(1:k) do r
         c = outcome(r)
         first_phase = c == 1 ? 0 : ends[c - 1]
-        return Symbol(names[c], "_", r - first_phase)
+        return _free_name(Symbol(names[c], "_", r - first_phase), names)
     end
     return CTMC((phases..., names...), _with_absorbing(S, exits), init)
+end
+
+# A phase name that no outcome has.
+function _free_name(name::Symbol, taken)
+    return name in taken ? _free_name(Symbol(name, "_"), taken) : name
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------

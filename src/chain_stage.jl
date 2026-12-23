@@ -24,6 +24,16 @@ struct ChainStage{T <: Real}
     rate::T
     "Number of Exponential sub-compartments ``k``."
     stages::Int
+
+    function ChainStage(name::Symbol, rate::T, stages::Integer) where {T <: Real}
+        rate > 0 || throw(
+            ArgumentError("the rate of a stage must be positive; got $rate")
+        )
+        stages >= 1 || throw(
+            ArgumentError("a delay needs at least one stage; got $stages")
+        )
+        return new{T}(name, rate, stages)
+    end
 end
 
 function Base.show(io::IO, s::ChainStage)

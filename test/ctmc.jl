@@ -247,3 +247,33 @@ end
     @test_throws ArgumentError final_size(0, 0.4, Exponential(2.0))
     @test_throws ArgumentError final_size(3, -0.1, Exponential(2.0))
 end
+
+@testitem "long-run absorption stays a probability" begin
+    using LoweredDistributions
+    using LoweredDistributions: absorption_probability, ctmc, with_parameters
+
+    # Rates fourteen orders apart, where solving with a difference gave 1.0008.
+    slow = ctmc(
+        :a => (:b => 1.0, :won => 1.0e-14), :b => (:a => 1.0, :lost => 3.0e-14)
+    )
+    won = absorption_probability(slow, :won; from = :b)
+    @test won ≈ 0.25 rtol = 1.0e-10
+    @test absorption_probability(slow, :lost; from = :b) ≈ 0.75 rtol = 1.0e-10
+    one_way = ctmc(:a => (:b => 1.0, :c => 1.0e-14), :b => (:c => 1.0))
+    @test absorption_probability(one_way, :c) == 1
+
+    # An infinite horizon is the long run.
+    @test absorption_probability(slow, :won, Inf) ==
+        absorption_probability(slow, :won)
+    @test_throws "never left" absorption_probability(
+        ctmc(:a => (:b => 1.0, :d => 1.0), :b => (:c => 1.0), :c => (:b => 1.0)),
+        :d
+    )
+end
+
+@testitem "a chain needs different state names" begin
+    using LoweredDistributions
+    using LoweredDistributions: CTMC
+
+    @test_throws "must be different" CTMC((:a, :a), [-1.0 1.0; 0.0 0.0], nothing)
+end

@@ -297,3 +297,15 @@ end
     @test lower(plain, CTMC) isa CTMC
     @test state_index(lower(plain, CTMC), :noevent) === nothing
 end
+
+@testitem "Composed extension: an outcome can be named like a phase" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+
+    split = resolve(:x => (Gamma(2.0, 1.5), 0.3), :x_1 => Exponential(3.0))
+    m = lower(split, CTMC)
+    @test allunique(m.states)
+    @test absorption_probability(m, :x_1) ≈ 0.7
+    race = compete(:p1_1 => Exponential(1.0), :other => Exponential(3.0))
+    @test absorption_probability(lower(race, CTMC), :p1_1) ≈ 0.75
+end

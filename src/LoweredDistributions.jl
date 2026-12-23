@@ -13,9 +13,9 @@ Two branches populate the hierarchy:
     canonical `PhaseType(α, S)` view;
   - the memoryless generator, [`CTMC`](@ref), built with [`ctmc`](@ref).
 
-[`lower`](@ref) dispatches a `Distribution` to one of these, matching the first
-two moments ([`ErlangChain`](@ref) for `c² ≤ 1`, [`PhaseType`](@ref) for
-`c² > 1`) for anything without an exact lowering. Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
+[`lower`](@ref) dispatches a `Distribution` to one of these. One without an
+exact lowering is fitted by its mean and variance ([`ErlangChain`](@ref) for
+`c² ≤ 1`, [`PhaseType`](@ref) for `c² > 1`). Four weak-dependency extensions turn any [`AbstractLowering`](@ref)
 into a backend object: Catalyst.jl (reaction-network `Reaction`s via
 [`linear_chain_reactions`](@ref), or a full `ReactionSystem` via
 [`reaction_system`](@ref)), SciMLBase.jl (the linear forward-Kolmogorov
@@ -49,7 +49,7 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS,
 using EpiAwareADTools: EpiAwareADTools, matrix_exp, matrix_exp_scaled,
     matrix_expm1, primal
 using PrecompileTools: @compile_workload, @setup_workload
-using LinearAlgebra: I, SingularException, mul!
+using LinearAlgebra: I, mul!
 using Random: AbstractRNG, randexp
 using Statistics: mean, var
 

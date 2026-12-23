@@ -35,3 +35,18 @@ end
         1.0, 0.5
     )
 end
+
+@testitem "a phase type that never finishes is refused" begin
+    using LoweredDistributions
+
+    @test_throws "never reach the end" PhaseType(
+        [1.0, 0.0], [-1.0 1.0; 1.0 -1.0]
+    )
+    # One phase that finishes does not help the two that never get to it.
+    @test_throws "phase 2" PhaseType(
+        [1.0, 0.0, 0.0], [-2.0 1.0 0.0; 0.0 -1.0 1.0; 0.0 1.0 -1.0]
+    )
+    # A way out through other phases is enough, however slow.
+    slow = PhaseType([1.0, 0.0], [-1.0 1.0; 1.0 -(1.0 + 1.0e-6)])
+    @test size(slow.S) == (2, 2)
+end

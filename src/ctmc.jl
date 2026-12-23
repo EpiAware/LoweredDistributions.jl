@@ -34,9 +34,11 @@ struct CTMC{
     "The initial distribution over the states, or `nothing` to start in the " *
         "first state."
     init::V
+    "The transitions `(from, to)`, row by row, whose rates are parameters."
+    transitions::Vector{Tuple{Int, Int}}
 
     function CTMC(
-            states::St, Q::M, init::V
+            states::St, Q::M, init::V, transitions = nothing
         ) where {
             St <: Tuple, M <: AbstractMatrix,
             V <: Union{Nothing, AbstractVector},
@@ -50,9 +52,14 @@ struct CTMC{
         )
         all(s -> s isa Symbol, states) ||
             throw(ArgumentError("every state name must be a Symbol"))
+        allunique(states) || throw(
+            ArgumentError("every state name must be different; got $states")
+        )
         _validate_generator(Q)
         _validate_init(init, n)
-        return new{St, M, V}(states, Q, init)
+        return new{St, M, V}(
+            states, Q, init, something(transitions, _nonzero_rates(Q))
+        )
     end
 end
 
@@ -366,6 +373,7 @@ function absorption_probability(
     )
     t >= 0 ||
         throw(ArgumentError("the time horizon must be non-negative; got $t"))
+    isinf(t) && return absorption_probability(m, outcome; from)
     j = _checked_outcome(m, outcome)
     return _weighted_start(m, from, transition_probability(m, t)[:, j])
 end
@@ -387,30 +395,60 @@ function _weighted_start(m::CTMC, from, p::AbstractVector)
 end
 
 # The long-run probability of absorption in state `j`, from every state.
+# Transient states are taken out one at a time, and the rates through each are
+# shared among those left (Grassmann, Taksar and Heyman). It only adds and
+# divides positive numbers, so the answer stays between zero and one however
+# far apart the rates are.
 function _long_run_absorption(m::CTMC, j::Int)
     absorbing = _absorbing_states(m)
-    T = eltype(m.Q)
-    p = [k == j ? one(T) : zero(T) for k in axes(m.Q, 1)]
     transient = [k for k in axes(m.Q, 1) if !(k in absorbing)]
-    isempty(transient) && return p
-    A = -m.Q[transient, transient]
-    b = m.Q[transient, j]
-    x = try
-        A \ b
-    catch e
-        e isa SingularException || rethrow()
-        throw(
-            ArgumentError(
-                "the long-run absorption probability needs absorption to be " *
-                    "certain " *
-                    "from every transient state; this chain has a closed " *
-                    "class that " *
-                    "never absorbs. Give a time horizon `t` instead."
-            )
-        )
+    T = eltype(m.Q)
+    n = length(transient)
+    # The rates between transient states, then to `j` and to any other outcome.
+    R = T[
+        c <= n ? m.Q[transient[r], transient[c]] :
+            c == n + 1 ? m.Q[transient[r], j] :
+            _rate_to_others(m.Q, transient[r], absorbing, j)
+            for r in 1:n, c in 1:(n + 2)
+    ]
+    leaving = Vector{T}(undef, n)
+    for k in n:-1:1
+        others = [1:(k - 1); n + 1; n + 2]
+        out = sum(c -> R[k, c], others)
+        out > 0 || _throw_never_absorbs(m.states[transient[k]])
+        leaving[k] = out
+        for r in 1:(k - 1), c in others
+            c == r || (R[r, c] += R[r, k] * R[k, c] / out)
+        end
     end
-    p[transient] .= x
-    return p
+    x = Vector{T}(undef, n)
+    for k in 1:n
+        total = R[k, n + 1]
+        for c in 1:(k - 1)
+            total += R[k, c] * x[c]
+        end
+        x[k] = total / leaving[k]
+    end
+    return T[
+        k == j ? one(T) : k in absorbing ? zero(T) :
+            x[searchsortedfirst(transient, k)] for k in axes(m.Q, 1)
+    ]
+end
+function _rate_to_others(Q, i::Int, absorbing, j::Int)
+    total = zero(eltype(Q))
+    for k in absorbing
+        k == j || (total += Q[i, k])
+    end
+    return total
+end
+@noinline function _throw_never_absorbs(state)
+    throw(
+        ArgumentError(
+            "the long-run absorption probability needs every state to reach " *
+                "an absorbing one, and `:$state` is in a set of states that " *
+                "is never left. Give a finite time horizon `t` instead."
+        )
+    )
 end
 
 function _checked_outcome(m::CTMC, outcome::Symbol)
