@@ -240,7 +240,7 @@ end
 # The integral of the density from `τ` on, for the stages `a` at `τ`: what is
 # left of the interval holding `τ`, the later finite intervals, then the last
 # interval's tail.
-function _piecewise_left(a, S, v, breaks, multipliers, τ)
+function _piecewise_left(a, S, v, breaks::AbstractVector, multipliers, τ)
     left = zero(eltype(a)) * zero(eltype(v))
     first_later = searchsortedlast(breaks, τ) + 1
     for j in first_later:length(breaks)
