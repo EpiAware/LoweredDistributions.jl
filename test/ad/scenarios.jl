@@ -143,3 +143,39 @@ end
 # setup=[ADHelpers] begin
 #     test_working_backend("ForwardDiff"; category = :latent)
 # end
+
+# A tape keeps the fit `lower` chose when it was recorded, so a replay that
+# needs another is an error, not the score of the first fit.
+@testitem "ReverseDiff compiled: a replay that needs another fit" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using LoweredDistributions, ForwardDiff, ReverseDiff
+    using LoweredDistributions: lowering_to_distribution
+    using LoweredDistributions.Distributions: Gamma, LogNormal, logpdf
+
+    score(l) = logpdf(lowering_to_distribution(l), 2.0)
+    fits = (
+        x -> score(lower(LogNormal(x[1], x[2]), PhaseType)),
+        x -> score(lower(LogNormal(x[1], x[2]))),
+        x -> score(lower(Gamma(inv(expm1(x[2]^2)), exp(x[1])))),
+    )
+    # Four stages in a row, or two side by side when the spread is wide.
+    cases = (
+        ([0.5, 0.5], [1.5, 0.48], [0.5, 0.52]),
+        ([0.5, 0.5], [0.1, 0.49], [0.5, 1.2]),
+        ([0.5, 1.2], [1.5, 0.9], [0.5, 0.5]),
+    )
+    for f in fits, (recorded, same, other) in cases
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        replayed = ReverseDiff.gradient!(zeros(2), tape, same)
+        @test replayed ≈ ForwardDiff.gradient(f, same) rtol = 1.0e-8
+        @test_throws "phases = k" ReverseDiff.gradient!(zeros(2), tape, other)
+    end
+    # A fixed number of stages can be replayed anywhere.
+    fixed(x) = score(lower(LogNormal(x[1], x[2]), PhaseType; phases = 3))
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(fixed, [0.5, 0.5]))
+    for x in ([0.5, 1.2], [1.5, 0.2])
+        @test ReverseDiff.gradient!(zeros(2), tape, x) ≈
+            ForwardDiff.gradient(fixed, x) rtol = 1.0e-8
+    end
+end

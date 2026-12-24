@@ -1,6 +1,7 @@
 module LoweredDistributionsReverseDiffExt
 
-import LoweredDistributions: _chosen_again, _dense, _quantile_root
+import LoweredDistributions: _chosen_again, _dense, _held_choice, _quantile_root
+using LoweredDistributions: _fit_stages
 using Distributions: Distributions
 using EpiAwareADTools: primal, primal_distribution
 using ReverseDiff: ReverseDiff, SpecialInstruction, TrackedReal
@@ -97,5 +98,43 @@ end
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end
+
+# A check that a replay needs the fit the tape was recorded with, which holds
+# as many stages as it had then. It passes nothing back.
+struct _SameFit
+    stages::Int
+end
+
+function _held_choice(scv::TrackedReal)
+    tape = ReverseDiff.tape(scv)
+    tape === ReverseDiff.NULL_TAPE && return scv
+    ReverseDiff.record!(
+        tape, SpecialInstruction, _SameFit(_fit_stages(primal(scv))), (scv,),
+        nothing
+    )
+    return scv
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::SpecialInstruction{_SameFit}
+    )
+    now = _fit_stages(_current(only(instruction.input)))
+    recorded = instruction.func.stages
+    now == recorded || throw(
+        ArgumentError(
+            "a compiled ReverseDiff tape keeps the stages `lower` chose when " *
+                "it was recorded, $(_described(recorded)), and this delay " *
+                "needs $(_described(now)). Fix the number with " *
+                "`lower(dist, PhaseType; phases = k)`, or use " *
+                "`AutoReverseDiff(compile = false)`"
+        )
+    )
+    return nothing
+end
+_described(stages) = stages == 0 ? "two side by side" : "$stages in a row"
+
+@noinline ReverseDiff.special_reverse_exec!(
+    ::SpecialInstruction{_SameFit}
+) = nothing
 
 end # module

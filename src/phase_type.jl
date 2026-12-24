@@ -17,8 +17,17 @@ function _two_moments(d, caller::String)
                 "mean = $m, var = $v for $(typeof(d))."
         )
     )
-    return m, v / m^2
+    return m, _held_choice(v / m^2)
 end
+
+# How many stages the fit to a squared coefficient of variation has: those of a
+# chain or, over one, none, for the fit with two rates side by side.
+_fit_stages(scv::Real) = scv <= 1 ? max(round(Int, inv(scv)), 1) : 0
+
+# `scv`, from which `lower` chooses a fit. A compiled ReverseDiff tape keeps the
+# fit it was recorded with, so for a tracked number the extension makes a replay
+# that needs another an error.
+_held_choice(scv::Real) = scv
 
 # The canonical PhaseType of an Erlang chain fitted to `(m, scv)`, built
 # directly as `(α, S)` rather than via `compartment_stages`/`ErlangChain`: the
@@ -61,8 +70,7 @@ function _erlang_phase_type(m::Real, scv::Real, max_phases::Int)
                 "rather than the matrix."
         )
     )
-    k = max(round(Int, phases), 1)
-    return _fixed_erlang_phase_type(m, k)
+    return _fixed_erlang_phase_type(m, _fit_stages(scv))
 end
 
 # A `k`-stage Erlang chain as a canonical `PhaseType(α, S)`, its rate matched to

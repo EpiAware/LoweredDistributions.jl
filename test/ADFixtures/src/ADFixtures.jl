@@ -1015,6 +1015,17 @@ end
 broken_scenario_names() = String[]
 
 @doc raw"""
+    replay_points()
+
+Where to replay a compiled ReverseDiff tape of a scenario, by its name, when it
+is not right everywhere: `lower` keeps its choice of fit, so these delays all
+need the same one.
+"""
+replay_points() = Dict(
+    PROJECTION => [[0.5, 0.1], [-0.4, 0.6], [1.5, 0.3], [0.1, 1.0]]
+)
+
+@doc raw"""
     backend_broken_scenarios()
 
 Per-backend broken scenario names. Empty for every backend: every scenario

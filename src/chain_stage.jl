@@ -179,7 +179,7 @@ function _moment_stage(d)
                 "$(typeof(d)). Use `lower` for an over-dispersed delay."
         )
     )
-    k = max(round(Int, inv(scv)), 1)
+    k = _fit_stages(scv)
     return (rate = k / m, stages = k)
 end
 
