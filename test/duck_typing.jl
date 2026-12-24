@@ -132,7 +132,8 @@ end
     built = linear_chain_reactions(d, From, To)
     built_ref = linear_chain_reactions(ref, From, To)
     @test length(built.reactions) == length(built_ref.reactions)
-    @test built.reactions[1].rate ≈ built_ref.reactions[1].rate
+    @test Catalyst.ModelingToolkitBase.getdefault.(built.rates) ≈
+        Catalyst.ModelingToolkitBase.getdefault.(built_ref.rates)
 
     rs = reaction_system(d, From, To; name = :duck_chain)
     @test rs isa Catalyst.ReactionSystem

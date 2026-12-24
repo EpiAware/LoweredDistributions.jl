@@ -4,11 +4,10 @@ module LoweredDistributionsCatalystExt
 
 import LoweredDistributions: linear_chain_reactions, reaction_system,
     next_generation_matrices
-using LoweredDistributions: AbstractChainTrick, CTMC, PhaseType, PiecewiseCTMC,
-    _transient_states, lower
-using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
-
-const _Stages = Union{AbstractChainTrick, CTMC}
+using LoweredDistributions: CTMC, PhaseType, PiecewiseCTMC, _Stages, _moves,
+    _single_start, _transient_states, linear_chain_rates, lower
+using Catalyst: Catalyst, Reaction, ReactionSystem, @parameters, @species,
+    default_t
 
 function linear_chain_reactions(dist, args...; kwargs...)
     return linear_chain_reactions(lower(dist), args...; kwargs...)
@@ -18,9 +17,10 @@ function linear_chain_reactions(
         chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing
     )
     pt = PhaseType(chain)
-    stages = map(_species, _stage_names(chain, pt, prefix))
+    names = _names(prefix, Symbol(:to_, Catalyst.getname(to)))
+    stages = map(_species, _stage_names(chain, pt, names, prefix))
     _check_new(stages, (to,))
-    return (species = stages, reactions = _stage_reactions(pt, stages, to))
+    return _network(pt, stages, to, names.rate)
 end
 
 function linear_chain_reactions(
@@ -30,28 +30,34 @@ function linear_chain_reactions(
     pt = _single_start(law)
     first_stage = findfirst(>(0), pt.α)
     # A chain rebuilt to start in one stage no longer has the stages it named.
-    stages = map(_species, _stage_names(pt === law ? chain : pt, pt, prefix))
+    names = _names(prefix, _between(from, to))
+    named = pt === law ? chain : pt
+    stages = map(_species, _stage_names(named, pt, names, prefix))
     others = deleteat!(copy(stages), first_stage)
     _check_new(others, (from, to))
     stages[first_stage] = from
-    reactions = _stage_reactions(pt, stages, to)
-    return (species = [from; others], reactions = reactions)
+    built = _network(pt, stages, to, names.rate)
+    return merge(built, (; species = [from; others]))
 end
 
 function _species(name::Symbol)
     t = default_t()
     return only(@species $name(t))
 end
-# A `CTMC` names its own stages; those of another chain are numbered.
-_stage_names(chain, pt, ::Nothing) = _stage_names(chain, pt, :stage)
-function _stage_names(chain, pt, prefix::Symbol)
-    return [Symbol(prefix, j) for j in eachindex(pt.α)]
+# What the names of the stages and rates start with. Without a prefix they hold
+# the species that the delay joins, so that two delays in a network stay apart.
+_names(prefix::Symbol, ends) = (; stage = prefix, rate = Symbol(prefix, :_rate))
+function _names(::Nothing, ends::Symbol)
+    return (; stage = Symbol(ends, :_stage), rate = Symbol(ends, :_rate))
 end
-function _stage_names(chain::CTMC, pt, ::Nothing)
+_between(from, to) = Symbol(Catalyst.getname(from), :_to_, Catalyst.getname(to))
+# A `CTMC` names its own stages; those of another chain are numbered.
+function _stage_names(chain, pt, names, prefix)
+    return [Symbol(names.stage, j) for j in eachindex(pt.α)]
+end
+function _stage_names(chain::CTMC, pt, names, ::Nothing)
     return [Symbol(chain.states[j]) for j in _transient_states(chain)]
 end
-_stage_names(chain::CTMC, pt, prefix::Symbol) =
-    _stage_names(pt, pt, prefix)
 
 # Two stages with one name would be one species, and the delay would be wrong.
 function _check_new(stages, given)
@@ -66,63 +72,44 @@ function _check_new(stages, given)
     return nothing
 end
 
-# The moves between stages, and out of each stage to `to`.
-function _stage_reactions(pt::PhaseType, stages, to)
-    S = pt.S
-    reactions = Reaction[]
-    for i in eachindex(stages)
-        for j in eachindex(stages)
-            i != j && S[i, j] > 0 &&
-                push!(reactions, Reaction(S[i, j], [stages[i]], [stages[j]]))
-        end
-        out = -sum(S[i, :])
-        out > 0 && push!(reactions, Reaction(out, [stages[i]], [to]))
+# The moves between stages, and out of each stage to `to`, each at a rate that
+# is a parameter of the network.
+function _network(pt::PhaseType, stages, to, name)
+    ends = [stages; to]
+    moves = _moves(pt)
+    rates = [
+        _parameter(Symbol(name, n), rate) for (n, (_, _, rate)) in
+            enumerate(moves)
+    ]
+    reactions = map(moves, rates) do (i, j, _), rate
+        return Reaction(rate, [ends[i]], [ends[j]])
     end
-    return reactions
+    return (; species = stages, reactions, rates)
 end
 
-# The same law with every individual starting in one stage, so that stage can be
-# the `from` species. A mixture of two exponentials becomes the faster stage,
-# then the slower one with some probability.
-function _single_start(pt::PhaseType)
-    α, S = pt.α, pt.S
-    count(>(0), α) == 1 && return pt
-    if length(α) == 2 && iszero(S[1, 2]) && iszero(S[2, 1])
-        fast, slow = S[1, 1] <= S[2, 2] ? (1, 2) : (2, 1)
-        λ, μ = -S[fast, fast], -S[slow, slow]
-        onward = α[slow] * (λ - μ)
-        return PhaseType([one(λ), zero(λ)], [-λ onward; zero(λ) -μ])
-    end
-    throw(
-        ArgumentError(
-            "this delay starts in $(count(>(0), α)) of its stages, so `from` " *
-                "cannot be the first one. Use " *
-                "`linear_chain_reactions(delay, to)` for the stages alone, " *
-                "and split arrivals between them with " *
-                "`initial_distribution(delay)`"
-        )
-    )
-end
+_parameter(name::Symbol, value) = only(@parameters $name = value)
 
 # A piecewise hazard on an exponential base is one reaction whose rate is the
-# base rate times the multiplier in force at `t`.
+# base rate times the multiplier in force at `t`. All of them are parameters.
 function linear_chain_reactions(
         m::PiecewiseCTMC, from, to; prefix::Union{Symbol, Nothing} = nothing
     )
-    length(m.chain.states) == 2 || throw(
-        ArgumentError(
-            "only a piecewise hazard on one exponential stage has reactions; " *
-                "this one has $(length(m.chain.states)) states"
-        )
-    )
+    values = linear_chain_rates(m, from, to)
+    base = prefix === nothing ? _between(from, to) : prefix
+    rate = _parameter(Symbol(base, :_rate1), first(values))
+    multipliers = [
+        _parameter(Symbol(base, :_multiplier, k), value)
+            for (k, value) in enumerate(values[2:end])
+    ]
     t = default_t()
-    rate = m.chain.Q[1, 2]
-    multiplier = m.multipliers[end]
+    multiplier = multipliers[end]
     for k in reverse(eachindex(m.breaks))
-        multiplier = ifelse(t < m.breaks[k], m.multipliers[k], multiplier)
+        multiplier = ifelse(t < m.breaks[k], multipliers[k], multiplier)
     end
     reaction = Reaction(rate * multiplier, [from], [to])
-    return (species = [from], reactions = [reaction])
+    return (
+        species = [from], reactions = [reaction], rates = [rate; multipliers],
+    )
 end
 
 function reaction_system(
@@ -146,7 +133,10 @@ function next_generation_matrices(
     isnew = _new_infection.(Ref(rs), Ref(rows), 1:length(laws))
     flow = net * laws
     new_flow = max.(net, 0) * (isnew .* laws)
-    zeroed = merge(Dict(x => 0.0 for x in infected), Dict(values))
+    zeroed = merge(
+        Dict{Any, Any}(Catalyst.ModelingToolkitBase.initial_conditions(rs)),
+        Dict(x => 0.0 for x in infected), Dict(values)
+    )
     jacobian(f) = _evaluate(Catalyst.Symbolics.jacobian(f, infected), zeroed)
     F = jacobian(new_flow)
     return (F = F, V = F - jacobian(flow))
