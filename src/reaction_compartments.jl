@@ -32,13 +32,11 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species, which are
-    then numbered (default `nothing`).
-    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
-    and those of any other delay are `stage2`, `stage3` and so on.
-    `lower(tree, CTMC)` names each stage after its step.
-    The rates are numbered in the same way, or named after the species they join, such as `I_to_stage2`.
-    Give each delay its own prefix when a network holds several, because parts with the same name are one part.
+  - `prefix`: a `Symbol` that starts the names of the new species and rates, which are then numbered (default `nothing`).
+    With `nothing` the names hold the species that the delay joins, such as `I_to_R_stage2` and `I_to_R_rate1`.
+    The stages of a [`CTMC`](@ref) then keep the names of its states, and `lower(tree, CTMC)` names each after its step.
+    Two delays between the same two species, or two copies of a `CTMC`, each need their own prefix.
+    Catalyst joins two species or two parameters of the same name with no error.
 
 # Returns
 
@@ -111,9 +109,9 @@ string.(built.rates) .=> linear_chain_rates(Gamma(3.0, 2.0), I, R)
 # output
 
 3-element Vector{Pair{String, Float64}}:
-      "I_to_stage2" => 0.5
- "stage2_to_stage3" => 0.5
-      "stage3_to_R" => 0.5
+ "I_to_R_rate1" => 0.5
+ "I_to_R_rate2" => 0.5
+ "I_to_R_rate3" => 0.5
 ```
 
 # See also
@@ -190,13 +188,7 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species, which are
-    then numbered (default `nothing`).
-    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
-    and those of any other delay are `stage2`, `stage3` and so on.
-    `lower(tree, CTMC)` names each stage after its step.
-    The rates are numbered in the same way, or named after the species they join, such as `I_to_stage2`.
-    Give each delay its own prefix when a network holds several, because parts with the same name are one part.
+  - `prefix`: a `Symbol` that starts the names of the new species and rates, as for `linear_chain_reactions` (default `nothing`).
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples

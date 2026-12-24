@@ -68,7 +68,7 @@ end
     )
     # Without `from`, every stage is a new species.
     built = linear_chain_reactions(split_start, R)
-    @test string.(built.species) == ["stage1(t)", "stage2(t)"]
+    @test string.(built.species) == ["to_R_stage1(t)", "to_R_stage2(t)"]
     @test length(built.reactions) == 3
 end
 
@@ -266,7 +266,7 @@ end
     mixed = lower(Gamma(0.5, 2.0))
     built = linear_chain_reactions(mixed, R)
     @test linear_chain_rates(mixed, R) ≈ getdefault.(built.rates)
-    @test string.(built.rates) == ["stage1_to_R", "stage2_to_R"]
+    @test string.(built.rates) == ["to_R_rate1", "to_R_rate2"]
 
     # The default rates stand in the matrices of the next generation.
     built = linear_chain_reactions(Gamma(2.0, 2.0), I, R)
@@ -277,4 +277,40 @@ end
     faster = merge(at, Dict(built.rates .=> 1.0))
     m = next_generation_matrices(rs, built.species, faster)
     @test sum(m.F * inv(m.V); dims = 1)[1] ≈ 0.6 * 2.0
+end
+
+@testitem "reaction networks: two delays keep their own stages and rates" begin
+    using LoweredDistributions, Distributions, Catalyst, OrdinaryDiffEqTsit5
+    using LoweredDistributions: linear_chain_reactions
+
+    t = Catalyst.default_t()
+    @species E(t) I(t) R(t) D(t)
+    latent = linear_chain_reactions(Gamma(2.0, 1.0), E, I)
+    recovery = linear_chain_reactions(Exponential(4.0), I, R)
+    death = linear_chain_reactions(Exponential(8.0), I, D)
+    # Two ways to the same place need names of their own.
+    relapse = linear_chain_reactions(Exponential(8.0), I, R; prefix = :late)
+    parts = (latent, recovery, death, relapse)
+    names = string.(reduce(vcat, [part.rates for part in parts]))
+    @test allunique(names)
+    @test names == [
+        "E_to_I_rate1", "E_to_I_rate2", "I_to_R_rate1", "I_to_D_rate1",
+        "late_rate1",
+    ]
+    both = linear_chain_reactions(Gamma(2.0, 1.0), I, R).species[2:end]
+    @test isdisjoint(string.(both), string.(latent.species))
+
+    rs = ReactionSystem(
+        reduce(vcat, [part.reactions for part in parts]), t; name = :course
+    )
+    start = [
+        s => isequal(s, E) ? 1.0 : 0.0 for s in Catalyst.species(complete(rs))
+    ]
+    final = solve(
+        ODEProblem(complete(rs), start, (0.0, 200.0)), Tsit5();
+        reltol = 1.0e-9, abstol = 1.0e-11
+    )
+    # Rates of 1/4 and 1/8 to `R`, and 1/8 to `D`.
+    @test final[R][end] ≈ 0.75 rtol = 1.0e-6
+    @test final[D][end] ≈ 0.25 rtol = 1.0e-6
 end

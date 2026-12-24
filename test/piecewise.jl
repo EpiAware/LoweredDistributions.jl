@@ -104,7 +104,7 @@ end
     built = linear_chain_reactions(m, From, To)
     @test length(built.reactions) == 1
     @test string.(built.rates) ==
-        ["From_to_To", "From_to_To_multiplier1", "From_to_To_multiplier2"]
+        "From_to_To_" .* ["rate1", "multiplier1", "multiplier2"]
     @test getdefault.(built.rates) == [2.0, 1.0, 3.0]
     @test linear_chain_rates(m, From, To) == [2.0, 1.0, 3.0]
     rs = reaction_system(m, From, To)

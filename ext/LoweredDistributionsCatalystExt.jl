@@ -17,9 +17,10 @@ function linear_chain_reactions(
         chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing
     )
     pt = PhaseType(chain)
-    stages = map(_species, _stage_names(chain, pt, prefix))
+    names = _names(prefix, Symbol(:to_, Catalyst.getname(to)))
+    stages = map(_species, _stage_names(chain, pt, names, prefix))
     _check_new(stages, (to,))
-    return _network(pt, stages, to, prefix)
+    return _network(pt, stages, to, names.rate)
 end
 
 function linear_chain_reactions(
@@ -29,11 +30,13 @@ function linear_chain_reactions(
     pt = _single_start(law)
     first_stage = findfirst(>(0), pt.α)
     # A chain rebuilt to start in one stage no longer has the stages it named.
-    stages = map(_species, _stage_names(pt === law ? chain : pt, pt, prefix))
+    names = _names(prefix, _between(from, to))
+    named = pt === law ? chain : pt
+    stages = map(_species, _stage_names(named, pt, names, prefix))
     others = deleteat!(copy(stages), first_stage)
     _check_new(others, (from, to))
     stages[first_stage] = from
-    built = _network(pt, stages, to, prefix)
+    built = _network(pt, stages, to, names.rate)
     return merge(built, (; species = [from; others]))
 end
 
@@ -41,16 +44,20 @@ function _species(name::Symbol)
     t = default_t()
     return only(@species $name(t))
 end
-# A `CTMC` names its own stages; those of another chain are numbered.
-_stage_names(chain, pt, ::Nothing) = _stage_names(chain, pt, :stage)
-function _stage_names(chain, pt, prefix::Symbol)
-    return [Symbol(prefix, j) for j in eachindex(pt.α)]
+# What the names of the stages and rates start with. Without a prefix they hold
+# the species that the delay joins, so that two delays in a network stay apart.
+_names(prefix::Symbol, ends) = (; stage = prefix, rate = Symbol(prefix, :_rate))
+function _names(::Nothing, ends::Symbol)
+    return (; stage = Symbol(ends, :_stage), rate = Symbol(ends, :_rate))
 end
-function _stage_names(chain::CTMC, pt, ::Nothing)
+_between(from, to) = Symbol(Catalyst.getname(from), :_to_, Catalyst.getname(to))
+# A `CTMC` names its own stages; those of another chain are numbered.
+function _stage_names(chain, pt, names, prefix)
+    return [Symbol(names.stage, j) for j in eachindex(pt.α)]
+end
+function _stage_names(chain::CTMC, pt, names, ::Nothing)
     return [Symbol(chain.states[j]) for j in _transient_states(chain)]
 end
-_stage_names(chain::CTMC, pt, prefix::Symbol) =
-    _stage_names(pt, pt, prefix)
 
 # Two stages with one name would be one species, and the delay would be wrong.
 function _check_new(stages, given)
@@ -67,23 +74,20 @@ end
 
 # The moves between stages, and out of each stage to `to`, each at a rate that
 # is a parameter of the network.
-function _network(pt::PhaseType, stages, to, prefix)
+function _network(pt::PhaseType, stages, to, name)
     ends = [stages; to]
     moves = _moves(pt)
-    rates = map(enumerate(moves)) do (n, (i, j, rate))
-        return _rate(_rate_name(ends[i], ends[j], n, prefix), rate)
-    end
+    rates = [
+        _parameter(Symbol(name, n), rate) for (n, (_, _, rate)) in
+            enumerate(moves)
+    ]
     reactions = map(moves, rates) do (i, j, _), rate
         return Reaction(rate, [ends[i]], [ends[j]])
     end
     return (; species = stages, reactions, rates)
 end
 
-_rate(name::Symbol, value) = only(@parameters $name = value)
-_rate_name(from, to, n, prefix::Symbol) = Symbol(prefix, :_rate, n)
-function _rate_name(from, to, n, ::Nothing)
-    return Symbol(Catalyst.getname(from), :_to_, Catalyst.getname(to))
-end
+_parameter(name::Symbol, value) = only(@parameters $name = value)
 
 # A piecewise hazard on an exponential base is one reaction whose rate is the
 # base rate times the multiplier in force at `t`. All of them are parameters.
@@ -91,11 +95,12 @@ function linear_chain_reactions(
         m::PiecewiseCTMC, from, to; prefix::Union{Symbol, Nothing} = nothing
     )
     values = linear_chain_rates(m, from, to)
-    name = _rate_name(from, to, 1, prefix)
-    rate = _rate(name, first(values))
-    multipliers = map(enumerate(values[2:end])) do (k, value)
-        return _rate(Symbol(name, :_multiplier, k), value)
-    end
+    base = prefix === nothing ? _between(from, to) : prefix
+    rate = _parameter(Symbol(base, :_rate1), first(values))
+    multipliers = [
+        _parameter(Symbol(base, :_multiplier, k), value)
+            for (k, value) in enumerate(values[2:end])
+    ]
     t = default_t()
     multiplier = multipliers[end]
     for k in reverse(eachindex(m.breaks))
