@@ -38,8 +38,8 @@ in a chain and it cannot be a cause in a race; both are errors.
 It can be the last step of a chain, an outcome of a `Resolve`, or a branch of
 another `Parallel`, each lowered to a `CTMC`.
 
-A `branching` process lowers to a `BranchingCTMC`, the chain of one individual
-and the mean rate at which it starts others.
+A `branching` process lowers to the chain of one individual and the mean rate
+at which it starts others.
 """
 module LoweredDistributionsComposedDistributionsExt
 
@@ -639,8 +639,8 @@ end
 @doc raw"""
     lower(b::Branching)
 
-Lower a branching process to a `BranchingCTMC`, whose ODE gives the expected
-number of individuals and events over time.
+Lower a branching process to the ODE of its expected number of individuals and
+events over time, which `ode_problem` builds.
 
 Each delay must lower to a chain of stages.
 A state of the result holds an expected number:

@@ -18,8 +18,8 @@ algorithm.
 trailing absorbed-mass entry for an `AbstractChainTrick` (its canonical
 [`PhaseType`](@ref) view, extended with the absorbing state). `sum(u)` is
 conserved at 1 for every `t`.
-For a [`BranchingCTMC`](@ref) `u` is the expected number in each state, which
-grows as individuals start new ones.
+For a lowered `branching` process from ComposedDistributions `u` is the
+expected number in each state, which grows as individuals start new ones.
 
 Only defined when SciMLBase is loaded (`using SciMLBase`, or any package that
 depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the

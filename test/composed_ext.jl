@@ -485,6 +485,7 @@ end
     b = branching(Poisson(R), Exponential(1 / β))
     births(t) = R / (R - 1) * (exp(β * (R - 1) * t) - 1)
     @test at(b, :birth, 7.0) ≈ births(7.0)
+    @test ode_problem(b, (0.0, 7.0)).u0 == lower(b).start
     @test at(
         branching(Poisson(R), Exponential(4.0); seeds = [0.0, 0.0]),
         :birth, 7.0

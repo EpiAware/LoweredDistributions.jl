@@ -23,7 +23,6 @@ public with_parameters, parameters
 public compartment_stages, subgenerator, initial_distribution
 public ctmc, transition_probability, state_index, absorption_probability
 public lowering_to_distribution, final_size
-public BranchingCTMC
 public PiecewiseMatrixExponential
 public linear_chain_reactions, linear_chain_rates, reaction_system
 public next_generation_matrices
