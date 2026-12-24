@@ -60,6 +60,47 @@ end
     end
 end
 
+# A tape recorded at one point must be right at a distant one, where the laws
+# choose another series or another interval.
+@testitem "ReverseDiff compiled: a replay far from the recording" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using LoweredDistributions, ForwardDiff, ReverseDiff
+    using LoweredDistributions: PhaseTypeDist, ctmc
+    using LoweredDistributions.Distributions: Exponential, ccdf, cdf, logccdf,
+        logcdf, logpdf, pdf, quantile
+    using ConvolvedDistributions: convolved
+
+    rates(x) = [-x[1] x[1]; zero(x[1]) -x[2]]
+    laws = (
+        x -> PhaseTypeDist(PhaseType([1.0, 0.0], rates(x)), 1.0),
+        x -> MatrixExponential([1.0, 0.0], rates(x), [x[3], 1.0]),
+        x -> MatrixExponential(
+            [1.0, 0.0], PiecewiseCTMC(
+                ctmc(:a => (:b => x[1]), :b => (:done => x[2])),
+                [1.0, 1.2 + x[3]], [1.0, 0.5, 1.5]
+            ), [0.5, 1.0]
+        ),
+    )
+    points = (
+        [0.05, 0.06, 0.3], [4.0, 5.0, 0.3], [1.0, 0.9, 2.5], [0.4, 20.0, 0.1],
+    )
+    summed(d, t) = cdf(convolved(d, Exponential(1.0)), t)
+    functions = (pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile, summed)
+    for law in laws, f in functions
+        scores = f === quantile ? (x -> f(law(x), 0.6),) :
+            (x -> f(law(x), 1.7), x -> f(law(x), 0.1 + 2 * x[3]))
+        for score in scores, recorded in points
+            tape = ReverseDiff.GradientTape(score, recorded)
+            tape = ReverseDiff.compile(tape)
+            for x in points
+                replayed = ReverseDiff.gradient!(zeros(3), tape, x)
+                @test replayed ≈ ForwardDiff.gradient(score, x) rtol = 1.0e-8
+            end
+        end
+    end
+end
+
 # Add latent (or other) scenario groups as the package needs, e.g.:
 # @testitem "ForwardDiff gradients (latent)" tags=[:ad, :forwarddiff]
 # setup=[ADHelpers] begin

@@ -85,7 +85,7 @@ function _validate_init(init::AbstractVector, n::Int)
             "the initial distribution needs $n entries; got $(length(init))"
         )
     )
-    all(>=(0), init) ||
+    all(p -> primal(p) >= 0, init) ||
         throw(ArgumentError("the initial distribution must be non-negative"))
     isapprox(sum(init), 1; atol = 1.0e-8) ||
         throw(
@@ -250,7 +250,7 @@ function _fill_edges!(
         Q::AbstractMatrix, states::Tuple, i::Int, edge::Pair, rest::Pair...
     )
     to, rate = edge
-    rate >= 0 || throw(
+    primal(rate) >= 0 || throw(
         ArgumentError(
             "transition rate $(states[i]) -> $(to) must be non-negative; " *
                 "got $rate"
@@ -534,7 +534,7 @@ end
 # `:noevent` state, added if the chain has none, and a chain thinned twice keeps
 # one sink.
 function _thinned(m::CTMC, p::Real)
-    0 <= p <= 1 || throw(
+    0 <= primal(p) <= 1 || throw(
         ArgumentError("a thinning probability must be in [0, 1]; got $p")
     )
     states, Q, init0 = m.states, m.Q, _start(m)

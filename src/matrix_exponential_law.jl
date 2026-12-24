@@ -72,7 +72,7 @@ struct MatrixExponential{
             throw(ArgumentError("α must sum to one; got sum = $(sum(α))"))
         all(x -> x >= -1.0e-9, α) ||
             throw(ArgumentError("α entries must be non-negative"))
-        all(x -> x >= 0, v) ||
+        all(x -> primal(x) >= 0, v) ||
             throw(ArgumentError("v entries must be non-negative"))
         _validate_subgenerator(S)
         z = sum(α .* _solve(-S, v))

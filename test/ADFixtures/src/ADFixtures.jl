@@ -22,8 +22,8 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, LogNormal, cdf, cf, logccdf, logpdf,
-    mean, mgf, quantile, var
+using Distributions: Gamma, Exponential, LogNormal, ccdf, cdf, cf, logccdf,
+    logpdf, mean, mgf, quantile, var
 using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
     choose
 using SciMLBase: solve
@@ -79,6 +79,7 @@ const LONG_RUN_ABSORPTION =
 const FINAL_SIZE = "final_size with both rates fitted"
 const PROJECTION = "lowering_to_distribution onto a named family"
 const PIECEWISE_BREAK = "PiecewiseCTMC with a fitted break"
+const PIECEWISE_ME_BREAK = "MatrixExponential (piecewise) with a fitted break"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
 const PIECEWISE_ODE = "PiecewiseCTMC ode_problem solve gradient"
 const PHASE_TYPE_DIST_ALPHA_CDF =
@@ -297,6 +298,17 @@ function _piecewise_matrix_exponential(θ)
 end
 _piecewise_me_cdf(θ) = cdf(_piecewise_matrix_exponential(θ), 1.7)
 # Late enough that the density and the survival underflow.
+# Every function of the law, at a time before and after a break that is fitted.
+function _piecewise_me_break(θ)
+    chain = ctmc(:a => (:b => exp(θ[1])), :b => (:done => 1.5))
+    breaks = [1.0, 1 + exp(θ[2])]
+    law = MatrixExponential(
+        [1.0, 0.0], PiecewiseCTMC(chain, breaks, [1.0, 0.5, 2.0]), [0.5, 1.0]
+    )
+    return sum((0.7, 3.0)) do t
+        logpdf(law, t) + cdf(law, t) + ccdf(law, t) + logccdf(law, t)
+    end + quantile(law, 0.6)
+end
 function _piecewise_me_far(θ)
     law = _piecewise_matrix_exponential(θ)
     return logpdf(law, 3000.0) + logccdf(law, 3000.0)
@@ -594,6 +606,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             _ode_survival, θ4;
             name = ODE_SURVIVAL,
             res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
+        )
+    )
+
+    θ8 = [0.2, 0.1]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _piecewise_me_break, θ8;
+            name = PIECEWISE_ME_BREAK,
+            res1 = if with_reference
+                _reference(_piecewise_me_break, θ8, ())
+            end
         )
     )
 

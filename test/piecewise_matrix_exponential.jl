@@ -140,3 +140,19 @@ end
     @test mean(d) ≈ mean(ref) rtol = 1.0e-12
     @test var(d) ≈ var(ref) rtol = 1.0e-12
 end
+
+@testitem "MatrixExponential of a piecewise chain with a fitted break" begin
+    using LoweredDistributions, Distributions, ForwardDiff
+    using LoweredDistributions: ctmc
+
+    chain = ctmc(:a => (:b => 1.2), :b => (:done => 1.5))
+    law(b) = MatrixExponential(
+        [1.0, 0.0], PiecewiseCTMC(chain, [1.0, b], [1.0, 0.5, 2.0]), [0.5, 1.0]
+    )
+    for f in (pdf, logpdf, cdf, ccdf, logccdf), t in (0.7, 1.4, 3.0)
+        slope = (f(law(2.0 + 1.0e-5), t) - f(law(2.0 - 1.0e-5), t)) / 2.0e-5
+        @test ForwardDiff.derivative(b -> f(law(b), t), 2.0) ≈ slope rtol =
+            1.0e-6
+    end
+    @test cdf(law(2.0), 1.4) + ccdf(law(2.0), 1.4) ≈ 1
+end

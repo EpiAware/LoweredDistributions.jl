@@ -3,7 +3,7 @@
     using CensoredDistributions
     using ComposableRecurrences: delay_masses
     using ConvolvedDistributions: convolved
-    using EpiAwareADTools: primal_distribution
+    using EpiAwareADTools: map_params, primal_distribution
     using ForwardDiff
     using LoweredDistributions: PhaseTypeDist, ctmc
 
@@ -41,5 +41,9 @@
         plain = primal_distribution(tracked)
         @test partype(plain) === Float64
         @test cdf(plain, 0.7) ≈ cdf(law, 0.7)
+        # A derivative at the edge of what a parameter may be, such as a
+        # probability of one, is no reason to refuse the law.
+        moved = map_params(p -> ForwardDiff.Dual(p, 1.0), law)
+        @test partype(moved) <: ForwardDiff.Dual
     end
 end

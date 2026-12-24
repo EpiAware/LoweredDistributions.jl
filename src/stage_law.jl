@@ -64,14 +64,23 @@ function Distributions.cdf(d::_StageLaw, t::Real)
     p = _occurrence(d)
     t == Inf && return float(p)
     α, S = _stages(d)
-    jumps = _fastest_exit(S) * t
-    jumps <= 1 && return p * _cdf_series(α, S, _density_weights(d), t)
-    value = -sum(α .* (matrix_expm1(S .* t) * _survival_weights(d)))
-    if value < 1.0e-3 && jumps <= 500
-        value = _cdf_series(α, S, _density_weights(d), t)
-    end
-    return p * value
+    T = promote_type(Distributions.partype(d), typeof(t))
+    return p * _chosen_again(
+        T, _stage_cdf, α, S, _density_weights(d), _survival_weights(d), t
+    )
 end
+function _stage_cdf(α, S, w, g, t::Real)
+    jumps = _fastest_exit(S) * t
+    jumps <= 1 && return _cdf_series(α, S, w, t)
+    value = -sum(α .* (matrix_expm1(S .* t) * g))
+    return value < 1.0e-3 && jumps <= 500 ? _cdf_series(α, S, w, t) : value
+end
+
+# `f(args...)`, for an `f` that chooses how to work from the values it is given.
+# A compiled ReverseDiff tape keeps the choices made when it was recorded, so
+# for a tracked number type `T` the extension records the whole call as one
+# instruction, and the choice is made again on each replay.
+_chosen_again(::Type, f::F, args::Vararg{Any, N}) where {F, N} = f(args...)
 
 _fastest_exit(S) = maximum(-S[i, i] for i in axes(S, 1))
 
