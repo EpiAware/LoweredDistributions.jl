@@ -67,12 +67,13 @@ end
 ] begin
     using LoweredDistributions, ForwardDiff, ReverseDiff
     using LoweredDistributions: PhaseTypeDist, ctmc
-    using LoweredDistributions.Distributions: ccdf, cdf, logccdf, logcdf,
-        logpdf, pdf, quantile
+    using LoweredDistributions.Distributions: Exponential, ccdf, cdf, logccdf,
+        logcdf, logpdf, pdf, quantile
+    using ConvolvedDistributions: convolved
 
     rates(x) = [-x[1] x[1]; zero(x[1]) -x[2]]
     laws = (
-        x -> PhaseTypeDist(PhaseType([1.0, 0.0], rates(x)), 0.8),
+        x -> PhaseTypeDist(PhaseType([1.0, 0.0], rates(x)), 1.0),
         x -> MatrixExponential([1.0, 0.0], rates(x), [x[3], 1.0]),
         x -> MatrixExponential(
             [1.0, 0.0], PiecewiseCTMC(
@@ -84,7 +85,9 @@ end
     points = (
         [0.05, 0.06, 0.3], [4.0, 5.0, 0.3], [1.0, 0.9, 2.5], [0.4, 20.0, 0.1],
     )
-    for law in laws, f in (pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile)
+    summed(d, t) = cdf(convolved(d, Exponential(1.0)), t)
+    functions = (pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile, summed)
+    for law in laws, f in functions
         scores = f === quantile ? (x -> f(law(x), 0.6),) :
             (x -> f(law(x), 1.7), x -> f(law(x), 0.1 + 2 * x[3]))
         for score in scores, recorded in points

@@ -66,7 +66,7 @@ struct PiecewiseCTMC{
                     "got $breaks"
             )
         )
-        all(>=(0), multipliers) || throw(
+        all(m -> primal(m) >= 0, multipliers) || throw(
             ArgumentError(
                 "the multipliers must be non-negative; got $multipliers"
             )

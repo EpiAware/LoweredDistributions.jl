@@ -40,7 +40,7 @@ struct PhaseTypeDist{P <: PhaseType, T <: Real} <:
     function PhaseTypeDist(
             pt::P, occurrence::T
         ) where {P <: PhaseType, T <: Real}
-        0 < occurrence <= 1 || throw(
+        0 < primal(occurrence) <= 1 || throw(
             ArgumentError(
                 "the occurrence probability must be in (0, 1]; got $occurrence"
             )

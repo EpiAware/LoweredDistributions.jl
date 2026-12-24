@@ -81,7 +81,7 @@ struct PiecewiseMatrixExponential{
             throw(ArgumentError("α must sum to one; got sum = $(sum(α))"))
         all(x -> x >= -1.0e-9, α) ||
             throw(ArgumentError("α entries must be non-negative"))
-        all(x -> x >= 0, v) ||
+        all(x -> primal(x) >= 0, v) ||
             throw(ArgumentError("v entries must be non-negative"))
         last(multipliers) > 0 || throw(
             ArgumentError(

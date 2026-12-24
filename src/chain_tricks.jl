@@ -59,7 +59,7 @@ struct Coxian{R <: AbstractVector{<:Real}, P <: AbstractVector{<:Real}} <:
         k >= 1 || throw(ArgumentError("a Coxian needs at least one phase"))
         all(>(0), rates) ||
             throw(ArgumentError("Coxian rates must be positive; got $rates"))
-        all(p -> 0 <= p <= 1, probs) ||
+        all(p -> 0 <= primal(p) <= 1, probs) ||
             throw(ArgumentError("Coxian probs must lie in [0, 1]"))
         return new{R, P}(rates, probs)
     end
