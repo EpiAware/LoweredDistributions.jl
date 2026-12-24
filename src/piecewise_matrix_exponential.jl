@@ -242,7 +242,8 @@ end
 # interval's tail.
 function _piecewise_left(a, S, v, breaks::AbstractVector, multipliers, τ)
     left = zero(eltype(a)) * zero(eltype(v))
-    first_later = searchsortedlast(breaks, τ) + 1
+    # Enzyme cannot follow how `isless`, the default, compares two floats.
+    first_later = searchsortedlast(breaks, τ; lt = <) + 1
     for j in first_later:length(breaks)
         width = j == first_later ? breaks[j] - τ : breaks[j] - breaks[j - 1]
         P, integral = _piecewise_step(S, v, multipliers[j], width)
