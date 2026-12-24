@@ -293,3 +293,18 @@ end
     @test Base.ispublic(LoweredDistributions, :Expectation)
     @test !Base.isexported(LoweredDistributions, :Expectation)
 end
+
+@testitem "lower(d, CTMC) gives any delay as a chain" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+
+    for d in (Exponential(2.0), Gamma(3.0, 1.5), Gamma(0.5, 1.0))
+        m = lower(d, CTMC)
+        @test m isa CTMC
+        law = LoweredDistributions.lowering_to_distribution(lower(d))
+        @test absorption_probability(m, m.states[end], 2.5) ≈ cdf(law, 2.5)
+    end
+    @test_throws "cannot lower a truncated delay" lower(
+        truncated(Gamma(2.0, 1.0); upper = 9.0), CTMC
+    )
+end

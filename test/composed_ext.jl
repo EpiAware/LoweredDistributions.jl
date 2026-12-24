@@ -469,6 +469,25 @@ end
     )
 end
 
+@testitem "Composed extension: errors give the reason a tree is refused" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+
+    G, E = Gamma(2.0, 1.5), Exponential(2.0)
+    tree = sequential(:a_b => G, :b_c => E)
+    seen = truncated(tree; on = :b)
+    trees = truncated(branching(Poisson(2.0), G); on = :birth, upper = 9.0)
+    for d in (seen, trees)
+        @test_throws "cannot lower a truncated tree" lower(d)
+        @test_throws "cannot lower a truncated tree" lower(d, CTMC)
+    end
+    chance = resolve(:x => (G, age -> 0.3), :y => E; covariate = :age)
+    @test_throws "before the covariate is known" lower(chance, CTMC)
+    @test_throws "before the covariate is known" lower(
+        sequential(:a_b => chance, :b_c => E)
+    )
+    @test_throws "use `lower(x)`" lower(branching(Poisson(2.0), G), CTMC)
+end
+
 @testitem "Composed extension: a step whose rates change is refused" begin
     using LoweredDistributions, ComposedDistributions, Distributions
     using ModifiedDistributions: gate
