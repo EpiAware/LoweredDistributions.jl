@@ -43,7 +43,8 @@ at which it starts others.
 """
 module LoweredDistributionsComposedDistributionsExt
 
-using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
+using ComposedDistributions: AbstractOneOf, TruncatedTree, TruncatedBranching,
+    Sequential, Parallel, Resolve, Compete, Choose,
     Shared, NoEvent, Uncertain, Varying, Branching, component_names,
     has_varying, node_children
 import ComposedDistributions: flat_dimension, reconstruct
@@ -148,6 +149,36 @@ function lower(d::Varying)
             "cannot lower a Varying leaf: it depends on a covariate context. " *
                 "Instantiate it with `instantiate(d, context)` and lower " *
                 "the result."
+        )
+    )
+end
+
+# A split whose chances depend on a covariate.
+function lower(d::AbstractOneOf)
+    throw(
+        ArgumentError(
+            "cannot lower a split whose chances depend on a covariate before " *
+                "the covariate is known. Instantiate it with " *
+                "`instantiate(tree; ...)` and lower the result."
+        )
+    )
+end
+
+@doc raw"""
+    lower(d::Union{TruncatedTree, TruncatedBranching})
+
+Refuse to lower a truncated tree.
+
+Truncation is about which individuals have been seen by a given time, which is
+no part of how an individual moves through the stages.
+Lower the tree inside it.
+"""
+function lower(d::Union{TruncatedTree, TruncatedBranching})
+    throw(
+        ArgumentError(
+            "cannot lower a truncated tree: truncation is about who has been " *
+                "seen, which no chain of stages holds. Lower the tree " *
+                "without it."
         )
     )
 end

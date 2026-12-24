@@ -263,6 +263,39 @@ function lower(
 end
 
 @doc raw"""
+    lower(dist, ::Type{CTMC})
+
+Lower `dist` as `lower(dist)` does, and give the result as a [`CTMC`](@ref)
+with its absorbing state.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions
+
+lower(Gamma(3.0, 1.5), CTMC).states
+
+# output
+
+(:phase_1, :phase_2, :phase_3, :absorbed)
+```
+
+# See also
+
+  - [`lower`](@ref): `lower(dist)`, which picks the form.
+"""
+lower(x, ::Type{CTMC}) = _single_chain(lower(x))
+_single_chain(l::Union{CTMC, AbstractChainTrick}) = _as_ctmc(l)
+function _single_chain(l)
+    throw(
+        ArgumentError(
+            "this lowers to a $(nameof(typeof(l))), which one CTMC cannot " *
+                "hold; use `lower(x)`"
+        )
+    )
+end
+
+@doc raw"""
     Expectation
 
 The lowering target for the deterministic, expected-value form of a model.
