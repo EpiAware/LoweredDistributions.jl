@@ -403,3 +403,68 @@ end
     ch = choose(:fast => Exponential(1.0), :slow => Exponential(4.0))
     @test lower(ch, CTMC).Q == lower(ch).Q
 end
+
+@testitem "Composed extension: a race whose causes may not happen" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: absorption_probability, state_index,
+        lowering_to_distribution
+    using ModifiedDistributions: thin
+
+    a, b = 0.7, 0.3
+    A, B = Exponential(1 / a), Exponential(1 / b)
+    # `x` wins outright when `y` never happens, and else in proportion to its
+    # rate.
+    for p in (0.0, 0.4, 1.0), q in (0.0, 0.5, 1.0)
+        m = lower(compete(:x => thin(A, p), :y => thin(B, q)), CTMC)
+        @test absorption_probability(m, :x) ≈
+            p * (1 - q) + p * q * a / (a + b)
+        @test absorption_probability(m, :noevent) ≈ (1 - p) * (1 - q)
+    end
+    one = compete(:x => thin(A, 0.4), :y => B)
+    @test state_index(lower(one, CTMC), :noevent) === nothing
+    @test lower(one) isa PhaseType
+    law = lowering_to_distribution(lower(one))
+    both = compete(:x => thin(A, 0.4), :y => thin(B, 0.5))
+    total = lowering_to_distribution(lower(both))
+    for t in (0.3, 2.0, 9.0)
+        @test ccdf(law, t) ≈ (1 - 0.4 * cdf(A, t)) * ccdf(B, t)
+        @test ccdf(total, t) ≈
+            (1 - 0.4 * cdf(A, t)) * (1 - 0.5 * cdf(B, t))
+    end
+end
+
+@testitem "Composed extension: splits and parallels of any branches" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: absorption_probability, state_index,
+        transition_probability
+    using ModifiedDistributions: thin
+
+    A, B, C = Exponential(1.0), Gamma(2, 1.5), Exponential(3.0)
+    at(m, s, t) = sum(
+        m.init .* transition_probability(m, t)[:, state_index(m, s)]
+    )
+    pair = parallel(:p => A, :q => B)
+    for w in (0.0, 0.3, 1.0), t in (0.5, 4.0)
+        m = lower(resolve(:x => (pair, w), :y => C), CTMC)
+        @test at(m, :x_p_absorbed__q_absorbed, t) ≈ w * cdf(A, t) * cdf(B, t)
+        @test at(m, :y_absorbed, t) ≈ (1 - w) * cdf(C, t)
+        m = lower(resolve(:x => (thin(B, w), 0.3), :y => C), CTMC)
+        @test absorption_probability(m, :x, t) ≈ 0.3 * w * cdf(B, t)
+        @test absorption_probability(m, :y, t) ≈ 0.7 * cdf(C, t)
+        # The event of a later step may have no chance of happening.
+        fork = resolve(:x => (B, w), :none => no_event())
+        m = lower(sequential(:a_b => Gamma(1, 1.5), :b_e => fork), CTMC)
+        @test absorption_probability(m, :x, t) ≈
+            w * cdf(Gamma(3, 1.5), t) atol = 1.0e-12
+    end
+    m = lower(resolve(:x => (pair, 0.3), :none => no_event()), CTMC)
+    @test last(m.init) ≈ 0.7
+    m = lower(parallel(:x => thin(B, 0.4), :y => pair), CTMC)
+    @test at(m, :x_absorbed__y_p_absorbed__q_absorbed, 2.0) ≈
+        0.4 * cdf(B, 2.0)^2 * cdf(A, 2.0)
+    @test at(m, :x_noevent__y_p_absorbed__q_absorbed, 2.0) ≈
+        0.6 * cdf(B, 2.0) * cdf(A, 2.0)
+    @test_throws "nothing can follow it" lower(
+        sequential(:a_b => pair, :b_c => C), CTMC
+    )
+end

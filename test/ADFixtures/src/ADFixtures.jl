@@ -101,6 +101,7 @@ const FIXED_K_ERLANG =
 const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
+const COMPOSED_CHANCES = "lower(composer, CTMC) with events that may not happen"
 const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
 const ODE_WEIGHTS = "ode_problem solve gradient in a branch probability only"
 const WITH_PARAMETERS_ERLANG =
@@ -548,6 +549,25 @@ function _with_parameters_ctmc_transition(θ)
     )[1, 2]
 end
 
+# A race whose causes may not happen, and a split into two events at once, by
+# their chances as well as their delays.
+function _composed_chances(θ)
+    p, q = inv(1 + exp(-θ[1])), inv(1 + exp(-θ[2]))
+    maybe(d, w) = resolve(:yes => (d, w), :no => (NoEvent(), 1 - w))
+    race = compete(
+        :a => maybe(Gamma(2.0, exp(θ[3])), p), :b => maybe(Exponential(2.0), q)
+    )
+    split = resolve(
+        :both => (
+            parallel(:c => Exponential(exp(θ[3])), :d => Exponential(1.0)), p,
+        ), :one => (Exponential(3.0), 1 - p)
+    )
+    m = lower(split, CTMC)
+    ends = transition_probability(m, 2.0)[:, length(m.states) - 2]
+    return absorption_probability(lower(race, CTMC), :a, 3.0) +
+        sum(m.init .* ends)
+end
+
 # The rates of a reaction network, for a chain and for a delay that starts in
 # two stages and is rebuilt to start in one.
 function _network_rates(θ)
@@ -607,6 +627,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             _ode_survival, θ4;
             name = ODE_SURVIVAL,
             res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
+        )
+    )
+
+    θ9 = [0.3, -0.4, 0.2]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_chances, θ9;
+            name = COMPOSED_CHANCES,
+            res1 = if with_reference
+                _reference(_composed_chances, θ9, ())
+            end
         )
     )
 
