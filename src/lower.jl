@@ -209,7 +209,8 @@ genuinely wanted.
   - `max_phases`: the largest Erlang phase count to build a sub-generator for
     (default `1_000`, a `1_000 × 1_000` matrix). Only the `c² ≤ 1` branch can
     reach it; the `c² > 1` hyperexponential fit is always two phases. Ignored
-    when `phases` is set.
+    when `phases` is set. The same limit holds for each step of a tree, and
+    for an `ErlangChain` turned into a `PhaseType` or a `CTMC`.
 
 # Examples
 
@@ -244,7 +245,7 @@ end
 
 function lower(
         d, ::Type{PhaseType};
-        phases::Union{Nothing, Int} = nothing, max_phases::Int = 1_000
+        phases::Union{Nothing, Int} = nothing, max_phases::Int = _MAX_STAGES
     )
     if phases !== nothing
         _check_distribution_input(d, "lower(dist, PhaseType)")

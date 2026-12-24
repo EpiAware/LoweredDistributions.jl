@@ -71,7 +71,8 @@ end
 # survives (an ErlangChain built from an AD dual lowers to a dual-carrying
 # Coxian, then PhaseType); the continue/absorb probabilities are structural
 # (exactly 1 or 0) and stay `Float64`.
-function Coxian(e::ErlangChain)
+function Coxian(e::ErlangChain; max_phases::Int = _MAX_STAGES)
+    foreach(s -> _check_stages(s.stages, max_phases), e.stages)
     T = mapreduce(s -> typeof(s.rate), promote_type, e.stages)
     rates = T[]
     for s in e.stages
@@ -206,7 +207,8 @@ function PhaseType(c::Coxian)
     return PhaseType(α, S)
 end
 
-PhaseType(e::ErlangChain) = PhaseType(Coxian(e))
+PhaseType(e::ErlangChain; max_phases::Int = _MAX_STAGES) =
+    PhaseType(Coxian(e; max_phases))
 PhaseType(p::PhaseType) = p
 
 function Base.show(io::IO, p::PhaseType)

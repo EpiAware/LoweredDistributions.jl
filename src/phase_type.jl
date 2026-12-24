@@ -22,7 +22,7 @@ end
 
 # How many stages the fit to a squared coefficient of variation has: those of a
 # chain or, over one, none, for the fit with two rates side by side.
-_fit_stages(scv::Real) = scv <= 1 ? max(round(Int, inv(scv)), 1) : 0
+_fit_stages(scv::Real) = scv <= 1 ? max(_stage_count(inv(scv)), 1) : 0
 
 # `scv`, from which `lower` chooses a fit. A compiled ReverseDiff tape keeps the
 # fit it was recorded with, so for a tracked number the extension makes a replay
@@ -55,22 +55,9 @@ function _erlang_phase_type(m::Real, scv::Real, max_phases::Int)
             "an Erlang chain needs c² ≤ 1 (under-dispersed); got $scv"
         )
     )
-    phases = inv(scv)
-    (isfinite(phases) && phases <= max_phases + 0.5) || throw(
-        ArgumentError(
-            "the canonical Erlang fit needs $(
-                isfinite(phases) ?
-                    string(round(Int, phases)) : "infinitely many"
-            ) phases for " *
-                "c² = $scv, above the max_phases = $max_phases limit. The " *
-                "sub-generator is dense (k x k), so this would allocate a " *
-                "matrix of that size squared. Raise `max_phases` if you " *
-                "really want it, or lower the distribution with " *
-                "`lower(dist)`, whose `ErlangChain` stores the phase count " *
-                "rather than the matrix."
-        )
-    )
-    return _fixed_erlang_phase_type(m, _fit_stages(scv))
+    k = _fit_stages(scv)
+    _check_stages(k, max_phases)
+    return _fixed_erlang_phase_type(m, k)
 end
 
 # A `k`-stage Erlang chain as a canonical `PhaseType(α, S)`, its rate matched to
