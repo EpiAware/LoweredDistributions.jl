@@ -569,6 +569,48 @@ sum(sol.u[end])
   - [`ode_problem`](@ref), [`petri_net`](@ref): the SciMLBase and
     AlgebraicPetri alternatives for the same lowering.
 
+## `linear_chain_rates`
+
+    linear_chain_rates(delay, from, to)
+    linear_chain_rates(delay, to)
+
+The values that `delay` gives to the `rates` of [`linear_chain_reactions`](@ref), in the same order.
+
+Use it to fit a delay inside a larger model.
+Build the network once, then set its rates from each new delay.
+The new delay must have the same stages as the one the network was built from.
+
+It does not need Catalyst.jl.
+
+# Arguments
+
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: as given to `linear_chain_reactions`.
+    Only whether `from` is given matters here.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: linear_chain_rates, linear_chain_reactions
+
+t = Catalyst.default_t()
+@species I(t) R(t)
+built = linear_chain_reactions(Gamma(3.0, 1.0), I, R)
+string.(built.rates) .=> linear_chain_rates(Gamma(3.0, 2.0), I, R)
+
+# output
+
+3-element Vector{Pair{String, Float64}}:
+ "I_to_R_rate1" => 0.5
+ "I_to_R_rate2" => 0.5
+ "I_to_R_rate3" => 0.5
+```
+
+# See also
+
+  - [`with_parameters`](@ref): new rates for the lowered delay itself.
+
 ## `linear_chain_reactions`
 
     linear_chain_reactions(delay, from, to; prefix = nothing)
@@ -576,6 +618,9 @@ sum(sol.u[end])
 
 Build the Catalyst species and reactions that move individuals from `from` to
 `to` after a time that follows `delay`.
+
+Each reaction's rate is a parameter of the network, with the delay's rate as its default.
+A model can then be fitted without building the network again: [`linear_chain_rates`](@ref) gives the values for another delay with the same stages.
 
 `from` is the first stage of the delay.
 An individual that enters `from` reaches `to` after a time drawn from the
@@ -596,15 +641,15 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species, which are
-    then numbered (default `nothing`).
-    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
-    and those of any other delay are `stage2`, `stage3` and so on.
-    `lower(tree, CTMC)` names each stage after its step.
+  - `prefix`: a `Symbol` that starts the names of the new species and rates, which are then numbered (default `nothing`).
+    With `nothing` the names hold the species that the delay joins, such as `I_to_R_stage2` and `I_to_R_rate1`.
+    The stages of a [`CTMC`](@ref) then keep the names of its states, and `lower(tree, CTMC)` names each after its step.
+    Two delays between the same two species, or two copies of a `CTMC`, each need their own prefix.
+    Catalyst joins two species or two parameters of the same name with no error.
 
 # Returns
 
-A named tuple of `species`, the stages with `from` first, and `reactions`.
+A named tuple of `species`, the stages with `from` first, `reactions`, and `rates`, the parameters.
 
 # Examples
 
@@ -628,6 +673,7 @@ string.(built.species)
 # See also
 
   - [`reaction_system`](@ref): the same reactions as a `ReactionSystem`.
+  - [`linear_chain_rates`](@ref): the values of `rates` for another delay.
 
 ## `lower`
 
@@ -910,8 +956,9 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in 
 
   - `rs`: a Catalyst `ReactionSystem`.
   - `infected`: a vector of the infected species, in the order of the rows and columns of `F` and `V`.
-  - `values`: a `Dict` giving a number for every parameter and every species that is not infected, such as the disease-free population.
+  - `values`: a `Dict` giving a number for every parameter with no default and every species that is not infected, such as the disease-free population.
     The infected species are set to zero.
+    A parameter with a default, such as the rate of a lowered delay, can be left out.
     When a rate changes over time, it also gives the time, as `t => 2.0`, and the matrices are those of the rates at that time.
 
 # Returns
@@ -958,6 +1005,8 @@ algorithm.
 trailing absorbed-mass entry for an `AbstractChainTrick` (its canonical
 [`PhaseType`](@ref) view, extended with the absorbing state). `sum(u)` is
 conserved at 1 for every `t`.
+For a lowered `branching` process from ComposedDistributions `u` is the
+expected number in each state, which grows as individuals start new ones.
 
 Only defined when SciMLBase is loaded (`using SciMLBase`, or any package that
 depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
@@ -1102,8 +1151,7 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
 Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
 after a time that follows `delay`.
 
-It holds the reactions of [`linear_chain_reactions`](@ref), which describes how
-`from` is used.
+It holds the reactions of [`linear_chain_reactions`](@ref), which describes how `from` and the rates are used.
 
 Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
@@ -1114,11 +1162,7 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species, which are
-    then numbered (default `nothing`).
-    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
-    and those of any other delay are `stage2`, `stage3` and so on.
-    `lower(tree, CTMC)` names each stage after its step.
+  - `prefix`: a `Symbol` that starts the names of the new species and rates, as for `linear_chain_reactions` (default `nothing`).
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples

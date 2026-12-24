@@ -32,7 +32,44 @@ The two vector-valued composers have no single scalar time to absorption, so the
 
 - `lower(::Choose)` activates exactly one alternative, chosen externally by the selector, so its generator is the block-diagonal union of the alternative generators.
 
-A composer whose branches are themselves `Parallel` or `Choose` cannot be folded into a phase-type (those lower to a joint `CTMC` over several states, whose vector or conditional meaning is not a scalar delay), so nesting one inside a scalar composer raises a clear error rather than a silent misrepresentation.
+A `Parallel` or `Choose` has several times and not one, so nothing can follow it in a chain and it cannot be a cause in a race; both are errors. It can be the last step of a chain, an outcome of a `Resolve`, or a branch of another `Parallel`, each lowered to a `CTMC`.
+
+A `branching` process lowers to the chain of one individual and the mean rate at which it starts others.
+
+LoweredDistributions.lower
+
+```julia
+lower(b::Branching)
+```
+
+Lower a branching process to the ODE of its expected number of individuals and events over time, which `ode_problem` builds.
+
+Each delay must lower to a chain of stages. A state of the result holds an expected number:
+- `birth` counts the births so far, without the ancestors, and any other outcome of the child is counted under its own name;
+
+- `child_<phase>` holds the potential children still to be resolved, and `child_noevent` those that never will be;
+
+- the course has the states that `lower(course, CTMC)` names, or `course_<j>` and `course` when it is a single delay;
+
+- `seeds` counts the ancestors, when they arrive with a gap law.
+
+Otherwise the ancestors are there at time 0, one of them or as many as `seeds` has zeros. Ancestors at later times are an error, as is a child or a course that reads its parent's course, since the rate of a birth then depends on more than the stage an individual is in.
+
+**Examples**
+
+```julia
+using LoweredDistributions, ComposedDistributions, Distributions
+using OrdinaryDiffEqTsit5
+using LoweredDistributions: ode_problem, state_index
+
+b = branching(
+    Poisson(2.0), Gamma(2.0, 2.0),
+    compete(:birth => Exponential(4.0), :blocked => Exponential(8.0))
+)
+m = lower(b)
+sol = solve(ode_problem(m, (0.0, 30.0)), Tsit5())
+sol(30.0)[state_index(m, :birth)]
+```
 
 LoweredDistributions.lower
 
@@ -50,7 +87,7 @@ lower(d::Compete, ::Type{CTMC})
 
 Lower a race between causes to a `CTMC` with one absorbing state per cause.
 
-The transient states are the joint phases of all the causes, and the first cause to exit decides which absorbing state the chain ends in. Absorbing states are named after the causes.
+The transient states are the joint phases of all the causes, and the first cause to exit decides which absorbing state the chain ends in. Absorbing states are named after the causes. A cause that may not happen can wait for good, and when every cause may, the chance that all do is held in a `:noevent` state.
 
 LoweredDistributions.lower
 
@@ -76,7 +113,7 @@ lower(d::Resolve, ::Type{CTMC})
 
 Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per outcome.
 
-The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in an absorbing state named `:noevent`, as a thinned delay does.
+The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in an absorbing state named `:noevent`, as a thinned delay does. An outcome that is a parallel or selector node keeps its joint states, each named after the outcome first.
 
 LoweredDistributions.lower
 

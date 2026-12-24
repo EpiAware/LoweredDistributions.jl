@@ -28,6 +28,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `final_size`: The distribution of the total number infected in a household of `n` people that starts with one infectious case.
 - `initial_distribution`: The probability of starting in each transient state of `m`, in the order of `subgenerator`.
 - `jump_problem`: Build a `JumpProcesses.JumpProblem` that exactly simulates a single individual jumping between `m`'s states at its generator rates (a Gillespie/Doob sample path of the underlying continuous-time Markov chain).
+- `linear_chain_rates`: The values that `delay` gives to the `rates` of `linear_chain_reactions`, in the same order.
 - `linear_chain_reactions`: Build the Catalyst species and reactions that move individuals from `from` to `to` after a time that follows `delay`.
 - `lower`: Lower a `Distribution` (or any distribution-shaped object defining `Statistics.mean` and `Statistics.var`) to a backend-agnostic dynamical-systems representation (an `AbstractLowering`).
 - `lowering_to_distribution`: Map a lowering back to a `Distributions.Distribution`.
