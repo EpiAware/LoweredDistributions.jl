@@ -149,7 +149,8 @@ end
 function _phase_type_h2(θ)
     scv = 1 + exp(θ[1])
     p = LoweredDistributions._hyperexponential_fit(2.0, scv)
-    return sum(p.S)
+    # Not a plain sum, which the fit keeps the same for every `scv`.
+    return sum(abs2, p.α) + sum(abs2, p.S)
 end
 
 # lower(Gamma(0.5, exp(θ[1]))) -> ode_problem -> a fixed-step Tsit5 solve ->
