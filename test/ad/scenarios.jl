@@ -101,6 +101,43 @@ end
     end
 end
 
+# A score with a value has a gradient, and one that is not zero everywhere, or
+# the scenario would test nothing. A replayed tape gives it too.
+@testitem "ReverseDiff compiled: every scenario, replayed elsewhere" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using ADFixtures, ForwardDiff, ReverseDiff
+
+    function is_scored(f, x)
+        try
+            return isfinite(f(x))
+        catch e
+            e isa ArgumentError || rethrow()
+            return false
+        end
+    end
+    @testset "$(scenario.name)" for scenario in ADFixtures.scenarios()
+        f, x = scenario.f, scenario.x
+        points = filter(
+            p -> is_scored(f, p), [
+                x, 1.7 .* x, [isodd(i) ? 2.5v : 0.4v for (i, v) in pairs(x)],
+                [isodd(i) ? 0.4v : 2.5v for (i, v) in pairs(x)],
+            ]
+        )
+        @test length(points) > 1
+        gradients = [ForwardDiff.gradient(f, p) for p in points]
+        @test all(g -> all(isfinite, g), gradients)
+        @test any(g -> maximum(abs, g) > 1.0e-12, gradients)
+        for recorded in points
+            tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+            for (p, gradient) in zip(points, gradients)
+                replayed = ReverseDiff.gradient!(zero(p), tape, p)
+                @test replayed ≈ gradient rtol = 1.0e-7
+            end
+        end
+    end
+end
+
 # Add latent (or other) scenario groups as the package needs, e.g.:
 # @testitem "ForwardDiff gradients (latent)" tags=[:ad, :forwarddiff]
 # setup=[ADHelpers] begin
