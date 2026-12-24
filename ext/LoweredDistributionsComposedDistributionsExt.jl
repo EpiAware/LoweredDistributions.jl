@@ -37,16 +37,22 @@ A `Parallel` or `Choose` has several times and not one, so nothing can follow it
 in a chain and it cannot be a cause in a race; both are errors.
 It can be the last step of a chain, an outcome of a `Resolve`, or a branch of
 another `Parallel`, each lowered to a `CTMC`.
+
+A `branching` process lowers to a `BranchingCTMC`, the chain of one individual
+and the mean rate at which it starts others.
 """
 module LoweredDistributionsComposedDistributionsExt
 
 using ComposedDistributions: Sequential, Parallel, Resolve, Compete, Choose,
-    Shared, NoEvent, Uncertain, Varying, component_names, node_children
+    Shared, NoEvent, Uncertain, Varying, Branching, component_names,
+    has_varying, node_children
 import ComposedDistributions: flat_dimension, reconstruct
+using Distributions: mean
 import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
-    CTMC, PhaseTypeDist, primal, state_index, _as_ctmc, _thinned,
+    CTMC, BranchingCTMC, PhaseTypeDist, primal, state_index, _as_ctmc,
+    _thinned,
     _split_noevent,
     _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
 
@@ -72,6 +78,14 @@ function _lowered_part(m::CTMC)
     iszero(primal(occurs)) || return _split_noevent(m)
     pt, _ = _split_noevent(CTMC(m.states, m.Q, start))
     return pt, occurs
+end
+function _lowered_part(l)
+    throw(
+        ArgumentError(
+            "the rates of a $(nameof(typeof(l))) change with the time since " *
+                "its own start, so it cannot be one part of a larger chain"
+        )
+    )
 end
 @noinline function _throw_several_times()
     throw(
@@ -619,6 +633,127 @@ function lower(d::Choose)
         _padded(start, length(states) - length(start))
     )
 end
+
+# --- Branching: individuals who start others --------------------------------
+
+@doc raw"""
+    lower(b::Branching)
+
+Lower a branching process to a `BranchingCTMC`, whose ODE gives the expected
+number of individuals and events over time.
+
+Each delay must lower to a chain of stages.
+A state of the result holds an expected number:
+
+  - `birth` counts the births so far, without the ancestors, and any other
+    outcome of the child is counted under its own name;
+  - `child_<phase>` holds the potential children still to be resolved, and
+    `child_noevent` those that never will be;
+  - the course has the states that `lower(course, CTMC)` names, or
+    `course_<j>` and `course` when it is a single delay;
+  - `seeds` counts the ancestors, when they arrive with a gap law.
+
+Otherwise the ancestors are there at time 0, one of them or as many as
+`seeds` has zeros.
+Ancestors at later times are an error, as is a child or a course that reads its
+parent's course, since the rate of a birth then depends on more than the
+stage an individual is in.
+
+# Examples
+
+```julia
+using LoweredDistributions, ComposedDistributions, Distributions
+using OrdinaryDiffEqTsit5
+using LoweredDistributions: ode_problem, state_index
+
+b = branching(
+    Poisson(2.0), Gamma(2.0, 2.0),
+    compete(:birth => Exponential(4.0), :blocked => Exponential(8.0))
+)
+m = lower(b)
+sol = solve(ode_problem(m, (0.0, 30.0)), Tsit5())
+sol(30.0)[state_index(m, :birth)]
+```
+"""
+function lower(b::Branching)
+    _check_no_parent(b.child)
+    _check_no_parent(b.course)
+    child = _child_block(b.child)
+    course = _course_block(b.course)
+    gap = _gap_block(b.seeds)
+    states = (child.states..., course.states..., gap.states...)
+    Q = _blockdiag((child.Q, course.Q, gap.Q))
+
+    # What each birth starts, and what each ancestor does.
+    potential = mean(b.offspring) .* child.start
+    none = zeros(length(gap.start))
+    born = vcat(potential, course.start, none)
+    next_gap = vcat(zero(potential), zero(course.start), gap.start)
+    # The rates into the counts of births and of ancestors.
+    k = length(child.states) + length(course.states)
+    births = _rates_into(Q, findfirst(==(:birth), child.states))
+    arrivals = isempty(gap.states) ? zero(births) :
+        _rates_into(Q, k + findfirst(==(:seeds), gap.states))
+    B = [
+        births[i] * born[j] + arrivals[i] * (born[j] + next_gap[j])
+            for i in eachindex(states), j in eachindex(states)
+    ]
+    start = _at_time_zero(b.seeds) .* born .+ next_gap
+    return BranchingCTMC(CTMC(states, Q, nothing), B, start)
+end
+_rates_into(Q, j) = [i == j ? zero(Q[i, j]) : Q[i, j] for i in axes(Q, 1)]
+
+function _check_no_parent(d)
+    d === nothing || !has_varying(d) || throw(
+        ArgumentError(
+            "the child or the course reads its parent's course, so the rate " *
+                "of a birth depends on more than the stage an individual is " *
+                "in, and no chain of stages gives the expected births"
+        )
+    )
+    return nothing
+end
+
+# A chain as its states, generator and start.
+_block(m::CTMC) = (; m.states, m.Q, start = _start(m))
+_no_block() = (states = (), Q = zeros(0, 0), start = zeros(0))
+
+# The phases of a child, and its share that never happens, are named after it,
+# so that they stay apart from those of the course.
+function _child_block(c)
+    m = _named_chain(c, :birth)
+    state_index(m, :birth) === nothing && throw(
+        ArgumentError(
+            "a branching child needs a `:birth` outcome; got $(m.states)"
+        )
+    )
+    states = ntuple(length(m.states)) do i
+        s = m.states[i]
+        ends = iszero(primal(m.Q[i, i])) && s !== :noevent
+        return ends ? s : Symbol(:child_, s)
+    end
+    return (; states, m.Q, start = _start(m))
+end
+_course_block(::Nothing) = _no_block()
+_course_block(c) = _block(_named_chain(c, :course))
+
+# How ancestors arrive: together at time 0, or with a chain for the gap between
+# them, which starts again at each arrival.
+_gap_block(::Nothing) = _no_block()
+_gap_block(gap) = _block(_named_chain(gap, :seeds))
+function _gap_block(times::AbstractVector)
+    all(iszero, times) || throw(
+        ArgumentError(
+            "an ODE starts at time 0, so ancestors at later times cannot be " *
+                "part of it; got seeds at $times. Give a gap law, or add the " *
+                "solutions started at each time"
+        )
+    )
+    return _no_block()
+end
+_at_time_zero(::Nothing) = 1
+_at_time_zero(times::AbstractVector) = length(times)
+_at_time_zero(gap) = 0
 
 # --- Block matrices ---------------------------------------------------------
 

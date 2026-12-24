@@ -23,9 +23,9 @@ using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 using Distributions: Gamma, Exponential, LogNormal, ccdf, cdf, cf, logccdf,
-    logpdf, mean, mgf, quantile, var
-using ComposedDistributions: NoEvent, sequential, resolve, compete, parallel,
-    choose
+    logpdf, mean, mgf, quantile, var, Poisson
+using ComposedDistributions: NoEvent, branching, sequential, resolve, compete,
+    parallel, choose
 using SciMLBase: solve
 using OrdinaryDiffEqTsit5: Tsit5
 using LoweredDistributions
@@ -36,7 +36,7 @@ using CensoredDistributions: CensoredDistributions  # discretises the kernels
 using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
-using LoweredDistributions: PiecewiseCTMC, final_size, ode_problem
+using LoweredDistributions: PiecewiseCTMC, final_size, ode_problem, state_index
 using LoweredDistributions: ChainStage, linear_chain_rates,
     lowering_to_distribution
 
@@ -102,6 +102,7 @@ const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
 const COMPOSED_CHANCES = "lower(composer, CTMC) with events that may not happen"
+const BRANCHING_BIRTHS = "lower(branching) expected births"
 const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
 const ODE_WEIGHTS = "ode_problem solve gradient in a branch probability only"
 const WITH_PARAMETERS_ERLANG =
@@ -568,6 +569,19 @@ function _composed_chances(θ)
         sum(m.init .* ends)
 end
 
+# The expected births of a branching process with a blocked child, a course and
+# ancestors that arrive with a gap law.
+function _branching_births(θ)
+    b = branching(
+        Poisson(exp(θ[1])), Gamma(2.0, exp(θ[2])),
+        compete(:birth => Gamma(2.0, exp(θ[3])), :blocked => Exponential(8.0));
+        seeds = Exponential(exp(θ[4]))
+    )
+    m = lower(b)
+    P = EpiAwareADTools.matrix_exp((m.chain.Q .+ m.births) .* 4.0)
+    return sum(m.start .* P[:, state_index(m, :birth)]) + 0.1 * sum(P)
+end
+
 # The rates of a reaction network, for a chain and for a delay that starts in
 # two stages and is rebuilt to start in one.
 function _network_rates(θ)
@@ -638,6 +652,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             name = COMPOSED_CHANCES,
             res1 = if with_reference
                 _reference(_composed_chances, θ9, ())
+            end
+        )
+    )
+
+    θ_births = [0.3, 0.2, 0.1, 0.4]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _branching_births, θ_births;
+            name = BRANCHING_BIRTHS,
+            res1 = if with_reference
+                _reference(_branching_births, θ_births, ())
             end
         )
     )

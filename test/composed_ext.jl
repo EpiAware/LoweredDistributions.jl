@@ -468,3 +468,79 @@ end
         sequential(:a_b => pair, :b_c => C), CTMC
     )
 end
+
+@testitem "Composed extension: a branching process as an ODE" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: ode_problem, state_index, jump_problem
+    using OrdinaryDiffEqTsit5, SciMLBase, JumpProcesses
+
+    at(b, s, t) = solve(
+        ode_problem(lower(b), (0.0, t)), Tsit5(); abstol = 1.0e-10,
+        reltol = 1.0e-10
+    ).u[end][state_index(lower(b), s)]
+
+    # Exponential births at rate `β` for each potential child: the expected
+    # births `B` follow the renewal equation, solved here in closed form.
+    R, β = 1.6, 0.25
+    b = branching(Poisson(R), Exponential(1 / β))
+    births(t) = R / (R - 1) * (exp(β * (R - 1) * t) - 1)
+    @test at(b, :birth, 7.0) ≈ births(7.0)
+    @test at(
+        branching(Poisson(R), Exponential(4.0); seeds = [0.0, 0.0]),
+        :birth, 7.0
+    ) ≈ 2 * births(7.0)
+
+    # A blocked child, and a course followed from each birth.
+    γ, δ = 0.1, 0.5
+    race = compete(
+        :birth => Exponential(1 / β), :blocked => Exponential(1 / γ)
+    )
+    m = lower(branching(Poisson(R), Exponential(1 / δ), race))
+    @test m.chain.states ==
+        (:child_p1_1, :birth, :blocked, :course_1, :course)
+    process = branching(Poisson(R), Exponential(1 / δ), race)
+    r = β * (R - 1) - γ
+    @test at(process, :birth, 5.0) ≈ R * β * (exp(r * 5) - 1) / r
+    @test at(process, :blocked, 5.0) ≈ R * γ * (exp(r * 5) - 1) / r
+    # Those born at time `s` have reached the event by `t` with the chance
+    # `1 - exp(-δ (t - s))`.
+    course = 1 - exp(-5δ) + R * β * sum(1:200_000) do i
+        s = 5 * (i - 0.5) / 200_000
+        exp(r * s) * (1 - exp(-δ * (5 - s))) * 5 / 200_000
+    end
+    @test at(process, :course, 5.0) ≈ course rtol = 1.0e-7
+
+    # Ancestors that arrive at a constant rate, with no births of their own.
+    alone = branching(Poisson(0.0), Exponential(1.0); seeds = Exponential(2.0))
+    @test at(alone, :seeds, 6.0) ≈ 3
+    many = branching(Poisson(R), Exponential(1 / β); seeds = Exponential(2.0))
+    s = β * (R - 1)
+    @test at(many, :birth, 6.0) ≈
+        0.5 * R / (R - 1) * ((exp(6s) - 1) / s - 6)
+
+    # Births and events that may never happen.
+    maybe(d, p) = resolve(:birth => (d, p), :none => no_event())
+    thinned = branching(
+        Poisson(2R), maybe(Exponential(1 / β), 0.5);
+        seeds = [0.0]
+    )
+    @test at(thinned, :birth, 7.0) ≈ births(7.0)
+    @test at(thinned, :child_noevent, 7.0) ≈ R * (1 + births(7.0))
+
+    @test_throws "cannot be part of it" lower(
+        branching(Poisson(R), Exponential(4.0); seeds = [0.0, 1.0])
+    )
+    reads = varying(t -> Exponential(t + 1.0); covariate = :parent_course)
+    @test_throws "reads its parent's course" lower(
+        branching(
+            Poisson(R), Exponential(4.0),
+            compete(:birth => Exponential(4.0), :blocked => reads)
+        )
+    )
+    @test_throws "`:birth` outcome" lower(
+        branching(
+            Poisson(R), compete(:a => Exponential(1.0), :b => Exponential())
+        )
+    )
+    @test_throws "expected numbers only" jump_problem(m, (0.0, 1.0))
+end

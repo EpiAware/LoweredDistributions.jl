@@ -11,13 +11,19 @@ module LoweredDistributionsSciMLBaseExt
 import LoweredDistributions: ode_problem
 using LoweredDistributions: AbstractLowering, _generator, lower
 using LoweredDistributions: _kolmogorov!, PiecewiseCTMC, _PiecewiseKolmogorov,
-    _piecewise_parameters
+    _piecewise_parameters, BranchingCTMC
 using SciMLBase: ODEFunction, ODEProblem, FullSpecialize, DiscreteCallback
 
 function ode_problem(m::AbstractLowering, tspan; u0 = nothing)
     gen = _generator(m)
-    Qt = permutedims(gen.Q)
-    u0v = u0 === nothing ? gen.u0 : u0
+    return _linear_problem(gen.Q, u0 === nothing ? gen.u0 : u0, tspan)
+end
+function ode_problem(m::BranchingCTMC, tspan; u0 = nothing)
+    start = u0 === nothing ? m.start : u0
+    return _linear_problem(m.chain.Q .+ m.births, start, tspan)
+end
+function _linear_problem(Q, u0v, tspan)
+    Qt = permutedims(Q)
     T = promote_type(eltype(Qt), eltype(u0v))
     u0v = T[T(x) for x in u0v]
     f = ODEFunction{true, FullSpecialize}(_kolmogorov!)
