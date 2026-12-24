@@ -195,6 +195,47 @@ end
     @test length(lower(Gamma(0.5, 1.0), PhaseType; max_phases = 1).α) == 2
 end
 
+@testitem "a delay too narrow to write out is an error on every route" begin
+    using LoweredDistributions, ComposedDistributions, Distributions, Test
+    using ConvolvedDistributions: convolved
+    using LoweredDistributions: lowering_to_distribution
+
+    E = Exponential(1.0)
+    for k in (1.0e6, 1.0e16, 1.0e20)
+        for d in (Gamma(k, 3 / k), LogNormal(1.0, 1 / sqrt(k)))
+            routes = (
+                () -> lower(d, PhaseType), () -> lower(d, CTMC),
+                () -> PhaseType(lower(d)), () -> Coxian(lower(d)),
+                () -> lower(convolved(d, E), PhaseType),
+                () -> lower(sequential(:a_b => d, :b_c => E)),
+                () -> lower(sequential(:a_b => d, :b_c => E), CTMC),
+                () -> lower(compete(:x => d, :y => E)),
+                () -> lower(resolve(:x => (d, 0.3), :y => E)),
+                () -> lower(parallel(:x => d, :y => E)),
+                () -> lower(branching(Poisson(2.0), d)),
+                () -> lower(branching(Poisson(2.0), E, d)),
+                () -> lower(shared(:tie, d), CTMC),
+            )
+            for route in routes
+                @test_throws "phases = k" route()
+            end
+        end
+    end
+    # A chain that stores the number has no matrix, so only a number past the
+    # largest integer is refused.
+    held = lower(Gamma(1.0e16, 3.0e-16))
+    @test mean(lowering_to_distribution(held)) ≈ 3.0
+    @test_throws "phases = k" lower(Gamma(1.0e20, 3.0e-20))
+
+    # The limit can be raised for a chain, and a race has one of its own.
+    chain = lower(Gamma(1200.0, 0.01))
+    @test_throws "phases = k" PhaseType(chain)
+    @test length(PhaseType(chain; max_phases = 1200).α) == 1200
+    narrow = Gamma(100.0, 0.05)
+    @test_throws "every pair" lower(compete(:x => narrow, :y => narrow))
+    @test_throws "every pair" lower(parallel(:x => narrow, :y => narrow))
+end
+
 @testitem "lower(dist, PhaseType) keeps the distribution's element type" begin
     using LoweredDistributions, Distributions, Test
 

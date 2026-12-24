@@ -12,12 +12,13 @@ module LoweredDistributionsConvolvedDistributionsExt
 # moment-matched approximation.
 
 import LoweredDistributions: lower
-using LoweredDistributions: PhaseType, PhaseTypeDist, _convolve_phase_types
+using LoweredDistributions: PhaseType, PhaseTypeDist, _MAX_STAGES,
+    _convolve_phase_types
 import ConvolvedDistributions: occurrence_probability
 using ConvolvedDistributions: Convolved, Difference, Product
 using Distributions: components
 
-function _lower_components(c::Convolved; max_phases::Int = 1_000)
+function _lower_components(c::Convolved; max_phases::Int = _MAX_STAGES)
     return _convolve_phase_types(
         map(
             d -> lower(d, PhaseType; max_phases),
@@ -39,7 +40,7 @@ lower(c::Convolved) = _lower_components(c)
 # The type-stable entry point mirrors `lower(::Distribution, PhaseType)` but
 # keeps the exact structural convolution rather than moment-fitting the whole
 # `Convolved` as one opaque distribution.
-function lower(c::Convolved, ::Type{PhaseType}; max_phases::Int = 1_000)
+function lower(c::Convolved, ::Type{PhaseType}; max_phases::Int = _MAX_STAGES)
     return _lower_components(c; max_phases)
 end
 

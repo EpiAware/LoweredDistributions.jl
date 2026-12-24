@@ -44,10 +44,37 @@ function Base.show(io::IO, s::ChainStage)
     return nothing
 end
 
+# The most stages a delay is written out in unless more are asked for. A dense
+# matrix of them takes 8 MB, and one of a million takes all the memory there is.
+const _MAX_STAGES = 1_000
+
+# `n` as a whole number of stages. A sampler can try a delay so narrow that the
+# number is past the largest `Int`.
+function _stage_count(n::Real)
+    n < 2.0^62 || _throw_many_stages(n, _MAX_STAGES)
+    return round(Int, n)
+end
+function _check_stages(k::Integer, limit::Integer)
+    k <= limit || _throw_many_stages(k, limit)
+    return nothing
+end
+@noinline function _throw_many_stages(k, limit)
+    throw(
+        ArgumentError(
+            "a delay this narrow needs $k stages, above the limit of " *
+                "$limit. Fix a smaller number with " *
+                "`lower(dist, PhaseType; phases = k)`, or, when the spread " *
+                "is being fitted, keep it away from zero. `max_phases` " *
+                "raises the limit, but the matrix has a row and a column " *
+                "for each stage"
+        )
+    )
+end
+
 # Round an integer-valued float (within tolerance) to an Int, else error: the
 # Erlang shape must be a whole number for an exact linear chain.
 function _erlang_shape(shape::Real)
-    k = round(Int, shape)
+    k = _stage_count(shape)
     isapprox(shape, k; atol = 1.0e-8) || throw(
         ArgumentError(
             "the linear chain trick is exact only for Exponential or Erlang " *

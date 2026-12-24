@@ -409,9 +409,10 @@ chance that all do is held in a `:noevent` state.
 function lower(d::Compete, ::Type{CTMC})
     parts = map(_part, d.delays)
     causes = map(_waiting, parts)
+    # This refuses a race of too many stages, so it comes first.
+    α, S = foldl((a, b) -> _race(b, a), causes)
     phases = map(c -> eachindex(c[1]), causes)
     joint = vec(collect(Iterators.product(phases...)))
-    α, S = foldl((a, b) -> _race(b, a), causes)
     rates = map(c -> _exits(c[2]), causes)
     exits = [rates[c][idx[c]] for idx in joint, c in eachindex(causes)]
     n = length(joint)
@@ -600,7 +601,26 @@ function _part(d::Compete)
 end
 
 # Two causes run side by side until either one exits.
-_race((α, S), (β, R)) = _product(α, β), _kron_sum(S, R)
+function _race((α, S), (β, R))
+    _check_pairs(length(α), length(β))
+    return _product(α, β), _kron_sum(S, R)
+end
+
+# Delays that run side by side need a stage for every pair of theirs. This many
+# take 200 MB.
+const _MAX_PAIRS = 5_000
+function _check_pairs(m, n)
+    m * n <= _MAX_PAIRS || throw(
+        ArgumentError(
+            "delays that run side by side, as in a race or a parallel tree, " *
+                "need a stage for every pair of theirs, here $m times $n, " *
+                "above the limit of $_MAX_PAIRS. Narrow delays need many, " *
+                "so use wider ones or, when a spread is being fitted, keep " *
+                "it away from zero"
+        )
+    )
+    return nothing
+end
 
 # --- Shared: transparent tie ------------------------------------------------
 
@@ -624,6 +644,7 @@ The chain starts from the product of the branches' initial distributions.
 """
 function lower(d::Parallel)
     return foldl(map(_branch, d.components, component_names(d))) do a, b
+        _check_pairs(length(a.states), length(b.states))
         states = _product(a.states, b.states, (x, y) -> Symbol(x, :__, y))
         CTMC(Tuple(states), _kron_sum(a.Q, b.Q), _product(a.init, b.init))
     end
