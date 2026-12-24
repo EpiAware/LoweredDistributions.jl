@@ -1,4 +1,7 @@
-# Stubs for the Catalyst extension, `ext/LoweredDistributionsCatalystExt.jl`.
+# Reactions from a lowered delay. The Catalyst extension builds them, in
+# `ext/LoweredDistributionsCatalystExt.jl`.
+
+const _Stages = Union{AbstractChainTrick, CTMC}
 
 @doc raw"""
     linear_chain_reactions(delay, from, to; prefix = nothing)
@@ -6,6 +9,9 @@
 
 Build the Catalyst species and reactions that move individuals from `from` to
 `to` after a time that follows `delay`.
+
+Each reaction's rate is a parameter of the network, with the delay's rate as its default.
+A model can then be fitted without building the network again: [`linear_chain_rates`](@ref) gives the values for another delay with the same stages.
 
 `from` is the first stage of the delay.
 An individual that enters `from` reaches `to` after a time drawn from the
@@ -31,10 +37,12 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
     With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
     and those of any other delay are `stage2`, `stage3` and so on.
     `lower(tree, CTMC)` names each stage after its step.
+    The rates are numbered in the same way, or named after the species they join, such as `I_to_stage2`.
+    Give each delay its own prefix when a network holds several, because parts with the same name are one part.
 
 # Returns
 
-A named tuple of `species`, the stages with `from` first, and `reactions`.
+A named tuple of `species`, the stages with `from` first, `reactions`, and `rates`, the parameters.
 
 # Examples
 
@@ -58,6 +66,7 @@ string.(built.species)
 # See also
 
   - [`reaction_system`](@ref): the same reactions as a `ReactionSystem`.
+  - [`linear_chain_rates`](@ref): the values of `rates` for another delay.
 """
 function linear_chain_reactions end
 
@@ -71,13 +80,106 @@ function linear_chain_reactions(args...; kwargs...)
 end
 
 @doc raw"""
+    linear_chain_rates(delay, from, to)
+    linear_chain_rates(delay, to)
+
+The values that `delay` gives to the `rates` of [`linear_chain_reactions`](@ref), in the same order.
+
+Use it to fit a delay inside a larger model.
+Build the network once, then set its rates from each new delay.
+The new delay must have the same stages as the one the network was built from.
+
+It does not need Catalyst.jl.
+
+# Arguments
+
+  - `delay`: a distribution, or its lowering from [`lower`](@ref).
+  - `from`, `to`: as given to `linear_chain_reactions`.
+    Only whether `from` is given matters here.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions, Catalyst
+using LoweredDistributions: linear_chain_rates, linear_chain_reactions
+
+t = Catalyst.default_t()
+@species I(t) R(t)
+built = linear_chain_reactions(Gamma(3.0, 1.0), I, R)
+string.(built.rates) .=> linear_chain_rates(Gamma(3.0, 2.0), I, R)
+
+# output
+
+3-element Vector{Pair{String, Float64}}:
+      "I_to_stage2" => 0.5
+ "stage2_to_stage3" => 0.5
+      "stage3_to_R" => 0.5
+```
+
+# See also
+
+  - [`with_parameters`](@ref): new rates for the lowered delay itself.
+"""
+function linear_chain_rates(delay, species...)
+    return linear_chain_rates(lower(delay), species...)
+end
+linear_chain_rates(chain::_Stages, to) = map(last, _moves(PhaseType(chain)))
+function linear_chain_rates(chain::_Stages, from, to)
+    return map(last, _moves(_single_start(PhaseType(chain))))
+end
+function linear_chain_rates(m::PiecewiseCTMC, from, to)
+    length(m.chain.states) == 2 || throw(
+        ArgumentError(
+            "only a piecewise hazard on one exponential stage has reactions; " *
+                "this one has $(length(m.chain.states)) states"
+        )
+    )
+    return [m.chain.Q[1, 2]; m.multipliers]
+end
+
+# The moves of a delay as `(i, j, rate)`, row by row, where `j` is one more than
+# the number of stages for the move out of the delay. The exit rate of a stage
+# with no way out can be rounding error, which is not a move.
+function _moves(pt::PhaseType)
+    S = pt.S
+    k = size(S, 1)
+    rate(i, j) = j > k ? -sum(S[i, :]) : S[i, j]
+    return [
+        (i, j, rate(i, j)) for i in 1:k for j in 1:(k + 1)
+            if i != j && rate(i, j) > -8 * eps() * S[i, i]
+    ]
+end
+
+# The same law with every individual starting in one stage, so that stage can be
+# the `from` species. A mixture of two exponentials becomes the faster stage,
+# then the slower one with some probability.
+function _single_start(pt::PhaseType)
+    α, S = pt.α, pt.S
+    count(>(0), α) == 1 && return pt
+    if length(α) == 2 && iszero(S[1, 2]) && iszero(S[2, 1])
+        fast, slow = S[1, 1] <= S[2, 2] ? (1, 2) : (2, 1)
+        λ, μ = -S[fast, fast], -S[slow, slow]
+        onward = α[slow] * (λ - μ)
+        return PhaseType([one(λ), zero(λ)], [-λ onward; zero(λ) -μ])
+    end
+    throw(
+        ArgumentError(
+            "this delay starts in $(count(>(0), α)) of its stages, so `from` " *
+                "cannot be the first one. Use " *
+                "`linear_chain_reactions(delay, to)` for the stages alone, " *
+                "and split arrivals between them with " *
+                "`initial_distribution(delay)`"
+        )
+    )
+end
+
+@doc raw"""
     reaction_system(delay, from, to; prefix = nothing, name = :lowered)
 
 Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
 after a time that follows `delay`.
 
-It holds the reactions of [`linear_chain_reactions`](@ref), which describes how
-`from` is used.
+It holds the reactions of [`linear_chain_reactions`](@ref), which describes how `from` and the rates are used.
 
 Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
@@ -93,6 +195,8 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
     With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
     and those of any other delay are `stage2`, `stage3` and so on.
     `lower(tree, CTMC)` names each stage after its step.
+    The rates are numbered in the same way, or named after the species they join, such as `I_to_stage2`.
+    Give each delay its own prefix when a network holds several, because parts with the same name are one part.
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples
@@ -147,8 +251,9 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in 
 
   - `rs`: a Catalyst `ReactionSystem`.
   - `infected`: a vector of the infected species, in the order of the rows and columns of `F` and `V`.
-  - `values`: a `Dict` giving a number for every parameter and every species that is not infected, such as the disease-free population.
+  - `values`: a `Dict` giving a number for every parameter with no default and every species that is not infected, such as the disease-free population.
     The infected species are set to zero.
+    A parameter with a default, such as the rate of a lowered delay, can be left out.
     When a rate changes over time, it also gives the time, as `t => 2.0`, and the matrices are those of the rates at that time.
 
 # Returns

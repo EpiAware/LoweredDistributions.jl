@@ -42,6 +42,7 @@ end
 
 @testitem "linear_chain_reactions: `from` is the first stage" begin
     using LoweredDistributions, Distributions, Catalyst
+    using Catalyst.ModelingToolkitBase: getdefault
     using LoweredDistributions: linear_chain_reactions, reaction_system
 
     t = Catalyst.default_t()
@@ -49,7 +50,9 @@ end
     built = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
     @test string.(built.species) == ["I(t)", "I2(t)", "I3(t)"]
     @test length(built.reactions) == 3
-    @test all(rx -> rx.rate ≈ 1 / 1.5, built.reactions)
+    @test all(map(isequal, [r.rate for r in built.reactions], built.rates))
+    @test string.(built.rates) == ["I_rate1", "I_rate2", "I_rate3"]
+    @test getdefault.(built.rates) ≈ fill(1 / 1.5, 3)
     @test nameof(reaction_system(Gamma(3.0, 1.5), I, R; name = :x)) == :x
 end
 
@@ -205,4 +208,73 @@ end
     @test_throws "the time `t`" next_generation_matrices(
         seasonal, [E, I], Dict(S => 1.0, R => 0.0, beta => 0.5)
     )
+end
+
+@testitem "linear_chain_rates: fit a network without building it again" begin
+    using LoweredDistributions, Distributions, Catalyst, ForwardDiff
+    using Catalyst.ModelingToolkitBase: getdefault, setp_oop
+    using OrdinaryDiffEqTsit5
+    using LoweredDistributions: ctmc, linear_chain_rates,
+        linear_chain_reactions, next_generation_matrices
+
+    t = Catalyst.default_t()
+    @species S(t) I(t) R(t)
+    @parameters β
+    function outbreak(built)
+        infect = [
+            Reaction(β, [S, i], [I, i], [1, 1], isequal(i, I) ? [2] : [1, 1])
+                for i in built.species if !isequal(i, I)
+        ]
+        push!(infect, Reaction(β, [S, I], [I], [1, 1], [2]))
+        rs = complete(ReactionSystem([infect; built.reactions], t; name = :sir))
+        u0 = [
+            s => isequal(s, S) ? 0.99 : isequal(s, I) ? 0.01 : 0.0
+                for s in Catalyst.species(rs)
+        ]
+        return rs, ODEProblem(rs, [u0; β => 0.6], (0.0, 20.0))
+    end
+    recovered(prob) = solve(
+        prob, Tsit5(); reltol = 1.0e-9, abstol = 1.0e-11, save_everystep = false
+    )[R][end]
+    # The last starts in two stages, so its rates are those of a rebuilt chain.
+    # The first stage of the third has no way out but to the next two, whose
+    # rates do not sum to it exactly.
+    branched(m) = ctmc(
+        :a => (:b => 0.1 * m, :c => 0.2, :d => 0.3), :b => (:e => 1.0),
+        :c => (:e => 2.0), :d => (:e => m)
+    )
+    for delay in (
+            m -> Gamma(3.0, m), m -> Exponential(m), branched,
+            m -> Gamma(0.5, m),
+        )
+        built = linear_chain_reactions(delay(1.5), I, R)
+        _, prob = outbreak(built)
+        set = setp_oop(prob, built.rates)
+        refit(m) = recovered(
+            remake(prob; p = set(prob, linear_chain_rates(delay(m), I, R)))
+        )
+        again(m) = recovered(
+            last(outbreak(linear_chain_reactions(delay(m), I, R)))
+        )
+        @test refit(1.5) ≈ recovered(prob) rtol = 1.0e-10
+        @test refit(2.5) ≈ again(2.5) rtol = 1.0e-7
+        slope = (again(2.5 + 1.0e-3) - again(2.5 - 1.0e-3)) / 2.0e-3
+        @test ForwardDiff.derivative(refit, 2.5) ≈ slope rtol = 1.0e-4
+    end
+
+    # Without `from`, the rates are those of the stages as they are.
+    mixed = lower(Gamma(0.5, 2.0))
+    built = linear_chain_reactions(mixed, R)
+    @test linear_chain_rates(mixed, R) ≈ getdefault.(built.rates)
+    @test string.(built.rates) == ["stage1_to_R", "stage2_to_R"]
+
+    # The default rates stand in the matrices of the next generation.
+    built = linear_chain_reactions(Gamma(2.0, 2.0), I, R)
+    rs, _ = outbreak(built)
+    at = Dict(S => 1.0, R => 0.0, β => 0.6)
+    m = next_generation_matrices(rs, built.species, at)
+    @test sum(m.F * inv(m.V); dims = 1)[1] ≈ 0.6 * 4.0
+    faster = merge(at, Dict(built.rates .=> 1.0))
+    m = next_generation_matrices(rs, built.species, faster)
+    @test sum(m.F * inv(m.V); dims = 1)[1] ≈ 0.6 * 2.0
 end

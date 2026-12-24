@@ -37,12 +37,14 @@ using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
 using LoweredDistributions: PiecewiseCTMC, final_size, ode_problem
-using LoweredDistributions: ChainStage, lowering_to_distribution
+using LoweredDistributions: ChainStage, linear_chain_rates,
+    lowering_to_distribution
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
 
 const CTMC_BUILDER = "ctmc(specs...) builder + transition_probability gradient"
+const NETWORK_RATES = "linear_chain_rates gradient, reaction network"
 const MATRIX_EXP_DIRECT = "matrix_exp/transition_probability direct gradient"
 const PHASE_TYPE_H2 = "phase_type hyperexponential (α, S) gradient"
 const ODE_SURVIVAL = "ode_problem solve survival gradient (PhaseType)"
@@ -533,6 +535,14 @@ function _with_parameters_ctmc_transition(θ)
     )[1, 2]
 end
 
+# The rates of a reaction network, for a chain and for a delay that starts in
+# two stages and is rebuilt to start in one.
+function _network_rates(θ)
+    fixed = linear_chain_rates(Gamma(3.0, exp(θ[1])), 1, 2)
+    rebuilt = linear_chain_rates(Gamma(0.5, exp(θ[2])), 1, 2)
+    return sum(abs2, fixed) + sum(abs2, rebuilt)
+end
+
 @doc raw"""
     scenarios(; with_reference = false, category = :marginal)
 
@@ -584,6 +594,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             _ode_survival, θ4;
             name = ODE_SURVIVAL,
             res1 = with_reference ? _reference(_ode_survival, θ4, ()) : nothing
+        )
+    )
+
+    θ5 = [0.4, 0.2]
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _network_rates, θ5;
+            name = NETWORK_RATES,
+            res1 = if with_reference
+                _reference(_network_rates, θ5, ())
+            end
         )
     )
 

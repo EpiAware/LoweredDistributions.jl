@@ -94,13 +94,19 @@ end
 
 @testitem "linear_chain_reactions of a PiecewiseCTMC is one time-varying reaction" begin
     using LoweredDistributions, Catalyst
-    using LoweredDistributions: ctmc, linear_chain_reactions, reaction_system
+    using Catalyst.ModelingToolkitBase: getdefault
+    using LoweredDistributions: ctmc, linear_chain_rates,
+        linear_chain_reactions, reaction_system
 
     t = Catalyst.default_t()
     @species From(t) To(t)
     m = PiecewiseCTMC(ctmc(:on => (:done => 2.0)), [1.0], [1.0, 3.0])
     built = linear_chain_reactions(m, From, To)
     @test length(built.reactions) == 1
+    @test string.(built.rates) ==
+        ["From_to_To", "From_to_To_multiplier1", "From_to_To_multiplier2"]
+    @test getdefault.(built.rates) == [2.0, 1.0, 3.0]
+    @test linear_chain_rates(m, From, To) == [2.0, 1.0, 3.0]
     rs = reaction_system(m, From, To)
     @test rs isa Catalyst.ReactionSystem
     # A chain with more than one transient state has no single rate.
