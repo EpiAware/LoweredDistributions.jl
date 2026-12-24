@@ -739,7 +739,10 @@ function _check_no_parent(d)
         ArgumentError(
             "the child or the course reads its parent's course, so the rate " *
                 "of a birth depends on more than the stage an individual is " *
-                "in, and no chain of stages gives the expected births"
+                "in. For a child blocked at an event of its parent, lower " *
+                "the race with that event's delay instead, such as " *
+                "`compete(:birth => delay, :blocked => isolation_delay)`, " *
+                "which has the same expected births"
         )
     )
     return nothing
