@@ -4,6 +4,7 @@ md"""
 A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters.
 By default `lower` chooses the number of compartments from the delay, so the number jumps as a parameter moves.
 Fix the number of compartments once, and let only their rates change.
+A compiled ReverseDiff tape needs this: it keeps the number it was recorded with, and gives an error when a delay needs another.
 """
 
 using LoweredDistributions

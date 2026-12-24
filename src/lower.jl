@@ -65,7 +65,7 @@ function lower(d::Exponential)
 end
 
 function lower(d::Gamma)
-    scv = 1 / shape(d)
+    scv = _held_choice(1 / shape(d))
     scv <= 1 && return ErlangChain(compartment_stages(d; moment_match = true))
     # Build the hyperexponential PhaseType directly rather than via
     # `lower(d)`, whose own `Union{ErlangChain, PhaseType}` return type
