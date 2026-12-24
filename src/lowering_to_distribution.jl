@@ -62,9 +62,9 @@ end
 function Distributions.partype(d::PhaseTypeDist)
     return promote_type(map(eltype, Distributions.params(d))...)
 end
-function EpiAwareADTools.primal_distribution(d::PhaseTypeDist)
-    pt = PhaseType(primal(d.pt.α), primal(d.pt.S))
-    return PhaseTypeDist(pt, primal(d.occurrence))
+function EpiAwareADTools.map_params(g::G, d::PhaseTypeDist) where {G}
+    pt = PhaseType(map(g, d.pt.α), map(g, d.pt.S))
+    return PhaseTypeDist(pt, g(d.occurrence))
 end
 
 function Base.show(io::IO, d::PhaseTypeDist)

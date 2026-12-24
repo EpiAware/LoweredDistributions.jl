@@ -1,6 +1,6 @@
 module LoweredDistributionsReverseDiffExt
 
-import LoweredDistributions: _dense, _quantile_root
+import LoweredDistributions: _chosen_again, _dense, _quantile_root
 using Distributions: Distributions
 using EpiAwareADTools: primal, primal_distribution
 using ReverseDiff: ReverseDiff, SpecialInstruction, TrackedReal
@@ -49,6 +49,51 @@ end
 @noinline function ReverseDiff.special_reverse_exec!(
         instruction::SpecialInstruction{typeof(_quantile_root)}
     )
+    ReverseDiff.unseed!(instruction.output)
+    return nothing
+end
+
+# A call that is made again on each replay, with its derivative.
+struct _Again{F}
+    f::F
+end
+
+function _chosen_again(::Type{<:TrackedReal}, f::F, args::Vararg{Any, N}) where
+    {F, N}
+    tape = ReverseDiff.tape(args...)
+    value = f(map(_current, args)...)
+    tape === ReverseDiff.NULL_TAPE && return value
+    output = ReverseDiff.track(value, tape)
+    ReverseDiff.record!(tape, SpecialInstruction, _Again(f), args, output)
+    return output
+end
+
+_current(x) = (_pull(x); primal(x))
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::SpecialInstruction{<:_Again}
+    )
+    values = map(_current, instruction.input)
+    ReverseDiff.value!(instruction.output, instruction.func.f(values...))
+    return nothing
+end
+
+# The derivative is that of a new tape, which makes the choices the values call
+# for. Numbers are held in vectors, as a tape takes only arrays.
+@noinline function ReverseDiff.special_reverse_exec!(
+        instruction::SpecialInstruction{<:_Again}
+    )
+    values = map(_current, instruction.input)
+    arrays = map(x -> x isa Real ? [x] : x, values)
+    call(xs...) = instruction.func.f(
+        map((x, v) -> v isa Real ? x[1] : x, xs, values)...
+    )
+    slopes = ReverseDiff.gradient(call, arrays)
+    seed = ReverseDiff.deriv(instruction.output)
+    foreach(instruction.input, slopes) do x, slope
+        x isa Real ? ReverseDiff._add_to_deriv!(x, seed * only(slope)) :
+            ReverseDiff._add_to_deriv!(x, seed .* slope)
+    end
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end
