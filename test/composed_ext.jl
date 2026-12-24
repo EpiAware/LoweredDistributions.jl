@@ -469,6 +469,16 @@ end
     )
 end
 
+@testitem "Composed extension: a step whose rates change is refused" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using ModifiedDistributions: gate
+
+    stepped = gate(Exponential(2.0), 1.0, 3.0)
+    @test_throws "change with the time since its own start" lower(
+        sequential(:a_b => stepped, :b_c => Exponential(1.0))
+    )
+end
+
 @testitem "Composed extension: a branching process as an ODE" begin
     using LoweredDistributions, ComposedDistributions, Distributions
     using LoweredDistributions: ode_problem, state_index, jump_problem
