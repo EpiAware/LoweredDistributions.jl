@@ -571,8 +571,8 @@ sum(sol.u[end])
 
 ## `linear_chain_reactions`
 
-    linear_chain_reactions(delay, from, to; prefix = :stage)
-    linear_chain_reactions(delay, to; prefix = :stage)
+    linear_chain_reactions(delay, from, to; prefix = nothing)
+    linear_chain_reactions(delay, to; prefix = nothing)
 
 Build the Catalyst species and reactions that move individuals from `from` to
 `to` after a time that follows `delay`.
@@ -596,8 +596,11 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species (default
-    `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species, which are
+    then numbered (default `nothing`).
+    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
+    and those of any other delay are `stage2`, `stage3` and so on.
+    `lower(tree, CTMC)` names each stage after its step.
 
 # Returns
 
@@ -909,6 +912,7 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`); the method lives in 
   - `infected`: a vector of the infected species, in the order of the rows and columns of `F` and `V`.
   - `values`: a `Dict` giving a number for every parameter and every species that is not infected, such as the disease-free population.
     The infected species are set to zero.
+    When a rate changes over time, it also gives the time, as `t => 2.0`, and the matrices are those of the rates at that time.
 
 # Returns
 
@@ -1093,7 +1097,7 @@ by name in the isolated `test/algebraic_petri` test environment instead (see
 
 ## `reaction_system`
 
-    reaction_system(delay, from, to; prefix = :stage, name = :lowered)
+    reaction_system(delay, from, to; prefix = nothing, name = :lowered)
 
 Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to`
 after a time that follows `delay`.
@@ -1110,8 +1114,11 @@ Only defined when Catalyst.jl is loaded (`using Catalyst`).
 
 # Keyword Arguments
 
-  - `prefix`: a `Symbol` that starts the names of the new species (default
-    `:stage`).
+  - `prefix`: a `Symbol` that starts the names of the new species, which are
+    then numbered (default `nothing`).
+    With `nothing`, the stages of a [`CTMC`](@ref) keep the names of its states,
+    and those of any other delay are `stage2`, `stage3` and so on.
+    `lower(tree, CTMC)` names each stage after its step.
   - `name`: the `ReactionSystem`'s name (default `:lowered`).
 
 # Examples
