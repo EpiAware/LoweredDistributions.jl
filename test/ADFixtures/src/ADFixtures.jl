@@ -493,9 +493,8 @@ function _composed_weights(θ)
     path = sequential(:s => Exponential(3.0), :end => _mixed_delay(θ))
     joint = lower(parallel(:x => path, :y => Exponential(3.0)))
     switch = lower(choose(:x => _mixed_delay(θ), :y => Exponential(3.0)))
-    b = state_index(switch, :x_b)
-    return sum(joint.init .* transition_probability(joint, 2.0)[:, end]) +
-        sum(switch.init .* transition_probability(switch, 2.0)[:, b])
+    return absorption_probability(joint, :x_b__y, 2.0) +
+        absorption_probability(switch, :x_b, 2.0)
 end
 function _ode_weights(θ)
     prob = ode_problem(lower(_mixed_delay(θ)), (0.0, 2.0))
