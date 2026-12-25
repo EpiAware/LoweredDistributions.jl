@@ -9,7 +9,6 @@ module LoweredDistributionsAlgebraicPetriExt
 
 import LoweredDistributions: petri_net
 using LoweredDistributions: AbstractLowering, _generator, lower
-using Distributions: Distribution
 using AlgebraicPetri: AlgebraicPetri, LabelledPetriNet
 
 function petri_net(m::AbstractLowering; prefix::Symbol = :state)
@@ -17,13 +16,13 @@ function petri_net(m::AbstractLowering; prefix::Symbol = :state)
     Q = gen.Q
     eltype(Q) <: Real || throw(
         ArgumentError(
-            "petri_net needs constant transition rates (a Real element type); " *
-                "got $(eltype(Q)). AlgebraicPetri's vectorfield also accepts a " *
-                "time/state-varying Function rate per transition, but this " *
-                "package's lowerings are always constant-rate (or an AD dual, " *
-                "still Real) — a non-Real Q signals something has gone wrong " *
-                "upstream, so this is rejected explicitly rather than silently " *
-                "passed through."
+            "petri_net needs constant transition rates (a Real element " *
+                "type); got $(eltype(Q)). AlgebraicPetri's vectorfield also " *
+                "accepts a time/state-varying Function rate per " *
+                "transition, but this package's lowerings are always " *
+                "constant-rate (or an AD dual, still Real) — a non-Real Q " *
+                "signals something has gone wrong upstream, so this is " *
+                "rejected explicitly rather than silently passed through."
         )
     )
     n = size(Q, 1)
@@ -49,7 +48,7 @@ function petri_net(m::AbstractLowering; prefix::Symbol = :state)
     return (petri_net = net, rates = rates, u0 = u0)
 end
 
-function petri_net(dist::Distribution; kwargs...)
+function petri_net(dist; kwargs...)
     return petri_net(lower(dist); kwargs...)
 end
 

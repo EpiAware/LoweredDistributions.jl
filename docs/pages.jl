@@ -32,12 +32,14 @@ pages = [
     "Tutorials" => [
         "Overview" => "tutorials/index.md",
         "Lowering" => [
+            "The forms a lowering can take" => "tutorials/lowering-forms.md",
             "Lowering a distribution to a dynamical system" => "tutorials/lowering-backends.md",
             "SciMLBase: the ODE view" => "tutorials/backend-sciml.md",
             "Catalyst: reaction networks" => "tutorials/backend-catalyst.md",
             "JumpProcesses: stochastic simulation" => "tutorials/backend-jump.md",
             "AlgebraicPetri: Petri nets" => "tutorials/backend-petri.md",
             "Composing delays" => "tutorials/composing-delays.md",
+            "An outbreak model from a tree of delays" => "tutorials/outbreak-model.md",
         ],
         "Fitting under AD (Turing)" => "tutorials/fitting-ad-stable.md",
     ],
@@ -47,9 +49,13 @@ pages = [
         "Extensions" => [
             "AlgebraicPetri" => "extensions/algebraic-petri.md",
             "Catalyst" => "extensions/catalyst.md",
+            "CensoredDistributions" => "extensions/censored-distributions.md",
+            "ChainRulesCore + SciMLBase" => "extensions/odeadjoint.md",
             "ComposedDistributions" => "extensions/composed-distributions.md",
             "ConvolvedDistributions" => "extensions/convolved-distributions.md",
             "JumpProcesses" => "extensions/jump-processes.md",
+            "ModifiedDistributions" => "extensions/modified-distributions.md",
+            "ReverseDiff" => "extensions/reverse-diff.md",
             "SciMLBase" => "extensions/sci-mlbase.md",
         ],
     ],

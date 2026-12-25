@@ -14,8 +14,8 @@ over time.
   `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit),
   and the type-stable canonical [`lower(dist, PhaseType)`](@ref) form,
   including the AD-stable fixed-phase-count path.
-- **Evaluation**: the [`ctmc`](@ref) builder combined with
-  [`transition_probability`](@ref)'s matrix exponential, and the phase-type
+- **Evaluation**: the [`ctmc`](@ref LoweredDistributions.ctmc) builder combined with
+  [`transition_probability`](@ref LoweredDistributions.transition_probability)'s matrix exponential, and the phase-type
   survival read directly off a canonical `(α, S)` — this package's closest
   analogue to a `logpdf`-style scoring hot path, since every representation
   canonicalises to a phase-type before it is scored.
@@ -44,20 +44,13 @@ benchpkg --rev=main,dirty --script=benchmark/benchmarks.jl
 
 ## Framework-specialisation check
 
-The lowering bridges above are framework-agnostic: `reaction_system` builds
-its Catalyst reactions off the same generic `(α, S)` phase-type walk
-regardless of which distribution produced it, rather than special-casing an
-Erlang chain. The block below checks that genericity is not a performance
-problem, by comparing an Erlang passage time built two ways: a hand-written
-Catalyst reaction chain (the framework-native form) against
-[`reaction_system`](@ref) applied to [`lower`](@ref)'s `ErlangChain` fit of
-the equivalent `Gamma`. It runs live at docs-build time (a small
-[Chairmarks](https://github.com/LilithHafner/Chairmarks.jl) budget per point), so
-the numbers below always reflect the current lowering code, not a pasted
-snapshot.
+`reaction_system` builds its Catalyst reactions from the phase type of any delay.
+The block below compares it with a hand-written Catalyst chain for the same Erlang delay.
+It runs when the docs are built, with a small [Chairmarks](https://github.com/LilithHafner/Chairmarks.jl) budget for each point.
 
 ```@example benchmarks
 using Catalyst, LoweredDistributions, Distributions, OrdinaryDiffEqTsit5
+using LoweredDistributions: reaction_system
 using Chairmarks
 
 const RATE = 1.0
@@ -65,12 +58,9 @@ t = Catalyst.default_t()
 Catalyst.@species Src(t) Snk(t)
 
 function native_chain(k)
-    species = [(Catalyst.@species $(Symbol(:S, i))(t))[1] for i in 1:k]
-    rxs = Reaction[Reaction(RATE, [Src], [species[1]])]
-    for i in 1:(k - 1)
-        push!(rxs, Reaction(RATE, [species[i]], [species[i + 1]]))
-    end
-    push!(rxs, Reaction(RATE, [species[k]], [Snk]))
+    later = [(Catalyst.@species $(Symbol(:S, i))(t))[1] for i in 2:k]
+    path = [Src; later; Snk]
+    rxs = [Reaction(RATE, [path[i]], [path[i + 1]]) for i in 1:k]
     return ReactionSystem(rxs, t; name = :native)
 end
 
@@ -98,12 +88,7 @@ for k in (3, 10, 25)
 end
 ```
 
-A ratio near 1 means the generic path costs about the same as writing the
-chain by hand. Construction runs a flat few percent slower — the extra
-allocations from the generic phase-species-building loop — and does not grow
-with the phase count; the ODE solve is at parity, since by the time the
-system reaches the solver both paths have produced the same list of
-reactions.
+A ratio near 1 means `reaction_system` costs about the same as writing the chain by hand.
 
 ## Reading the history
 

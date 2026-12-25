@@ -1,94 +1,178 @@
 module LoweredDistributionsCatalystExt
 
-# Catalyst.jl bridge: turns any AbstractChainTrick's canonical PhaseType(α, S)
-# view into Catalyst Reactions, so a lowered delay can be slotted onto a
-# transition of a reaction network. Ported and generalised from
-# CensoredDistributions.jl's `CensoredDistributionsCatalystExt` (which built
-# reactions straight off an Erlang `(rate, stages)` chain); routing through
-# `PhaseType` here means the SAME builder covers ErlangChain, Coxian, and a
-# genuinely branching PhaseType (the over-dispersed hyperexponential fit),
-# rather than one builder per representation.
+# Catalyst.jl bridge: the stages of a lowered delay as species and reactions.
 
-import LoweredDistributions: linear_chain_reactions, reaction_system
-using LoweredDistributions: AbstractChainTrick, PhaseType, lower
-using Distributions: Distribution
-using Catalyst: Catalyst, Reaction, ReactionSystem, @species, default_t
+import LoweredDistributions: linear_chain_reactions, reaction_system,
+    next_generation_matrices
+using LoweredDistributions: CTMC, PhaseType, PiecewiseCTMC, _Stages, _moves,
+    _single_start, _transient_states, linear_chain_rates, lower
+using Catalyst: Catalyst, Reaction, ReactionSystem, @parameters, @species,
+    default_t
 
-function _phase_species(k::Int, prefix::Symbol)
+function linear_chain_reactions(dist, args...; kwargs...)
+    return linear_chain_reactions(lower(dist), args...; kwargs...)
+end
+
+function linear_chain_reactions(
+        chain::_Stages, to; prefix::Union{Symbol, Nothing} = nothing
+    )
+    pt = PhaseType(chain)
+    names = _names(prefix, Symbol(:to_, Catalyst.getname(to)))
+    stages = map(_species, _stage_names(chain, pt, names, prefix))
+    _check_new(stages, (to,))
+    return _network(pt, stages, to, names.rate)
+end
+
+function linear_chain_reactions(
+        chain::_Stages, from, to; prefix::Union{Symbol, Nothing} = nothing
+    )
+    law = PhaseType(chain)
+    pt = _single_start(law)
+    first_stage = findfirst(>(0), pt.α)
+    # A chain rebuilt to start in one stage no longer has the stages it named.
+    names = _names(prefix, _between(from, to))
+    named = pt === law ? chain : pt
+    stages = map(_species, _stage_names(named, pt, names, prefix))
+    others = deleteat!(copy(stages), first_stage)
+    _check_new(others, (from, to))
+    stages[first_stage] = from
+    built = _network(pt, stages, to, names.rate)
+    return merge(built, (; species = [from; others]))
+end
+
+function _species(name::Symbol)
     t = default_t()
-    return Any[(@species $(Symbol(prefix, j))(t))[1] for j in 1:k]
+    return only(@species $name(t))
+end
+# What the names of the stages and rates start with. Without a prefix they hold
+# the species that the delay joins, so that two delays in a network stay apart.
+_names(prefix::Symbol, ends) = (; stage = prefix, rate = Symbol(prefix, :_rate))
+function _names(::Nothing, ends::Symbol)
+    return (; stage = Symbol(ends, :_stage), rate = Symbol(ends, :_rate))
+end
+_between(from, to) = Symbol(Catalyst.getname(from), :_to_, Catalyst.getname(to))
+# A `CTMC` names its own stages; those of another chain are numbered.
+function _stage_names(chain, pt, names, prefix)
+    return [Symbol(names.stage, j) for j in eachindex(pt.α)]
+end
+function _stage_names(chain::CTMC, pt, names, ::Nothing)
+    return [Symbol(chain.states[j]) for j in _transient_states(chain)]
 end
 
-# Build the entry (from -> each phase), internal (phase -> phase, off-diagonal
-# S), and exit (phase -> to, the row shortfall) reactions for a canonical
-# phase-type.
-#
-# Every entry reaction consumes the SAME `from` species, so Catalyst's
-# mass-action semantics make them race: an individual is routed to phase `j`
-# with probability `rate_j / sum(rate)`. To reproduce `α_j` exactly, every
-# entry rate must share one common factor `μ`, giving
-# `(α_j μ) / (μ sum(α)) = α_j` (μ cancels). Scaling each rate by phase `j`'s
-# OWN exit rate instead (i.e. `α_j * (-S[j, j])`) would let the entry race be
-# biased by relative phase speed rather than α — wrong whenever more than one
-# phase has α_j > 0 (the branching / hyperexponential case). `μ = -S[1, 1]`
-# (phase 1's own exit rate, always > 0 by the PhaseType sub-generator
-# invariant) is an arbitrary-but-fixed positive reference; for a Coxian/
-# ErlangChain (single-entry α = [1, 0, ...]) this reduces to the original
-# CensoredDistributions.jl convention (entry rate = phase 1's exit rate)
-# exactly, since only the j = 1 term is ever built.
-function _phasetype_reactions(pt::PhaseType, from, to, prefix::Symbol)
-    k = length(pt.α)
-    species = _phase_species(k, prefix)
-    μ = -pt.S[1, 1]
-    entry = Reaction[]
-    for j in 1:k
-        pt.α[j] > 0 &&
-            push!(entry, Reaction(pt.α[j] * μ, [from], [species[j]]))
-    end
-    isempty(entry) && throw(
-        ArgumentError(
-            "the phase-type has no phase with positive initial probability"
+# Two stages with one name would be one species, and the delay would be wrong.
+function _check_new(stages, given)
+    for x in stages, g in given
+        isequal(x, g) && throw(
+            ArgumentError(
+                "a stage of this delay has the name of the species $g; give " *
+                    "`prefix` to number the stages instead"
+            )
         )
-    )
-    internal = Reaction[]
-    for i in 1:k, j in 1:k
+    end
+    return nothing
+end
 
-        i == j && continue
-        pt.S[i, j] > 0 &&
-            push!(internal, Reaction(pt.S[i, j], [species[i]], [species[j]]))
+# The moves between stages, and out of each stage to `to`, each at a rate that
+# is a parameter of the network.
+function _network(pt::PhaseType, stages, to, name)
+    ends = [stages; to]
+    moves = _moves(pt)
+    rates = [
+        _parameter(Symbol(name, n), rate) for (n, (_, _, rate)) in
+            enumerate(moves)
+    ]
+    reactions = map(moves, rates) do (i, j, _), rate
+        return Reaction(rate, [ends[i]], [ends[j]])
     end
-    for i in 1:k
-        exit_rate = -sum(pt.S[i, :])
-        exit_rate > 0 && push!(internal, Reaction(exit_rate, [species[i]], [to]))
+    return (; species = stages, reactions, rates)
+end
+
+_parameter(name::Symbol, value) = only(@parameters $name = value)
+
+# A piecewise hazard on an exponential base is one reaction whose rate is the
+# base rate times the multiplier in force at `t`. All of them are parameters.
+function linear_chain_reactions(
+        m::PiecewiseCTMC, from, to; prefix::Union{Symbol, Nothing} = nothing
+    )
+    values = linear_chain_rates(m, from, to)
+    base = prefix === nothing ? _between(from, to) : prefix
+    rate = _parameter(Symbol(base, :_rate1), first(values))
+    multipliers = [
+        _parameter(Symbol(base, :_multiplier, k), value)
+            for (k, value) in enumerate(values[2:end])
+    ]
+    t = default_t()
+    multiplier = multipliers[end]
+    for k in reverse(eachindex(m.breaks))
+        multiplier = ifelse(t < m.breaks[k], multipliers[k], multiplier)
     end
+    reaction = Reaction(rate * multiplier, [from], [to])
     return (
-        species = species, reactions = vcat(entry, internal),
-        entry = entry, internal = internal,
+        species = [from], reactions = [reaction], rates = [rate; multipliers],
     )
-end
-
-function linear_chain_reactions(
-        chain::AbstractChainTrick, from, to; prefix::Symbol = :stage
-    )
-    return _phasetype_reactions(PhaseType(chain), from, to, prefix)
-end
-
-function linear_chain_reactions(
-        dist::Distribution, from, to; prefix::Symbol = :stage
-    )
-    return linear_chain_reactions(lower(dist), from, to; prefix)
 end
 
 function reaction_system(
-        chain::AbstractChainTrick, from, to;
-        prefix::Symbol = :stage, name::Symbol = :lowered
+        dist, from, to; prefix::Union{Symbol, Nothing} = nothing,
+        name::Symbol = :lowered
     )
-    built = linear_chain_reactions(chain, from, to; prefix)
+    built = linear_chain_reactions(dist, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
 end
 
-function reaction_system(dist::Distribution, from, to; kwargs...)
-    return reaction_system(lower(dist), from, to; kwargs...)
+# `F` is the Jacobian, at the disease-free state, of the flow that new-infection
+# reactions put into the infected species, and `V = F - J` where `J` is the
+# Jacobian of the whole flow, so `dx/dt = J x = (F - V) x`.
+function next_generation_matrices(
+        rs::ReactionSystem, infected::AbstractVector, values::AbstractDict
+    )
+    species = Catalyst.species(rs)
+    rows = [_species_index(species, x) for x in infected]
+    net = Catalyst.netstoichmat(rs)[rows, :]
+    laws = Catalyst.oderatelaw.(Catalyst.reactions(rs))
+    isnew = _new_infection.(Ref(rs), Ref(rows), 1:length(laws))
+    flow = net * laws
+    new_flow = max.(net, 0) * (isnew .* laws)
+    zeroed = merge(
+        Dict{Any, Any}(Catalyst.ModelingToolkitBase.initial_conditions(rs)),
+        Dict(x => 0.0 for x in infected), Dict(values)
+    )
+    jacobian(f) = _evaluate(Catalyst.Symbolics.jacobian(f, infected), zeroed)
+    F = jacobian(new_flow)
+    return (F = F, V = F - jacobian(flow))
+end
+
+function _species_index(species, x)
+    i = findfirst(isequal(x), species)
+    i === nothing && throw(
+        ArgumentError("the infected species $x is not a species of the network")
+    )
+    return i
+end
+
+# A reaction creates new infections when it consumes a species that is not
+# infected and changes an infected species upwards.
+function _new_infection(rs::ReactionSystem, rows, r::Int)
+    consumed = Catalyst.substoichmat(rs)[:, r] .> 0
+    consumed[rows] .= false
+    return any(consumed) && any(Catalyst.netstoichmat(rs)[rows, r] .> 0)
+end
+
+function _evaluate(M, values)
+    # `fold` works out a rate in time to a number once the time is in.
+    substituted = Catalyst.Symbolics.substitute.(
+        M, Ref(values); fold = Val(true)
+    )
+    out = Catalyst.Symbolics.value.(substituted)
+    unresolved = unique(string.(filter(x -> !(x isa Real), out)))
+    isempty(unresolved) || throw(
+        ArgumentError(
+            "`values` must give a number for every parameter, every species " *
+                "that is not infected and, when a rate changes over time, " *
+                "the time `t`; got $unresolved"
+        )
+    )
+    return Float64.(out)
 end
 
 end

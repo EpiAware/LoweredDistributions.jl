@@ -31,6 +31,8 @@ docs/src/tutorials/backend-sciml.md
 docs/src/tutorials/composing-delays.md
 docs/src/tutorials/fitting-ad-stable.md
 docs/src/tutorials/lowering-backends.md
+docs/src/tutorials/lowering-forms.md
+docs/src/tutorials/outbreak-model.md
 docs/src/benchmarks/over-time.md
 docs/src/benchmarks/ad-comparison.md
 # The performance-history page's Plots.jl chart is regenerated on

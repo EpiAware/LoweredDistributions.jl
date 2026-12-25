@@ -1,5 +1,6 @@
 @testitem "lower(::Exponential) is a degenerate two-state CTMC" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: transition_probability
 
     d = Exponential(2.0)
     m = lower(d)
@@ -13,6 +14,7 @@ end
 
 @testitem "lower(::Gamma) picks ErlangChain for c² ≤ 1" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     m = lower(Gamma(3.0, 1.5))
     @test m isa ErlangChain
@@ -23,18 +25,58 @@ end
     @test m2 isa ErlangChain
 end
 
-@testitem "lower(::Gamma) picks phase_type for c² > 1" begin
+@testitem "lower(::Gamma) fits a hyperexponential for c² > 1" begin
     using LoweredDistributions, Distributions
 
     d = Gamma(0.5, 1.0)                   # scv = 2 > 1
     m = lower(d)
-    p = phase_type(d)
+    p = lower(d)
     @test m isa PhaseType
     @test m.α == p.α
     @test m.S == p.S
 end
 
-@testitem "lower falls back to phase_type for a general Distribution" begin
+@testitem "lower(::Truncated) refuses rather than dying inside mean" begin
+    using LoweredDistributions, Distributions
+
+    # Truncation conditions on the event, a change of measure over the whole
+    # path, so it has no dynamical-systems image, even for the families where
+    # `Truncated` has moments.
+    @test_throws ArgumentError lower(truncated(Gamma(3.0, 1.5); upper = 10.0))
+    @test_throws ArgumentError lower(
+        truncated(Exponential(2.0); lower = 0.5, upper = 5.0)
+    )
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType
+    )
+    # Cutting a Normal at zero is how a delay is often made positive.
+    @test_throws "same mean and variance" lower(
+        truncated(Normal(5.0, 1.0); lower = 0.0), PhaseType
+    )
+    @test_throws ArgumentError lower(
+        truncated(Gamma(3.0, 1.5); upper = 10.0), PhaseType; phases = 3
+    )
+    @test_throws ArgumentError lower(truncated(Exponential(2.0); upper = 5.0))
+end
+
+@testitem "lower guards against a distribution with no mean method" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
+
+    # A minimal Distribution with no `mean`/`var` method: without the guard,
+    # moment fitting falls through to Statistics' generic iterable `mean`/`var`,
+    # which fails inside `iterate` rather than naming the real reason.
+    struct _NoMomentsDist <: ContinuousUnivariateDistribution end
+    # The error names the fix for a wrapper such as interval censoring.
+    @test_throws "underlying delay" lower(_NoMomentsDist())
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType)
+    @test_throws ArgumentError lower(_NoMomentsDist(), PhaseType; phases = 3)
+    @test_throws ArgumentError compartment_stages(
+        _NoMomentsDist(); moment_match = true
+    )
+end
+
+@testitem "lower falls back to the moment fit for a general Distribution" begin
     using LoweredDistributions, Distributions
     import LoweredDistributions: AbstractChainTrick
 
@@ -98,18 +140,20 @@ end
 end
 
 @testitem "one-argument lower(d) differentiates on the Erlang path" begin
+    using EpiAwareADTools: EpiAwareADTools
     using LoweredDistributions, Distributions, ForwardDiff, LinearAlgebra
 
     # The AD suite differentiates this on every backend; this main-suite guard
-    # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff,
-    # which the concrete-Float64 ChainStage rate used to block outright (issue
-    # #73). The gradient must agree with the type-stable canonical lowering.
+    # checks the Erlang path (c² ≤ 1) via one-argument lower(d) on ForwardDiff.
+    # The gradient must agree with the type-stable canonical lowering.
     # The package's matrix exponential (AD-friendly, unlike Base `exp` on a
-    # dual-valued matrix) gives the phase-type survival P(T > t) = sum(α'e^{St}).
-    _mexp = LoweredDistributions._matrix_exp
+    # dual-valued matrix) gives the phase-type survival P(T > t) =
+    # sum(α'e^{St}).
+    _mexp = EpiAwareADTools.matrix_exp
     survival(pt, t) = sum(transpose(pt.α) * _mexp(pt.S .* t))
     adaptive(shape) = θ -> survival(PhaseType(lower(Gamma(shape, exp(θ)))), 5.0)
-    canonical(shape) = θ -> survival(lower(Gamma(shape, exp(θ)), PhaseType), 5.0)
+    canonical(shape) =
+        θ -> survival(lower(Gamma(shape, exp(θ)), PhaseType), 5.0)
 
     # Integer shape (exact Erlang) and non-integer shape (moment-matched, still
     # c² ≤ 1); the literal shape fixes the structure so lower(d) folds concrete.
@@ -130,23 +174,66 @@ end
     using LoweredDistributions, Distributions
 
     # A near-deterministic delay needs k = round(1 / c²) phases, and the
-    # canonical form holds a dense k x k sub-generator: Normal(5, 0.001) has
+    # canonical form holds a dense k x k sub-generator: Gamma(2.5e7, 2e-7) has
     # c² = 4e-8, so it would ask for 25 million phases (and hundreds of
     # terabytes) before returning. The cap turns that into an error naming the
     # limit, rather than an OutOfMemoryError.
-    @test_throws ArgumentError lower(Normal(5.0, 0.001), PhaseType)
+    @test_throws ArgumentError lower(Gamma(2.5e7, 2.0e-7), PhaseType)
     @test_throws ArgumentError lower(Gamma(1.0e6, 1.0e-6), PhaseType)
 
     # The chain is still built when the caller opts into it.
-    tight = lower(Normal(5.0, 0.5), PhaseType; max_phases = 200)
+    tight = lower(Gamma(100.0, 0.05), PhaseType; max_phases = 200)
     @test length(tight.α) == 100          # c² = 0.01 -> 100 phases
     @test size(tight.S) == (100, 100)
 
     # ... and rejected when the cap is set below what the fit needs.
-    @test_throws ArgumentError lower(Normal(5.0, 0.5), PhaseType; max_phases = 50)
+    @test_throws ArgumentError lower(
+        Gamma(100.0, 0.05), PhaseType; max_phases = 50
+    )
 
     # The over-dispersed branch is always two phases, so the cap never bites.
     @test length(lower(Gamma(0.5, 1.0), PhaseType; max_phases = 1).α) == 2
+end
+
+@testitem "a delay too narrow to write out is an error on every route" begin
+    using LoweredDistributions, ComposedDistributions, Distributions, Test
+    using ConvolvedDistributions: convolved
+    using LoweredDistributions: lowering_to_distribution
+
+    E = Exponential(1.0)
+    for k in (1.0e6, 1.0e16, 1.0e20)
+        for d in (Gamma(k, 3 / k), LogNormal(1.0, 1 / sqrt(k)))
+            routes = (
+                () -> lower(d, PhaseType), () -> lower(d, CTMC),
+                () -> PhaseType(lower(d)), () -> Coxian(lower(d)),
+                () -> lower(convolved(d, E), PhaseType),
+                () -> lower(sequential(:a_b => d, :b_c => E)),
+                () -> lower(sequential(:a_b => d, :b_c => E), CTMC),
+                () -> lower(compete(:x => d, :y => E)),
+                () -> lower(resolve(:x => (d, 0.3), :y => E)),
+                () -> lower(parallel(:x => d, :y => E)),
+                () -> lower(branching(Poisson(2.0), d)),
+                () -> lower(branching(Poisson(2.0), E, d)),
+                () -> lower(shared(:tie, d), CTMC),
+            )
+            for route in routes
+                @test_throws "phases = k" route()
+            end
+        end
+    end
+    # A chain that stores the number has no matrix, so only a number past the
+    # largest integer is refused.
+    held = lower(Gamma(1.0e16, 3.0e-16))
+    @test mean(lowering_to_distribution(held)) ≈ 3.0
+    @test_throws "phases = k" lower(Gamma(1.0e20, 3.0e-20))
+
+    # The limit can be raised for a chain, and a race has one of its own.
+    chain = lower(Gamma(1200.0, 0.01))
+    @test_throws "phases = k" PhaseType(chain)
+    @test length(PhaseType(chain; max_phases = 1200).α) == 1200
+    narrow = Gamma(100.0, 0.05)
+    @test_throws "every pair" lower(compete(:x => narrow, :y => narrow))
+    @test_throws "every pair" lower(parallel(:x => narrow, :y => narrow))
 end
 
 @testitem "lower(dist, PhaseType) keeps the distribution's element type" begin
@@ -163,6 +250,7 @@ end
 
 @testitem "a canonically-lowered PhaseType feeds the backends" begin
     using LoweredDistributions, Distributions, SciMLBase, OrdinaryDiffEqTsit5
+    using LoweredDistributions: ode_problem
 
     # The point of the canonical form is that it is still a lowering: it must
     # drive the backend extensions exactly as the adaptive one does. The ODE's
@@ -194,10 +282,70 @@ end
     # exactly the requested count.
     @test length(lower(Gamma(0.5, 1.0), PhaseType; phases = 5).α) == 5
     @test length(lower(Exponential(2.0), PhaseType; phases = 5).α) == 5
-    @test length(lower(Normal(5.0, 0.001), PhaseType; phases = 3).α) == 3
+    @test length(lower(Gamma(2.5e7, 2.0e-7), PhaseType; phases = 3).α) == 3
 
     # A positive integer is required, and the fixed-count path is type-stable.
     @test_throws ArgumentError lower(Gamma(3.0, 1.5), PhaseType; phases = 0)
     @test (@inferred lower(Gamma(3.0, 1.5), PhaseType; phases = 4)) isa
         PhaseType{Vector{Float64}, Matrix{Float64}}
+end
+
+@testitem "lower(x, target) refuses a target with no method and names the type" begin
+    using LoweredDistributions, Distributions, Test
+    using LoweredDistributions: Expectation
+
+    err = try
+        lower(Gamma(3.0, 1.5), Expectation)
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin("Gamma", err.msg)
+    @test occursin("Expectation", err.msg)
+
+    # Any other target type is refused the same way.
+    struct NoSuchTarget end
+    err2 = try
+        lower(Exponential(2.0), NoSuchTarget)
+        nothing
+    catch e
+        e
+    end
+    @test err2 isa ArgumentError
+    @test occursin("NoSuchTarget", err2.msg)
+end
+
+@testitem "a package can add a lowering target for its own type" begin
+    using LoweredDistributions, Test
+    using LoweredDistributions: Expectation
+
+    struct OwnedModel end
+    LoweredDistributions.lower(::OwnedModel, ::Type{Expectation}; kwargs...) =
+        :expected
+    @test lower(OwnedModel(), Expectation) === :expected
+    # The fallback still refuses a target the owner did not add.
+    @test_throws ArgumentError lower(OwnedModel(), PhaseType)
+end
+
+@testitem "Expectation is public and not exported" begin
+    using LoweredDistributions, Test
+
+    @test Base.ispublic(LoweredDistributions, :Expectation)
+    @test !Base.isexported(LoweredDistributions, :Expectation)
+end
+
+@testitem "lower(d, CTMC) gives any delay as a chain" begin
+    using LoweredDistributions, Distributions
+    using LoweredDistributions: absorption_probability
+
+    for d in (Exponential(2.0), Gamma(3.0, 1.5), Gamma(0.5, 1.0))
+        m = lower(d, CTMC)
+        @test m isa CTMC
+        law = LoweredDistributions.lowering_to_distribution(lower(d))
+        @test absorption_probability(m, m.states[end], 2.5) ≈ cdf(law, 2.5)
+    end
+    @test_throws "cannot lower a truncated delay" lower(
+        truncated(Gamma(2.0, 1.0); upper = 9.0), CTMC
+    )
 end

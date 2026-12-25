@@ -1,121 +1,65 @@
 md"""
 # [Lowering a distribution to a dynamical system](@id lowering-backends)
 
-A delay distribution and a compartmental model are two views of the same thing.
-`Gamma(3, 1.5)` is a waiting time; it is also three exponential compartments in series, each left at rate `1/1.5`.
-`lower` is the bridge: it maps a `Distributions.Distribution` onto a backend-agnostic dynamical-systems representation, which four package extensions then turn into the object a simulation or inference backend actually wants.
-
-This page is the lowering itself; each backend then has its own page.
-
-## Lowering
-
-Load the package and lower a few distributions.
+A delay distribution and a compartmental model can describe the same thing.
+`Gamma(3, 1.5)` is a waiting time, and it is also three compartments in series, each left at rate `1/1.5`.
+`lower` turns the first into the second.
 """
 
 using LoweredDistributions
+using LoweredDistributions: lowering_to_distribution
 using Distributions
-using LinearAlgebra
 using CairoMakie
 using AlgebraOfGraphics
 using DataFramesMeta
 
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
-
 lower(Gamma(3.0, 1.5))
 
-# An `Exponential` is memoryless, so it lowers to a two-state continuous-time Markov chain (`on -> absorbed`) rather than a chain of compartments.
-
-lower(Exponential(2.0))
-
-# A distribution with no exact chain representation is fitted by matching its first two moments: an under- or exactly-dispersed delay fits an `ErlangChain`, an over-dispersed one a branching (mixture) `PhaseType`.
-# See `phase_type` for the full dispersion criterion.
-
-lower(LogNormal(0.0, 0.5))      # c² ≈ 0.28 ≤ 1 -> ErlangChain
-
-#-
-
-lower(Gamma(0.5, 1.0))          # c² = 2 > 1    -> PhaseType
-
-# Every phase-type representation converts to the canonical `PhaseType(α, S)` view: an initial distribution `α` over transient phases, and a sub-generator `S` whose row shortfalls are the exit rates to the absorbing state.
-# This is the single shape each backend extension consumes, so the backend code does not care which fit produced it.
-
-pt = PhaseType(lower(Gamma(3.0, 1.5)))
-
-#-
-
-pt.S
-
 md"""
-## Faithful lowering
+## A delay with no exact compartments
 
-Every backend reads the same `PhaseType(α, S)`, so it is worth seeing directly how well that shape reproduces the distribution it came from.
-A phase-type's own density has a closed form, `α' exp(S t) s`, where `s` is the vector of per-phase exit rates (the row shortfalls of `S`), so it can be plotted against the exact density with no simulation at all.
+Most delays have no exact set of compartments.
+`lower` then finds one with the same mean, and a variance as close as a whole number of compartments allows.
+Here a `LogNormal` delay becomes four compartments in series.
 """
 
-function phasetype_density(pt::PhaseType, ts)
-    s = -pt.S * ones(length(pt.α))
-    return [only(transpose(pt.α) * exp(pt.S * t) * s) for t in ts]
-end
+delay = LogNormal(1.0, 0.5)
+chain = lower(delay)
 
-# `Gamma(3, 1.5)` has an integer shape, so its `ErlangChain` lowering is exact: the two curves sit on top of each other.
+# `lowering_to_distribution` gives the delay that the compartments produce, so the two can be compared before you use them.
 
-ts = 0.0:0.05:12.0
-exact_df = DataFrame(
-    t = collect(ts), density = pdf.(Gamma(3.0, 1.5), ts),
-    kind = "Exact Gamma(3, 1.5)"
-)
-lowered_df = DataFrame(
-    t = collect(ts), density = phasetype_density(pt, ts),
-    kind = "Lowered (ErlangChain)"
+ts = collect(0.0:0.05:12.0)
+curves = vcat(
+    DataFrame(t = ts, density = pdf.(delay, ts), delay = "LogNormal"),
+    DataFrame(
+        t = ts, density = pdf.(lowering_to_distribution(chain), ts),
+        delay = "Compartments"
+    )
 )
 draw(
-    data(vcat(exact_df, lowered_df)) *
-        mapping(:t, :density, color = :kind, linestyle = :kind) *
+    data(curves) *
+        mapping(:t, :density, color = :delay) *
         visual(Lines, linewidth = 2);
-    axis = (xlabel = "Delay", ylabel = "Density")
+    axis = (xlabel = "Delay (days)", ylabel = "Density")
 )
-
-# `Gamma(0.5, 1.0)` is over-dispersed (`c² = 2`), so it fits a branching `PhaseType` by matching only the first two moments, not the whole density.
-# The exact density is singular at zero, which no finite phase-type can reproduce; away from that edge the moment-matched curve tracks the exact one reasonably, and the two share the same mean and variance by construction.
-
-d_over = Gamma(0.5, 1.0)
-pt_over = PhaseType(lower(d_over))
-ts_over = 0.02:0.02:6.0
-exact_over_df = DataFrame(
-    t = collect(ts_over), density = pdf.(d_over, ts_over),
-    kind = "Exact Gamma(0.5, 1.0)"
-)
-lowered_over_df = DataFrame(
-    t = collect(ts_over),
-    density = phasetype_density(pt_over, ts_over),
-    kind = "Lowered (moment-matched PhaseType)"
-)
-draw(
-    data(vcat(exact_over_df, lowered_over_df)) *
-        mapping(:t, :density, color = :kind, linestyle = :kind) *
-        visual(Lines, linewidth = 2);
-    axis = (xlabel = "Delay", ylabel = "Density")
-)
-
-# The two means agree exactly by construction; only an over-dispersed delay's shape is approximated.
-
-mean(d_over), -sum(transpose(pt_over.α) * inv(Matrix(pt_over.S)))
 
 md"""
+A delay more variable than an exponential gets two compartments side by side instead of in series.
+[The forms a lowering can take](@ref lowering-forms) shows each case.
+
 ## Which backend do I want?
 
-| Backend | Entry point | Gives you |
+| Backend | Entry point | Use it to |
 |:--|:--|:--|
-| [SciMLBase](@ref backend-sciml) | `ode_problem` | The linear forward-Kolmogorov ODE `du/dt = Q'u`: deterministic occupancy probabilities through time |
-| [Catalyst](@ref backend-catalyst) | `reaction_system` | A reaction network, so a lowered delay can be spliced onto a transition of a bigger model |
-| [JumpProcesses](@ref backend-jump) | `jump_problem` | Exact stochastic simulation (Gillespie/Doob) of one individual moving through the states |
-| [AlgebraicPetri](@ref backend-petri) | `petri_net` | A `LabelledPetriNet`, for composing models in the AlgebraicJulia ecosystem |
-
-Each backend page takes the same `Gamma(3, 1.5)` lowering and turns it into that backend's object, so the choice is about what you want to do with it, not about how the distribution was fitted.
+| [SciMLBase](@ref backend-sciml) | `ode_problem` | solve for the share of people in each compartment over time |
+| [Catalyst](@ref backend-catalyst) | `linear_chain_reactions` | put a delay inside a larger model |
+| [JumpProcesses](@ref backend-jump) | `jump_problem` | simulate individuals moving through the compartments |
+| [AlgebraicPetri](@ref backend-petri) | `petri_net` | build a Petri net for the AlgebraicJulia packages |
 
 ## Where next
 
-- [Public API](@ref public-api) for the full interface, including `ctmc` for building a chain by hand rather than by lowering a distribution.
-- `phase_type` for the two-moment fit on its own, and `compartment_stages` for the raw `(rate, stages)` structure behind an `ErlangChain`.
+- [Composing delays](@ref composing-delays) lowers several delays at once.
+- [Public API](@ref public-api) has the full interface, including `ctmc` for building a chain by hand.
 """

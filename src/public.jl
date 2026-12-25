@@ -8,7 +8,22 @@
 # the exported surface stays to the concrete, user-facing names.
 public AbstractLowering, AbstractChainTrick
 
+# The lowering target for the deterministic, expected-value form. Not exported:
+# `Expectation` is a generic name. Other packages add `lower(x, Expectation)`.
+public Expectation
+
 # The refit verbs. Not exported: `parameters` clashes with
-# ModelingToolkitBase's, and ComposedDistributions made the same call for its
-# own `update` (CD#221). Callers qualify.
-public update, parameters
+# ModelingToolkitBase's. Callers qualify.
+public with_parameters, parameters
+
+# The accessors, solvers and backend bridges. Not exported: each is a short,
+# generic name (`final_size`, `ctmc`, `ode_problem`) that can clash on `using`
+# with another epi package, and the types above carry the main job. Callers
+# qualify or import them by name.
+public compartment_stages, subgenerator, initial_distribution
+public ctmc, transition_probability, state_index, absorption_probability
+public lowering_to_distribution, final_size
+public PiecewiseMatrixExponential
+public linear_chain_reactions, linear_chain_rates, reaction_system
+public next_generation_matrices
+public ode_problem, petri_net, jump_problem

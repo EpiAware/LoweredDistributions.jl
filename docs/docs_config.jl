@@ -14,13 +14,15 @@
 #
 # `lowering-backends.jl` is the lowering overview and `fitting-ad-stable.jl` the
 # AD-stable-fitting page: neither loads a heavy simulation backend (Catalyst /
-# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. Since
-# LD#68, `lowering-backends.jl` also loads CairoMakie + AlgebraOfGraphics +
-# DataFramesMeta for its faithfulness plots — plotting deps alone do not make
+# SciMLBase / JumpProcesses / AlgebraicPetri), so both run in-process. `lowering-backends.jl` also loads CairoMakie +
+# AlgebraOfGraphics + DataFramesMeta for its faithfulness plots — plotting deps alone do not make
 # a tutorial heavy, matching ModifiedDistributions.jl's `composed-chains.jl`
 # precedent. The per-backend pages that load a heavy backend are
 # `HEAVY_TUTORIALS` below.
-const LIGHT_TUTORIALS = ["lowering-backends.jl", "fitting-ad-stable.jl"]
+const LIGHT_TUTORIALS = [
+    "lowering-forms.jl", "lowering-backends.jl",
+    "fitting-ad-stable.jl",
+]
 
 # `ad-comparison.jl` under `docs/src/benchmarks/` renders the AD backend cost
 # comparison (and carries the `@id ad-backends` anchor).
@@ -43,6 +45,7 @@ const HEAVY_TUTORIALS = [
     "backend-jump.jl",
     "backend-petri.jl",
     "composing-delays.jl",
+    "outbreak-model.jl",
 ]
 
 # Where the tutorial `.jl` sources and rendered `.md` pages live, relative to
@@ -52,12 +55,14 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Managed `docs/pages.jl` Diátaxis navigation entries.
 const TUTORIALS = [
     "Lowering" => [
+        "The forms a lowering can take" => "lowering-forms.md",
         "Lowering a distribution to a dynamical system" => "lowering-backends.md",
         "SciMLBase: the ODE view" => "backend-sciml.md",
         "Catalyst: reaction networks" => "backend-catalyst.md",
         "JumpProcesses: stochastic simulation" => "backend-jump.md",
         "AlgebraicPetri: Petri nets" => "backend-petri.md",
         "Composing delays" => "composing-delays.md",
+        "An outbreak model from a tree of delays" => "outbreak-model.md",
     ],
     "Fitting under AD (Turing)" => "fitting-ad-stable.md",
 ]
@@ -75,6 +80,7 @@ const TUTORIAL_STUBS = [
     "backend-jump.md" => "# [JumpProcesses: the exact stochastic view](@id backend-jump)",
     "backend-petri.md" => "# [AlgebraicPetri: the Petri-net view](@id backend-petri)",
     "composing-delays.md" => "# [Composing delays](@id composing-delays)",
+    "outbreak-model.md" => "# [An outbreak model from a tree of delays](@id outbreak-model)",
 ]
 
 # Heavy tutorials that always render from their `TUTORIAL_STUBS` heading and
@@ -135,3 +141,9 @@ const INDEX_STRIP_SECTIONS = String[]
 # to the `benchmarks` flag the package was scaffolded with; `false` drops the
 # page and `make.jl` also omits its `pages.jl` nav entry.
 const BENCHMARK_PAGE = true
+
+# AlgebraicPetri 0.10 caps Catalyst at 13, so it cannot share the docs
+# environment with Catalyst 16 and 17.
+# The AlgebraicPetri demo runs in the isolated `test/algebraic_petri`
+# environment instead (see the AlgebraicPetri tutorial).
+const EXTENSION_TRIGGERS_NOT_IN_DOCS = ["AlgebraicPetri"]

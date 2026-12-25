@@ -6,7 +6,7 @@
 # stays deliberately thin (no OrdinaryDiffEq/ModelingToolkit weakdep, just the
 # common structural interface both build on).
 
-"""
+@doc raw"""
     ode_problem(m::AbstractLowering, tspan; u0 = nothing)
 
 Build the linear forward-Kolmogorov ODE `du/dt = Q' u` for `m` as a
@@ -18,6 +18,8 @@ algorithm.
 trailing absorbed-mass entry for an `AbstractChainTrick` (its canonical
 [`PhaseType`](@ref) view, extended with the absorbing state). `sum(u)` is
 conserved at 1 for every `t`.
+For a lowered `branching` process from ComposedDistributions `u` is the
+expected number in each state, which grows as individuals start new ones.
 
 Only defined when SciMLBase is loaded (`using SciMLBase`, or any package that
 depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
@@ -38,6 +40,7 @@ depends on it, e.g. `using OrdinaryDiffEq`); the method lives in the
 
 ```jldoctest
 using LoweredDistributions, SciMLBase, OrdinaryDiffEqTsit5
+using LoweredDistributions: ctmc, ode_problem
 
 model = ctmc(:well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1))
 prob = ode_problem(model, (0.0, 5.0))
