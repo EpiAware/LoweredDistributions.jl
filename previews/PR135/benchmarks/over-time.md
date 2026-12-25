@@ -366,9 +366,9 @@ end
 ```
 
 ```ansi
-k = 3: construction ratio (lowered/native) = 2.179, solve ratio = 1.015
-k = 10: construction ratio (lowered/native) = 1.869, solve ratio = 1.02
-k = 25: construction ratio (lowered/native) = 1.837, solve ratio = 1.017
+k = 3: construction ratio (lowered/native) = 1.824, solve ratio = 1.133
+k = 10: construction ratio (lowered/native) = 1.641, solve ratio = 1.068
+k = 25: construction ratio (lowered/native) = 1.712, solve ratio = 1.255
 ```
 
 A ratio near 1 means `reaction_system` costs about the same as writing the chain by hand.
