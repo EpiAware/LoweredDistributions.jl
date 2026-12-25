@@ -124,15 +124,15 @@ end
     joint = lower(parallel(:a => G, :b => E))
     done(m, t, tag) = sum(
         (m.init' * transition_probability(m, t))[
-            [occursin(tag, string(s)) for s in m.states],
+            [tag in split(string(s), "__") for s in m.states],
         ]
     )
     for t in (0.1, 1.0, 5.0)
-        @test done(joint, t, "a_absorbed") ≈ cdf(alone, t)
-        @test done(joint, t, "b_absorbed") ≈ cdf(E, t)
+        @test done(joint, t, "a") ≈ cdf(alone, t)
+        @test done(joint, t, "b") ≈ cdf(E, t)
         first_of_two = lower(choose(:a => G, :b => E))
-        @test done(first_of_two, t, "a_absorbed") ≈ cdf(alone, t)
-        @test done(first_of_two, t, "b_") ≈ 0 atol = 1.0e-12
+        @test done(first_of_two, t, "a") ≈ cdf(alone, t)
+        @test done(first_of_two, t, "b") ≈ 0 atol = 1.0e-12
     end
 
     for tree in (

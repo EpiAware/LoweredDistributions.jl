@@ -122,7 +122,7 @@ Refuse to lower a leaf whose parameters are distributions.
 
 Lowering would use the template's parameter values and ignore the
 distributions, which is the wrong model.
-Collapse the leaf with `with_parameters` and lower the concrete delay instead.
+Give the parameters values with `update(tree, params)` and lower the result.
 """
 function lower(d::Uncertain)
     throw(
@@ -130,8 +130,8 @@ function lower(d::Uncertain)
             "cannot lower an Uncertain leaf: its parameters are " *
                 "distributions, " *
                 "and lowering would silently use the template values. " *
-                "Collapse it " *
-                "with `with_parameters` and lower the concrete delay."
+                "Give its parameters values with `update(tree, params)` " *
+                "and lower the result."
         )
     )
 end
@@ -280,12 +280,11 @@ end
 # A step as a chain with its states named after it. A race or split keeps its
 # outcome names, a nested chain names its own steps, and a parallel or
 # selector node keeps the joint states it names after its branches.
-function _named_chain(
-        c::Union{Sequential, Compete, Resolve, Parallel, Choose}, name::Symbol
-    )
-    return lower(c, CTMC)
-end
+const _Node = Union{Sequential, Compete, Resolve, Parallel, Choose}
+_named_chain(c::_Node, name::Symbol) = lower(c, CTMC)
 _named_chain(c::Shared, name::Symbol) = _named_chain(c.dist, name)
+_names_states(c) = c isa _Node
+_names_states(c::Shared) = _names_states(c.dist)
 function _named_chain(c, name::Symbol)
     m = _as_ctmc(lower(c))
     phase(s) = s !== :noevent && s !== :absorbed
@@ -446,8 +445,8 @@ The chain starts in outcome `k`'s phases with probability `branch_probs[k]`,
 and ends in the absorbing state named after that outcome.
 A no-event outcome starts, and stays, in an absorbing state named `:noevent`,
 as a thinned delay does.
-An outcome that is a parallel or selector node keeps its joint states, each
-named after the outcome first.
+With an outcome that is a parallel or selector node, each outcome keeps its own
+states as a branch of `lower(parallel(...))` does.
 """
 function lower(d::Resolve, ::Type{CTMC})
     names, delays, weights = _event_outcomes(d)
@@ -641,6 +640,30 @@ Lower independent branches to the joint continuous-time Markov chain whose
 generator is the Kronecker sum of the branch generators over the product state
 space. The branches evolve independently, each reaching its own absorbing state.
 The chain starts from the product of the branches' initial distributions.
+
+A joint state is a state of each branch, joined by `__`.
+A branch of one delay has the states `name_1`, `name_2` and so on, and is over
+in `name`.
+Any other branch has the states of `lower(branch, CTMC)`, each after the
+branch's name, so its outcomes stay apart.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, ComposedDistributions, Distributions
+
+tree = parallel(
+    :path => resolve(
+        :death => (Exponential(4.0), 0.2), :discharge => Exponential(9.0)
+    ),
+    :report => Exponential(1.0)
+)
+lower(tree).states[end - 1:end]
+
+# output
+
+(:path_discharge__report_1, :path_discharge__report)
+```
 """
 function lower(d::Parallel)
     return foldl(map(_branch, d.components, component_names(d))) do a, b
@@ -651,17 +674,11 @@ function lower(d::Parallel)
 end
 
 # A branch as its chain, with the branch name on each state so the joint states
-# stay unique.
+# stay unique. A single delay is over in the state `name`.
 function _branch(x, name::Symbol)
-    _is_joint(x) && return _renamed(lower(x), s -> Symbol(name, :_, s))
-    part = _part(x)
-    k = length(first(part).α)
-    m = _as_ctmc(_whole(part))
-    states = ntuple(length(m.states)) do j
-        j <= k && return Symbol(name, :_, j)
-        return Symbol(name, j == k + 1 ? :_absorbed : :_noevent)
-    end
-    return CTMC(states, m.Q, m.init)
+    m = _named_chain(x, name)
+    _names_states(x) && return _renamed(m, s -> Symbol(name, :_, s))
+    return _renamed(m, s -> s === :noevent ? Symbol(name, :_, s) : s)
 end
 _renamed(m::CTMC, f) = CTMC(map(f, m.states), m.Q, _start(m))
 
