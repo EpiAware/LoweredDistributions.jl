@@ -399,9 +399,40 @@ end
     # A chain into a parallel node keeps the joint states.
     m = lower(sequential(:onset => Exponential(2.0), :after => p), CTMC)
     @test m.states == (:onset_1, lower(p).states...)
-    @test absorption_probability(m, :a_absorbed__b_absorbed) ≈ 1
+    @test absorption_probability(m, :a__b) ≈ 1
     ch = choose(:fast => Exponential(1.0), :slow => Exponential(4.0))
     @test lower(ch, CTMC).Q == lower(ch).Q
+end
+
+@testitem "Composed extension: branches side by side keep their outcomes" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: transition_probability
+
+    first_step, death, discharge = Exponential(2.0), Gamma(2.0, 4.0),
+        Gamma(3.0, 3.0)
+    outcome = resolve(:death => (death, 0.12), :discharge => discharge)
+    path = sequential(:onset_admit => first_step, :admit_outcome => outcome)
+    report = Exponential(1.5)
+    joint = lower(parallel(:path => path, :onset_report => report))
+    alone = lower(path, CTMC)
+    # The chance at `t` that the states include `name`.
+    function at(m, name, t)
+        P = m.init' * transition_probability(m, t)
+        return sum(
+            P[i] for (i, s) in pairs(m.states)
+                if name in split(string(s), "__")
+        )
+    end
+    for t in (1.0, 6.0, 40.0)
+        for name in ("death", "discharge", "onset_admit_1")
+            @test at(joint, "path_" * name, t) ≈ at(alone, name, t)
+        end
+        @test at(joint, "onset_report", t) ≈ cdf(report, t)
+    end
+
+    race = compete(:x => Exponential(1.0), :y => Exponential(3.0))
+    @test lower(choose(:a => race, :b => report)).states ==
+        (:a_p1_1, :a_x, :a_y, :b_1, :b)
 end
 
 @testitem "Composed extension: a race whose causes may not happen" begin
@@ -446,8 +477,8 @@ end
     pair = parallel(:p => A, :q => B)
     for w in (0.0, 0.3, 1.0), t in (0.5, 4.0)
         m = lower(resolve(:x => (pair, w), :y => C), CTMC)
-        @test at(m, :x_p_absorbed__q_absorbed, t) ≈ w * cdf(A, t) * cdf(B, t)
-        @test at(m, :y_absorbed, t) ≈ (1 - w) * cdf(C, t)
+        @test at(m, :x_p__q, t) ≈ w * cdf(A, t) * cdf(B, t)
+        @test at(m, :y, t) ≈ (1 - w) * cdf(C, t)
         m = lower(resolve(:x => (thin(B, w), 0.3), :y => C), CTMC)
         @test absorption_probability(m, :x, t) ≈ 0.3 * w * cdf(B, t)
         @test absorption_probability(m, :y, t) ≈ 0.7 * cdf(C, t)
@@ -460,9 +491,9 @@ end
     m = lower(resolve(:x => (pair, 0.3), :none => no_event()), CTMC)
     @test last(m.init) ≈ 0.7
     m = lower(parallel(:x => thin(B, 0.4), :y => pair), CTMC)
-    @test at(m, :x_absorbed__y_p_absorbed__q_absorbed, 2.0) ≈
+    @test at(m, :x__y_p__q, 2.0) ≈
         0.4 * cdf(B, 2.0)^2 * cdf(A, 2.0)
-    @test at(m, :x_noevent__y_p_absorbed__q_absorbed, 2.0) ≈
+    @test at(m, :x_noevent__y_p__q, 2.0) ≈
         0.6 * cdf(B, 2.0) * cdf(A, 2.0)
     @test_throws "nothing can follow it" lower(
         sequential(:a_b => pair, :b_c => C), CTMC
