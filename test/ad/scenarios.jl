@@ -84,6 +84,7 @@ end
     )
     points = (
         [0.05, 0.06, 0.3], [4.0, 5.0, 0.3], [1.0, 0.9, 2.5], [0.4, 20.0, 0.1],
+        [300.0, 2.0, 0.3],
     )
     summed(d, t) = cdf(convolved(d, Exponential(1.0)), t)
     functions = (pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile, summed)

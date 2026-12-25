@@ -435,6 +435,29 @@ end
         (:a_p1_1, :a_x, :a_y, :b_1, :b)
 end
 
+# Enzyme's reverse mode cannot compile the slice on Julia 1.12, so the gradient
+# scenarios use `absorption_probability`.
+@testitem "Composed extension: a column of the transition matrix" begin
+    using LoweredDistributions, ComposedDistributions, Distributions
+    using LoweredDistributions: absorption_probability, state_index,
+        transition_probability
+    using ForwardDiff: ForwardDiff
+
+    function chain(p)
+        outcome = resolve(:a => (Exponential(1.5), p), :b => Gamma(2.0, 1.0))
+        return lower(parallel(:x => outcome, :y => Exponential(3.0)))
+    end
+    function by_slice(p)
+        m = chain(p)
+        k = state_index(m, :x_b__y)
+        return sum(m.init .* transition_probability(m, 2.0)[:, k])
+    end
+    by_name(p) = absorption_probability(chain(p), :x_b__y, 2.0)
+    @test by_slice(0.3) ≈ by_name(0.3)
+    @test ForwardDiff.derivative(by_slice, 0.3) ≈
+        ForwardDiff.derivative(by_name, 0.3)
+end
+
 @testitem "Composed extension: a race whose causes may not happen" begin
     using LoweredDistributions, ComposedDistributions, Distributions
     using LoweredDistributions: absorption_probability, state_index,
