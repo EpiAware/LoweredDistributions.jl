@@ -51,7 +51,7 @@ draw(
 )
 ```
 
-![](fhmnskb.png){width=600px height=450px}
+![](ckjmyqj.png){width=600px height=450px}
 
 A delay more variable than an exponential gets two compartments side by side instead of in series. [The forms a lowering can take](/tutorials/lowering-forms#lowering-forms) shows each case.
 

@@ -833,7 +833,8 @@ genuinely wanted.
   - `max_phases`: the largest Erlang phase count to build a sub-generator for
     (default `1_000`, a `1_000 × 1_000` matrix). Only the `c² ≤ 1` branch can
     reach it; the `c² > 1` hyperexponential fit is always two phases. Ignored
-    when `phases` is set.
+    when `phases` is set. The same limit holds for each step of a tree, and
+    for an `ErlangChain` turned into a `PhaseType` or a `CTMC`.
 
 # Examples
 
@@ -856,6 +857,27 @@ PhaseType(1 phases)
   - [Fitting a lowered distribution under AD, stably](@ref fitting-ad-stable):
     the `phases` keyword worked through a Turing recipe, with the failure
     modes this method's `Union`-avoidance and `max_phases` guard against.
+
+    lower(dist, ::Type{CTMC})
+
+Lower `dist` as `lower(dist)` does, and give the result as a [`CTMC`](@ref)
+with its absorbing state.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions
+
+lower(Gamma(3.0, 1.5), CTMC).states
+
+# output
+
+(:phase_1, :phase_2, :phase_3, :absorbed)
+```
+
+# See also
+
+  - [`lower`](@ref): `lower(dist)`, which picks the form.
 
     lower(x, target; kwargs...)
 

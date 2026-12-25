@@ -105,6 +105,26 @@ lower(d::Parallel)
 
 Lower independent branches to the joint continuous-time Markov chain whose generator is the Kronecker sum of the branch generators over the product state space. The branches evolve independently, each reaching its own absorbing state. The chain starts from the product of the branches' initial distributions.
 
+A joint state is a state of each branch, joined by `__`. A branch of one delay has the states `name_1`, `name_2` and so on, and is over in `name`. Any other branch has the states of `lower(branch, CTMC)`, each after the branch's name, so its outcomes stay apart.
+
+**Examples**
+
+```julia
+using LoweredDistributions, ComposedDistributions, Distributions
+
+tree = parallel(
+    :path => resolve(
+        :death => (Exponential(4.0), 0.2), :discharge => Exponential(9.0)
+    ),
+    :report => Exponential(1.0)
+)
+lower(tree).states[end - 1:end]
+
+# output
+
+(:path_discharge__report_1, :path_discharge__report)
+```
+
 LoweredDistributions.lower
 
 ```julia
@@ -113,7 +133,7 @@ lower(d::Resolve, ::Type{CTMC})
 
 Lower a fixed-probability outcome node to a `CTMC` with one absorbing state per outcome.
 
-The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in an absorbing state named `:noevent`, as a thinned delay does. An outcome that is a parallel or selector node keeps its joint states, each named after the outcome first.
+The chain starts in outcome `k`'s phases with probability `branch_probs[k]`, and ends in the absorbing state named after that outcome. A no-event outcome starts, and stays, in an absorbing state named `:noevent`, as a thinned delay does. With an outcome that is a parallel or selector node, each outcome keeps its own states as a branch of `lower(parallel(...))` does.
 
 LoweredDistributions.lower
 
@@ -159,7 +179,7 @@ lower(d::Uncertain)
 
 Refuse to lower a leaf whose parameters are distributions.
 
-Lowering would use the template's parameter values and ignore the distributions, which is the wrong model. Collapse the leaf with `with_parameters` and lower the concrete delay instead.
+Lowering would use the template's parameter values and ignore the distributions, which is the wrong model. Give the parameters values with `update(tree, params)` and lower the result.
 
 LoweredDistributions.lower
 
@@ -170,3 +190,13 @@ lower(d::Varying)
 Refuse to lower a leaf that depends on a covariate context.
 
 Instantiate the leaf at a context with `instantiate` and lower the result.
+
+LoweredDistributions.lower
+
+```julia
+lower(d::Union{TruncatedTree, TruncatedBranching})
+```
+
+Refuse to lower a truncated tree.
+
+Truncation is about which individuals have been seen by a given time, which is no part of how an individual moves through the stages. Lower the tree inside it.

@@ -1,6 +1,6 @@
 # Fitting a lowered distribution under AD, stably
 
-A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters. By default `lower` chooses the number of compartments from the delay, so the number jumps as a parameter moves. Fix the number of compartments once, and let only their rates change.
+A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters. By default `lower` chooses the number of compartments from the delay, so the number jumps as a parameter moves. Fix the number of compartments once, and let only their rates change. A compiled ReverseDiff tape needs this: it keeps the number it was recorded with, and gives an error when a delay needs another.
 
 ```julia
 using LoweredDistributions
@@ -51,7 +51,7 @@ draw(
 )
 ```
 
-![](eypouaw.png){width=600px height=450px}
+![](wavrudd.png){width=600px height=450px}
 
 ## Change the rates inside the model
 
@@ -76,7 +76,7 @@ draw(
 )
 ```
 
-![](kpywvah.png){width=600px height=450px}
+![](qgdsgdy.png){width=600px height=450px}
 
 A sampler carries its parameters as one vector. With ComposedDistributions loaded, `ComposedDistributions.reconstruct(chain, x)` rebuilds the compartments from that vector.
 
