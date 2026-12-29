@@ -50,7 +50,7 @@ using ComposedDistributions: AbstractOneOf, TruncatedTree, TruncatedBranching,
 import ComposedDistributions: flat_dimension, reconstruct
 using Distributions: mean
 import LoweredDistributions
-import LoweredDistributions: lower
+import LoweredDistributions: lower, state_steps
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, BranchingCTMC, PhaseTypeDist, primal, state_index, _as_ctmc,
     _transient_states,
@@ -419,9 +419,9 @@ function lower(d::Compete, ::Type{CTMC})
     parts = map(_part, d.delays)
     causes = map(_waiting, parts)
     # This refuses a race of too many stages, so it comes first.
-    α, S = foldl((a, b) -> _race(b, a), causes)
-    phases = map(c -> eachindex(c[1]), causes)
-    joint = vec(collect(Iterators.product(phases...)))
+    α, S = foldl(_race, causes)
+    phases = map(c -> [(i,) for i in eachindex(c[1])], causes)
+    joint = foldl((a, b) -> _product(a, b, (x, y) -> (x..., y...)), phases)
     rates = map(_ends, parts)
     # In its last phase a cause that does not happen waits for good.
     ends(c, i) = i > length(rates[c]) ? zero(eltype(rates[c])) : rates[c][i]
@@ -723,6 +723,54 @@ function lower(d::Choose)
         _padded(start, length(states) - length(start))
     )
 end
+
+# --- Which steps each state is in -------------------------------------------
+
+state_steps(d::Union{_Node, Shared}) = _steps(d, ())
+
+# The steps that each state of `d` before the end is in, in the order that
+# `lower` puts the states. `path` holds the steps that `d` is itself in.
+_steps(d, path) = _Steps[path for _ in 1:length(_part(d).start)]
+const _Steps = Tuple{Vararg{Symbol}}
+_steps(d::Shared, path) = _steps(d.dist, path)
+_steps(d::Union{Sequential, Choose}, path) =
+    _steps_in_turn(component_names(d), node_children(d), path)
+function _steps(d::Resolve, path)
+    names, delays, _ = _event_outcomes(d)
+    return _steps_in_turn(names, delays, path)
+end
+_steps_in_turn(names, parts, path) = mapreduce(
+    (part, name) -> _steps(part, (path..., name)), vcat, parts, names
+)
+# Every cause of a race waits, but one that may not happen can also wait for
+# good, which is its last state and in no step.
+function _steps(d::Compete, path)
+    parts = map(_part, d.delays)
+    waits = map(d.delays, component_names(d), parts) do delay, name, part
+        steps = _steps(delay, (name,))
+        return _may_fail(part) ? _Steps[steps..., ()] : steps
+    end
+    joint = foldl(_side_by_side, waits)
+    all(_may_fail, parts) && pop!(joint)
+    return _Steps[(path..., steps...) for steps in joint]
+end
+_side_by_side(a, b) = _product(a, b, (x, y) -> (x..., y...))
+# A branch that is over is in no step, and `nothing` stands for that until the
+# states in which every branch is over are left out.
+function _steps(d::Parallel, path)
+    branches = map(d.components, component_names(d)) do branch, name
+        chain = _branch(branch, name)
+        steps = Union{Nothing, _Steps}[nothing for _ in chain.states]
+        steps[_transient_states(chain)] = _steps(branch, (name,))
+        return steps
+    end
+    joint = foldl(branches) do a, b
+        return _product(a, b, _still_going)
+    end
+    return _Steps[(path..., steps...) for steps in joint if steps !== nothing]
+end
+_still_going(::Nothing, ::Nothing) = nothing
+_still_going(a, b) = (something(a, ())..., something(b, ())...)
 
 # --- Branching: individuals who start others --------------------------------
 
