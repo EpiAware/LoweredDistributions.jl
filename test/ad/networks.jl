@@ -253,6 +253,7 @@ end
 ] setup = [Networks] begin
     using ADTypes, ForwardDiff
     @test Networks.gradients_are_right(AutoForwardDiff())
+    @test Networks.gradients_are_right(AutoForwardDiff(), Networks.replaced)
 end
 
 @testitem "a network with delays: ReverseDiff" tags = [
@@ -260,13 +261,16 @@ end
 ] setup = [Networks] begin
     using ADTypes, ReverseDiff
     @test Networks.gradients_are_right(AutoReverseDiff())
+    @test Networks.gradients_are_right(AutoReverseDiff(), Networks.replaced)
 end
 
 @testitem "a network with delays: ReverseDiff, compiled" tags = [
     :ad, :reversediff_compiled,
 ] setup = [Networks] begin
     using ADTypes, ForwardDiff, ReverseDiff
-    @test Networks.gradients_are_right(AutoReverseDiff(; compile = true))
+    compiled = AutoReverseDiff(; compile = true)
+    @test Networks.gradients_are_right(compiled)
+    @test Networks.gradients_are_right(compiled, Networks.replaced)
     # A tape recorded at one point is right at another.
     for (f, _, (recorded, x)) in Networks.CASES
         tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
@@ -294,6 +298,7 @@ end
 ] setup = [Networks] begin
     using ADTypes, Mooncake
     @test Networks.gradients_are_right(AutoMooncakeForward())
+    @test Networks.gradients_are_right(AutoMooncakeForward(), Networks.replaced)
 end
 
 @testitem "a network with delays: Mooncake reverse" tags = [

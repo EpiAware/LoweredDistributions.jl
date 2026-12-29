@@ -260,9 +260,19 @@ rounded = lower(
 parameters(rounded) .=> linear_chain_rates(LogNormal(1.2, 0.6), :E, :I)
 
 md"""
-For a gradient, set the parameters with `setp_oop`, from ModelingToolkitBase.
-It works with ForwardDiff, ReverseDiff, Enzyme in both modes and Mooncake in forward mode.
-Mooncake's reverse mode needs `SciMLStructures.replace` in its place, which takes all the parameters in one vector.
+## Gradients
+
+No single way of setting the parameters works with every gradient backend, so choose the backend before writing the model.
+
+| Backend | `setp_oop` | `SciMLStructures.replace` |
+|:--|:--|:--|
+| ForwardDiff, ReverseDiff | works | works |
+| Enzyme, forward and reverse | works | error in strict mode, the default |
+| Mooncake, forward | works | works |
+| Mooncake, reverse | error | works |
+
+`setp_oop` comes from ModelingToolkitBase, and sets the parameters you name.
+`SciMLStructures.replace` takes all of them in one vector.
 
 ## Age groups and places
 
