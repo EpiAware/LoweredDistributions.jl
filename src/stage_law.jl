@@ -167,11 +167,12 @@ function _cannot_reach(α, S, v)
     return !any(i -> reached[i] && primal(v[i]) > 0, stages)
 end
 
-# `S t`, for its exponential. Rounding there loses the slowest rate when
-# another is far faster, which gives a wrong number and not a rough one: the
-# error in the log of the result is about the fastest rate times `t` in units
-# of `eps()`. It is an error once that is past the sixth digit. `matrix_expm1`
-# keeps the slow rate, but the derivative rules for it do not.
+# `S t`, for its exponential. The pinned EpiAwareADTools loses the slowest rate
+# to rounding when another is far faster, which gives a wrong number and not a
+# rough one: the error in the log of the result is about the fastest rate times
+# `t` in units of `eps()`. It is an error here once that is past the sixth
+# digit. `matrix_expm1` keeps the slow rate, but its derivative rules in that
+# version do not. Later versions keep it in both, so this can go with the pin.
 function _together(S::AbstractMatrix, t::Real)
     slowest, fastest = Inf, 0.0
     for i in axes(S, 1)
