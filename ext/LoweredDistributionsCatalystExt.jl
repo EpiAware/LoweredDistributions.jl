@@ -176,7 +176,8 @@ Stages stand for time spent in a state, so the network is one of a population.
   - `share`: the share of people who take this reaction when the delay ends.
     The reactions with a `share` out of one species have the same delay, and
     their shares add up to 1.
-    A share can be a parameter, as in `p` and `1 - p`.
+    A share can be a parameter, as in `p` and `1 - p`, and `p` must then be
+    between 0 and 1, which is not checked.
   - `delay_name`: what the names of the rates start with, such as `"latent"`.
     The same delay can have one name in several places, such as in every age
     group, and then has one set of rates.

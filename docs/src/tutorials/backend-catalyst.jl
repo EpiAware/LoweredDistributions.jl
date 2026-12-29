@@ -164,12 +164,14 @@ fitted = lower(
 parameters(fitted)
 
 # Setting the parameters does not build the network again, so it is fast enough for every step of a fit.
+# `build_initializeprob = false` skips a step that works out starting numbers, which takes about a quarter of the time in a small model.
+# Leave it out when a starting number depends on a parameter.
 
 problem = ODEProblem(
     fitted, [
         start(fitted); :b => 0.5; :N => 1000.0; latent => 1.5;
         infectious => 1.6
-    ], (0.0, 80.0)
+    ], (0.0, 80.0); build_initializeprob = false
 )
 periods = mapreduce(vcat, (3.0, 4.8, 7.0)) do days
     solution = solve(remake(problem; p = [infectious => days / 3]), Tsit5())
@@ -204,7 +206,7 @@ parameters(rounded) .=> linear_chain_rates(LogNormal(1.2, 0.6), :E, :I)
 
 md"""
 Gradients of a fit work with ForwardDiff, ReverseDiff, Enzyme in both modes and Mooncake in forward mode.
-Mooncake's reverse mode does not work on the parameters of a Catalyst network.
+Mooncake's reverse mode fails on any Catalyst network, with or without delays, when its parameters are set.
 
 ## Age groups and places
 
