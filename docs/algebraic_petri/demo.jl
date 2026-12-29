@@ -1,14 +1,12 @@
-# Run by the getting-started tutorial in the isolated `test/algebraic_petri`
-# environment (AlgebraicPetri 0.10 caps Catalyst at 13, so it cannot share an
-# environment with this package's Catalyst 16 extension). Run it by hand with:
+# Run by the AlgebraicPetri page in the environment `test/algebraic_petri`, as
+# AlgebraicPetri 0.10 caps Catalyst at 13. The page shows the lines from the
+# first `using` to the path. By hand:
 #
 #   julia --project=test/algebraic_petri docs/algebraic_petri/demo.jl
 
 using LoweredDistributions, Distributions, AlgebraicPetri
 using LoweredDistributions: petri_net
 
-# The same delay the rest of the tutorial lowers: Gamma(3, 1.5), an exact
-# three-compartment Erlang chain.
 d = Gamma(3.0, 1.5)
 built = petri_net(d)
 
@@ -25,12 +23,8 @@ du = Dict(k => 0.0 for k in keys(built.u0))
 f!(du, built.u0, built.rates, 0.0)
 println("du at t = 0: ", sort(collect(du), by = first))
 
-# A trajectory through the vectorfield, so the calling tutorial can plot it
-# alongside the other backends'. This environment has no ODE solver (only
-# AlgebraicPetri and Distributions, kept minimal to dodge the Catalyst version
-# clash — see the module header), so a plain fixed-step RK4 over the
-# `vectorfield` closure is enough: the generator is linear, so RK4 at a small
-# step is accurate well past plotting resolution.
+# A path of the vector field, which the page plots. There is no ODE solver in
+# this environment, so it takes small Runge-Kutta steps.
 species_names = snames(built.petri_net)
 
 function deriv(u::Vector{Float64})

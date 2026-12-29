@@ -41,7 +41,7 @@ pages = [
             "Composing delays" => "tutorials/composing-delays.md",
             "An outbreak model from a tree of delays" => "tutorials/outbreak-model.md",
         ],
-        "Fitting under AD (Turing)" => "tutorials/fitting-ad-stable.md",
+        "Fitting a lowering with gradients" => "tutorials/fitting-ad-stable.md",
     ],
     "Reference" => [
         "Public API" => "lib/public.md",

@@ -64,7 +64,7 @@ const TUTORIALS = [
         "Composing delays" => "composing-delays.md",
         "An outbreak model from a tree of delays" => "outbreak-model.md",
     ],
-    "Fitting under AD (Turing)" => "fitting-ad-stable.md",
+    "Fitting a lowering with gradients" => "fitting-ad-stable.md",
 ]
 
 const DEVELOPMENT_EXTEND_PAGE = "Extending LoweredDistributions" => "developer/extending.md"
