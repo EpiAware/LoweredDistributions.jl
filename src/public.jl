@@ -20,7 +20,7 @@ public with_parameters, parameters
 # generic name (`final_size`, `ctmc`, `ode_problem`) that can clash on `using`
 # with another epi package, and the types above carry the main job. Callers
 # qualify or import them by name.
-public compartment_stages, subgenerator, initial_distribution
+public compartment_stages, subgenerator, initial_distribution, state_steps
 public ctmc, transition_probability, state_index, absorption_probability
 public lowering_to_distribution, final_size
 public PiecewiseMatrixExponential
