@@ -565,7 +565,7 @@ function _split_noevent(m::CTMC)
     # The chance of the event from each phase, by which those who leave without
     # it are taken out of the starts and the rates. This is done when nobody
     # leaves too, as the derivative in the rate at which they do is not zero.
-    ends = only(i for i in eachindex(m.states) if i ∉ phases && i != sink)
+    ends = _state_beside(phases, sink)
     chance = _solve(-rates, m.Q[phases, ends])
     start = [entry[i] * chance[i] for i in eachindex(entry)]
     ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
@@ -579,6 +579,16 @@ function _split_noevent(m::CTMC)
     # Rounding can take a chance of one above it.
     above = max(primal(occurrence) - 1, 0.0)
     return PhaseType(start ./ occurrence, S), occurrence - above
+end
+# The one state of a chain that is neither in `phases` nor `sink`: its number is
+# what theirs leave of the sum of them all.
+function _state_beside(phases, sink)
+    n = length(phases) + 2
+    beside = n * (n + 1) ÷ 2 - sink
+    for i in phases
+        beside -= i
+    end
+    return beside
 end
 _throw_never_occurs() =
     throw(ArgumentError("the event never occurs, so there is no delay"))
