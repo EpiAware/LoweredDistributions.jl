@@ -22,32 +22,39 @@ struct _WindowedStages{D <: _StageLaw, T <: Real} <:
     width::T
 end
 
-# `P(h)`, `J(h)` and `B(h)`: the first row of blocks in one exponential. The
-# diagonal is moved up by the fastest exit rate, so that no entry is negative
-# and none of the terms cancel, and the result is scaled back down.
+# `P(h) - I`, `J(h)` and `B(h)`: the first row of blocks in one exponential.
+# Taking the identity off keeps a slow rate next to a much faster one, which
+# rounding would lose from `P(h)`.
 function _stage_integrals(S, h)
     k = size(S, 1)
-    q = _fastest_exit(S)
     T = promote_type(eltype(S), typeof(h), Float64)
     function entry(i, j)
-        i == j && return i <= k ? (S[i, i] + q) * h : T(q * h)
         i <= k && j <= k && return T(S[i, j] * h)
         return j == i + k ? T(h) : zero(T)
     end
-    M = T[entry(i, j) for i in 1:(3k), j in 1:(3k)]
-    E, logscale = matrix_exp_scaled(M)
-    back = exp(logscale - q * h)
-    block(m) = [E[i, j + m * k] * back for i in 1:k, j in 1:k]
+    E = matrix_expm1(T[entry(i, j) for i in 1:(3k), j in 1:(3k)])
+    block(m) = E[1:k, (m * k + 1):((m + 1) * k)]
     return block(0), block(1), block(2)
 end
 
 _weighted(r, M, v) = sum(r .* (M * v))
-_moved(r, M) = [sum(r .* M[:, j]) for j in axes(M, 2)]
+_through(r, M) = [sum(r .* M[:, j]) for j in axes(M, 2)]
+_moved(r, D) = r .+ _through(r, D)
 
 # The cdf when the window closes, and the weights of the stages at that time.
 function _at_close(α, S, e, w)
     _, J, B = _stage_integrals(S, w)
-    return _weighted(α, B, e) / w, _moved(α, J) ./ w
+    return _weighted(α, B, e) / w, _through(α, J) ./ w
+end
+
+# `log(r' exp(S h) v)`. The change over `h` keeps a slow rate next to a much
+# faster one, and is right to rounding on the scale of `v`. A value far below
+# that scale is the exponential's own, which keeps its digits.
+function _log_after(r, S, h, v)
+    value = sum(r .* v) + _weighted(r, matrix_expm1(S .* h), v)
+    primal(value) > 1.0e-6 * primal(sum(r) * maximum(v)) && return log(value)
+    E, logscale = matrix_exp_scaled(S .* h)
+    return log(_weighted(r, E, v)) + logscale
 end
 
 function _windowed_cdf(α, S, e, g, y, w)
@@ -56,16 +63,15 @@ function _windowed_cdf(α, S, e, g, y, w)
         return _weighted(α, B, e) / w
     end
     closed, r = _at_close(α, S, e, w)
-    P, J, _ = _stage_integrals(S, y - w)
+    D, J, _ = _stage_integrals(S, y - w)
     value = closed + _weighted(r, J, e)
-    return primal(value) > 0.5 ? 1 - _weighted(r, P, g) : value
+    return primal(value) > 0.5 ? 1 - sum(_moved(r, D) .* g) : value
 end
 
 function _windowed_ccdf(α, S, e, g, y, w)
     y <= w && return 1 - _windowed_cdf(α, S, e, g, y, w)
     _, r = _at_close(α, S, e, w)
-    P, _, _ = _stage_integrals(S, y - w)
-    return _weighted(r, P, g)
+    return exp(_log_after(r, S, y - w, g))
 end
 
 function _windowed_pdf(α, S, e, g, y, w)
@@ -74,16 +80,14 @@ function _windowed_pdf(α, S, e, g, y, w)
         return _weighted(α, J, e) / w
     end
     _, r = _at_close(α, S, e, w)
-    P, _, _ = _stage_integrals(S, y - w)
-    return _weighted(r, P, e)
+    return exp(_log_after(r, S, y - w, e))
 end
 
 # The logs of the survival and of the density once the window has closed, which
 # stay finite where the numbers themselves underflow.
 function _windowed_log_tail(α, S, e, v, y, w)
     _, r = _at_close(α, S, e, w)
-    E, logscale = matrix_exp_scaled(S .* (y - w))
-    return log(_weighted(r, E, v)) + logscale
+    return _log_after(r, S, y - w, v)
 end
 
 # `f` of a windowed law at `x`, for an event that is certain. A compiled tape
@@ -168,8 +172,8 @@ function _windowed_cdfs(d::_WindowedStages, xs::AbstractVector{<:Real})
     α, S = _stages(d.delay)
     e, g = _density_weights(d.delay), _survival_weights(d.delay)
     w, p = d.width, _occurrence(d)
-    P, J, B = _stage_integrals(S, w)
-    closed, start = _weighted(α, B, e) / w, _moved(α, J) ./ w
+    D, J, B = _stage_integrals(S, w)
+    closed, start = _weighted(α, B, e) / w, _through(α, J) ./ w
     out = Vector{_number(d, zero(eltype(xs)))}(undef, length(xs))
     # The cdf and the weights of the stages at the time `at`, and the last step.
     value, r, at, step = closed, start, d.from + w, w
@@ -185,10 +189,10 @@ function _windowed_cdfs(d::_WindowedStages, xs::AbstractVector{<:Real})
         if x > at
             if x - at != step
                 step = x - at
-                P, J, _ = _stage_integrals(S, step)
+                D, J, _ = _stage_integrals(S, step)
             end
             value += _weighted(r, J, e)
-            r = _moved(r, P)
+            r = _moved(r, D)
             at = x
         end
         out[i] = p * (primal(value) > 0.5 ? 1 - sum(r .* g) : value)

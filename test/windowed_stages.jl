@@ -105,3 +105,24 @@ end
     @test sum(pdf(stages, 0:300)) ≈ 1
     @test (@inferred pdf(stages, 0:50)) isa Vector{Float64}
 end
+
+@testitem "stages after a uniform window: a stage far faster than the rest" begin
+    using LoweredDistributions, Distributions, CensoredDistributions, Test
+    using LoweredDistributions: PhaseTypeDist
+
+    # Two stages that take no time to speak of leave the Gamma after them.
+    after = Gamma(3.0, 0.7312345)
+    slow = inv(scale(after))
+    daily(law) = double_interval_censored(law, Uniform(0, 1); interval = 1)
+    for mean_time in (1.0e-9, 1.0e-12, 1.0e-15, 1.0e-18, 1.0e-65)
+        fast = 2 / mean_time
+        S = zeros(5, 5)
+        for (i, rate) in enumerate((fast, fast, slow, slow, slow))
+            S[i, i] = -rate
+            i < 5 && (S[i, i + 1] = rate)
+        end
+        law = daily(PhaseTypeDist(PhaseType([1.0, 0, 0, 0, 0], S), 1.0))
+        @test pdf(law, 0:12) ≈ pdf(daily(after), 0:12) rtol = 1.0e-8
+        @test logpdf(law, 0:12) ≈ logpdf(daily(after), 0:12) rtol = 1.0e-8
+    end
+end
