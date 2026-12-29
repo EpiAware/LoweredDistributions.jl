@@ -124,15 +124,16 @@ end
 
 # --- Delays written on the reactions of a network ----------------------------
 
-# One delay that people in a species wait for: the moves between its stages and
-# out of them, with rates that are parameters, and the reactions that happen at
-# its end, each with the share of people it takes.
+# One delay that people in a species wait for: the stages they start in with the
+# share in each, the moves between its stages and out of them, with rates that
+# are parameters, and the reactions that happen at its end, each with the stage
+# it leaves, its rate and the share of people it takes.
 struct _Clock
     law::Any
     n::Int
+    starts::Vector{Tuple{Int, Any}}
     inside::Vector{Tuple{Int, Int, Any}}
-    exits::Vector{Tuple{Int, Any}}
-    ends::Vector{Tuple{Reaction, Any}}
+    exits::Vector{Tuple{Int, Any, Reaction, Any}}
 end
 
 # A species that delays leave. With several of them the first to end decides, so
@@ -141,6 +142,17 @@ struct _Waiting
     species::Any
     stages::Vector{Any}
     clocks::Vector{_Clock}
+end
+
+# The stages that newcomers start in, with the share in each.
+function _starts(w::_Waiting)
+    index = LinearIndices(Tuple(c.n for c in w.clocks))
+    return vec(
+        map(Iterators.product((c.starts for c in w.clocks)...)) do chosen
+            stage = w.stages[index[map(first, chosen)...]]
+            return (stage, prod(last, chosen))
+        end
+    )
 end
 
 @doc raw"""
@@ -161,6 +173,8 @@ random jumps.
 A species that a delay leaves becomes one species for each stage, `E_1`, `E_2`
 and so on, and `E` is their sum, as in `solution[network.E]`.
 Whoever enters starts in the first stage, so starting numbers go on `E_1`.
+With different delays for each `share`, the stages of the first reaction come
+first, then those of the next, and each has a first stage of its own.
 Stages stand for time spent in a state, so the network is one of a population.
 
 # Labels
@@ -173,9 +187,11 @@ Stages stand for time spent in a state, so the network is one of a population.
     The scale can be a parameter of the network, as in `Erlang(2, θ)`, and is
     then the parameter in place of the rates.
     `Gamma` and `Exponential` take one with `check_args = false`.
-  - `share`: the share of people who take this reaction when the delay ends.
-    The reactions with a `share` out of one species have the same delay, and
-    their shares add up to 1.
+  - `share`: the share of people who take this reaction.
+    The shares out of one species add up to 1.
+    With the same delay on each reaction, people are split when it ends.
+    With different delays they are split on the way in, and each waits for the
+    delay of their own way out.
     A share can be a parameter, as in `p` and `1 - p`, and `p` must then be
     between 0 and 1, which is not checked.
   - `delay_name`: what the names of the rates start with, such as `"latent"`.
@@ -299,16 +315,11 @@ function _waiting(x, reactions, known)
 end
 
 function _split(x, reactions, known)
-    laws = map(r -> _label(r, :delay), reactions)
-    all(law -> _same_law(law, first(laws)), laws) || throw(
-        ArgumentError(
-            "the reactions that share the individuals leaving $x need the " *
-                "same delay, as the share is decided when it ends; for a " *
-                "delay that depends on the end, use a species for each end"
-        )
-    )
     shares = map(r -> _label(r, :share), reactions)
     _check_shares(x, shares)
+    laws = map(r -> _label(r, :delay), reactions)
+    all(law -> _same_law(law, first(laws)), laws) ||
+        return _side_by_side(x, reactions, laws, shares, known)
     names = unique(_delay_name(x, r, Catalyst.getname(x)) for r in reactions)
     length(names) == 1 || throw(
         ArgumentError(
@@ -317,6 +328,22 @@ function _split(x, reactions, known)
         )
     )
     return _clock(x, collect(zip(reactions, shares)), only(names), known)
+end
+
+# Each end has a delay of its own, so newcomers are split on the way in. The
+# stages are those of every delay side by side.
+function _side_by_side(x, reactions, laws, shares, known)
+    ways = map(reactions) do r
+        return _clock(x, [(r, 1)], _delay_name(x, r), known)
+    end
+    before = cumsum([0; [way.n for way in ways[1:(end - 1)]]])
+    parts = zip(before, ways, shares)
+    return _Clock(
+        Any[laws; shares], sum(way -> way.n, ways),
+        [(k + i, p * q) for (k, w, p) in parts for (i, q) in w.starts],
+        [(k + i, k + j, r) for (k, w, _) in parts for (i, j, r) in w.inside],
+        [(k + i, e...) for (k, w, _) in parts for (i, e...) in w.exits]
+    )
 end
 
 # Shares can be parameters, as in `p` and `1 - p`, which add up to 1 whatever
@@ -361,13 +388,15 @@ function _clock(x, ends, name, known)
     )
     built = linear_chain_reactions(law, from, to; prefix = name)
     at(y) = findfirst(isequal(y), built.species)
-    inside, exits = Tuple{Int, Int, Any}[], Tuple{Int, Any}[]
+    inside, leaves = Tuple{Int, Int, Any}[], Tuple{Int, Any}[]
     for r in built.reactions
         i, j = at(only(r.substrates)), at(only(r.products))
-        j === nothing ? push!(exits, (i, r.rate)) :
+        j === nothing ? push!(leaves, (i, r.rate)) :
             push!(inside, (i, j, r.rate))
     end
-    return _Clock(law, length(built.species), inside, exits, ends)
+    return _Clock(
+        law, length(built.species), [(1, 1)], inside, _exits_to(leaves, ends)
+    )
 end
 
 # A delay whose scale is a parameter of the network, as in `Erlang(2, θ)`. Its
@@ -393,9 +422,12 @@ function _symbolic_clock(law, ends)
     )
     n, rate = Int(k), 1 / scale(law)
     return _Clock(
-        law, n, [(i, i + 1, rate) for i in 1:(n - 1)], [(n, rate)], ends
+        law, n, [(1, 1)], [(i, i + 1, rate) for i in 1:(n - 1)],
+        _exits_to([(n, rate)], ends)
     )
 end
+_exits_to(leaves, ends) =
+    [(i, rate, r, share) for (i, rate) in leaves for (r, share) in ends]
 _n_stages(::Exponential) = 1
 _n_stages(law::Union{Erlang, Gamma}) = _plain(shape(law))
 _n_stages(law) = nothing
@@ -412,14 +444,17 @@ function _add_waiting!(out, w::_Waiting, waiting)
             next = ntuple(m -> m == l ? j : s[m], length(w.clocks))
             push!(out, Reaction(rate, [here], [w.stages[index[next...]]]))
         end
-        for (i, rate) in clock.exits, (r, share) in clock.ends
+        for (i, rate, r, share) in clock.exits
             s[l] == i || continue
-            products, stoich = _entering(r.products, r.prodstoich, waiting)
-            push!(
-                out, Reaction(
-                    rate * share, [here], _side(products), [1], _side(stoich)
+            for (right, counts, part) in
+                _entering(r.products, r.prodstoich, waiting)
+                push!(
+                    out, Reaction(
+                        rate * share * part, [here], _side(right), [1],
+                        _side(counts)
+                    )
                 )
-            )
+            end
         end
     end
     return nothing
@@ -428,13 +463,26 @@ end
 _find(x, waiting) = findfirst(w -> isequal(w.species, x), waiting)
 _side(x) = isempty(x) ? nothing : identity.(x)
 
-# Whoever enters a species with a delay starts in its first stage.
+# Whoever enters a species with a delay starts in its first stage, or is split
+# between the first stages of delays that are side by side. There is then a copy
+# of the reaction for each, with its share of the rate.
 function _entering(products, stoich, waiting)
-    entered = map(products) do x
+    choices = map(products, stoich) do x, count
         k = _find(x, waiting)
-        return k === nothing ? x : first(waiting[k].stages)
+        k === nothing && return [(x, 1)]
+        starts = _starts(waiting[k])
+        length(starts) == 1 || isequal(count, 1) || throw(
+            ArgumentError(
+                "a reaction adds $count individuals of $x at once, who can " *
+                    "start on different ways out of it, which is not supported"
+            )
+        )
+        return starts
     end
-    return collect(Any, entered), collect(Any, stoich)
+    return map(vec(collect(Iterators.product(choices...)))) do chosen
+        right = collect(Any, map(first, chosen))
+        return right, collect(Any, stoich), prod(last, chosen; init = 1)
+    end
 end
 
 # A reaction without a delay. An individual of a species with stages can be in
@@ -443,7 +491,6 @@ end
 function _add!(out, r, rate, waiting)
     places = [_find(x, waiting) for x in r.substrates]
     in_stages = findall(!isnothing, places)
-    products, stoich = _entering(r.products, r.prodstoich, waiting)
     if !isempty(in_stages)
         r.only_use_rate && throw(
             ArgumentError(
@@ -463,20 +510,22 @@ function _add!(out, r, rate, waiting)
     stages = [waiting[places[i]].stages for i in in_stages]
     for chosen in Iterators.product(map(eachindex, stages)...)
         left = collect(Any, r.substrates)
-        right, counts = copy(products), copy(stoich)
+        right, counts = collect(Any, r.products), collect(Any, r.prodstoich)
         for (i, s, at) in zip(in_stages, chosen, stages)
             left[i] = at[s]
             _stay!(right, counts, r, r.substrates[i], at[s])
             move === nothing || move.from != i ||
                 (right[move.to] = move.stages[s])
         end
-        _merge!(right, counts)
-        push!(
-            out, Reaction(
-                rate, _side(left), _side(right), _side(r.substoich),
-                _side(counts); r.only_use_rate, metadata = r.metadata
+        for (into, n, part) in _entering(right, counts, waiting)
+            _merge!(into, n)
+            push!(
+                out, Reaction(
+                    rate * part, _side(left), _side(into), _side(r.substoich),
+                    _side(n); r.only_use_rate, metadata = r.metadata
+                )
             )
-        )
+        end
     end
     return nothing
 end
@@ -552,7 +601,7 @@ function _rebuild(rs, reactions, waiting, totals, name)
     given = filter(p -> Catalyst.getname(p) !== :waits, Catalyst.parameters(rs))
     rates = unique(
         p for w in waiting for c in w.clocks for (_, _, r) in
-            [c.inside; [(0, 0, last(e)) for e in c.exits]]
+            [c.inside; [(0, 0, e[2]) for e in c.exits]]
             for p in Catalyst.Symbolics.get_variables(r) if MT.isparameter(p)
     )
     observed = [
@@ -562,7 +611,10 @@ function _rebuild(rs, reactions, waiting, totals, name)
     starts = Dict{Any, Any}(MT.initial_conditions(rs))
     for w in waiting
         haskey(starts, w.species) || continue
-        starts[first(w.stages)] = pop!(starts, w.species)
+        here = pop!(starts, w.species)
+        for (stage, part) in _starts(w)
+            starts[stage] = here * part
+        end
     end
     return Catalyst.complete(
         ReactionSystem(

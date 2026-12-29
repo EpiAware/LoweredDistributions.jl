@@ -2,13 +2,15 @@
 #
 # Four groups of people infect each other and move between groups in the middle
 # of a delay. `scales` has the scales of the delays as parameters of the
-# network, and `rates` sets the rates from the delays.
+# network, and `rates` sets the rates from the delays. `course` has one group
+# whose course is a tree that ends in one of two ways.
 #
 # There is no item for Mooncake in reverse, which cannot follow the parameter
 # object of a Catalyst network. The docs say so.
 
 @testmodule Networks begin
     using LoweredDistributions, Catalyst, SciMLBase
+    using ComposedDistributions: resolve, sequential
     using Catalyst.ModelingToolkitBase: setp_oop
     using DifferentiationInterface: gradient
     using ForwardDiff: ForwardDiff
@@ -137,14 +139,81 @@
         return sum(U[:, 7]) / 1000
     end
 
+    # One group whose course is a tree. The parameters are the rate of
+    # infection, the chance of dying, and the scales of the three delays.
+    const COURSE = lower(
+        sequential(
+            :ill => Gamma(2.0, 1.5),
+            :over => resolve(
+                :died => (Gamma(2.0, 6.0), 0.2), :recovered => Gamma(3.0, 1.6)
+            )
+        ), ReactionSystem; start = :latent
+    )
+    const SPLIT = let
+        infection = @network_component begin
+            b / 1000, S + ill --> latent + ill
+        end
+        lower(complete(extend(infection, COURSE; name = :split)))
+    end
+    const SPLIT_PROBLEM = ODEProblem(
+        SPLIT, [
+            map(species(SPLIT)) do x
+                start = (; S = 950.0, latent_1 = 50.0)
+                return x => get(start, Catalyst.getname(x), 0.0)
+            end; :b => 0.35
+        ], (0.0, 50.0)
+    )
+    const SPLIT_AT = findall(
+        x -> Catalyst.getname(x) in (:died, :recovered), unknowns(SPLIT)
+    )
+    const SET_SPLIT = setp_oop(
+        SPLIT_PROBLEM, [
+            SPLIT.b, SPLIT.ill_to_died_share, SPLIT.latent_to_ill_rate1,
+            SPLIT.latent_to_ill_rate2, SPLIT.ill_to_died_rate1,
+            SPLIT.ill_to_died_rate2, SPLIT.ill_to_recovered_rate1,
+            SPLIT.ill_to_recovered_rate2, SPLIT.ill_to_recovered_rate3,
+        ]
+    )
+    function course(x)
+        values = [
+            x[1:2]; linear_chain_rates(Gamma(2.0, x[3]), :latent, :ill);
+            linear_chain_rates(Gamma(2.0, x[4]), :ill, :died);
+            linear_chain_rates(Gamma(3.0, x[5]), :ill, :recovered)
+        ]
+        p = SET_SPLIT(SPLIT_PROBLEM, values)
+        return removed(SPLIT_PROBLEM, SPLIT_AT, p, eltype(x))
+    end
+    function course_byhand(x)
+        a, c, d = 1 / x[3], 1 / x[4], 1 / x[5]
+        S, E1, E2, D1, D2, W1, W2, W3, over = 950.0, 50.0, zeros(7)...
+        for _ in 1:200
+            new = x[1] / 1000 * S * (D1 + D2 + W1 + W2 + W3)
+            S, E1, E2, D1, D2, W1, W2, W3, over = (
+                S - new / 4, E1 + (new - a * E1) / 4, E2 + a * (E1 - E2) / 4,
+                D1 + (x[2] * a * E2 - c * D1) / 4, D2 + c * (D1 - D2) / 4,
+                W1 + ((1 - x[2]) * a * E2 - d * W1) / 4,
+                W2 + d * (W1 - W2) / 4, W3 + d * (W2 - W3) / 4,
+                over + (c * D2 + d * W3) / 4,
+            )
+        end
+        return over / 1000
+    end
+
     const POINTS = ([0.3, 1.0, 1.5, 1.6], [0.4, 0.5, 1.0, 2.5])
+    const COURSE_POINTS =
+        ([0.35, 0.2, 1.5, 6.0, 1.6], [0.5, 0.4, 1.0, 4.0, 2.5])
+    # Each score, the same as loops, and where to try them.
+    const CASES = (
+        (scales, byhand, POINTS), (rates, byhand, POINTS),
+        (course, course_byhand, COURSE_POINTS),
+    )
     function gradients_are_right(backend)
-        return all((scales, rates)) do f
-            return all(POINTS) do x
+        return all(CASES) do (f, by_loops, points)
+            return all(points) do x
                 h = 1.0e-5
-                slope = map(1:4) do i
-                    step = [j == i ? h : 0.0 for j in 1:4]
-                    return (byhand(x + step) - byhand(x - step)) / 2h
+                slope = map(eachindex(x)) do i
+                    step = [j == i ? h : 0.0 for j in eachindex(x)]
+                    return (by_loops(x + step) - by_loops(x - step)) / 2h
                 end
                 return isapprox(gradient(f, backend, x), slope; rtol = 1.0e-6)
             end
@@ -155,9 +224,8 @@ end
 @testitem "a network with delays: values" tags = [:ad, :forwarddiff] setup = [
     Networks,
 ] begin
-    for x in Networks.POINTS
-        @test Networks.scales(x) ≈ Networks.byhand(x)
-        @test Networks.rates(x) ≈ Networks.byhand(x)
+    for (f, by_loops, points) in Networks.CASES, x in points
+        @test f(x) ≈ by_loops(x)
     end
 end
 
@@ -181,10 +249,9 @@ end
     using ADTypes, ForwardDiff, ReverseDiff
     @test Networks.gradients_are_right(AutoReverseDiff(; compile = true))
     # A tape recorded at one point is right at another.
-    recorded, x = Networks.POINTS
-    for f in (Networks.scales, Networks.rates)
+    for (f, _, (recorded, x)) in Networks.CASES
         tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
-        @test ReverseDiff.gradient!(zeros(4), tape, x) ≈
+        @test ReverseDiff.gradient!(zero(x), tape, x) ≈
             ForwardDiff.gradient(f, x)
     end
 end

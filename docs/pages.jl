@@ -49,6 +49,7 @@ pages = [
         "Extensions" => [
             "AlgebraicPetri" => "extensions/algebraic-petri.md",
             "Catalyst" => "extensions/catalyst.md",
+            "Catalyst + ComposedDistributions" => "extensions/composed-distributions-catalyst.md",
             "CensoredDistributions" => "extensions/censored-distributions.md",
             "ChainRulesCore + SciMLBase" => "extensions/odeadjoint.md",
             "ComposedDistributions" => "extensions/composed-distributions.md",
