@@ -10,6 +10,9 @@ The result has a tuple for each row of `subgenerator(lower(d))`, in the same ord
 Use it to pick the states of a step, as `:ill in steps`.
 The names of the states are not safe for that: both `ill` and `ill_late` have states that start with `ill_`.
 
+A step is the wait until the event it is named after, so `:infectious` in `sequential(:infectious => latent, :recovered => stay)` is the time before a person is infectious.
+`during(:infectious)` of ComposedDistributions is the time after it, which here is the step `:recovered`.
+
 For a tree of ComposedDistributions:
 
   - a state of a step within a step is in both;
