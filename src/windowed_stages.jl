@@ -173,11 +173,12 @@ function _windowed_cdfs(d::_WindowedStages, xs::AbstractVector{<:Real})
         return [Distributions.cdf(d, x) for x in xs]
     α, S = _stages(d.delay)
     e, g = _density_weights(d.delay), _survival_weights(d.delay)
-    _cannot_reach(α, S, e) && return zeros(_number(d, zero(eltype(xs))), length(xs))
+    T = _number(d, zero(eltype(xs)))
+    _cannot_reach(α, S, e) && return zeros(T, length(xs))
     w, p = d.width, _occurrence(d)
     D, J, B = _stage_integrals(S, w)
     closed, start = _weighted(α, B, e) / w, _through(α, J) ./ w
-    out = Vector{_number(d, zero(eltype(xs)))}(undef, length(xs))
+    out = Vector{T}(undef, length(xs))
     # The cdf and the weights of the stages at the time `at`, and the last step.
     value, r, at, step = closed, start, d.from + w, w
     for i in eachindex(xs, out)

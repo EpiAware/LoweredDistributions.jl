@@ -154,7 +154,8 @@ function _piecewise_exp(S, v, m, Δ, extra::Int)
             j in 1:(n + extra)
     ]
     return matrix_exp(
-        J * _together(m .* S, Δ) * transpose(J) + (J * (Δ .* v)) * first_column +
+        J * _together(m .* S, Δ) * transpose(J) +
+            (J * (Δ .* v)) * first_column +
             Δ .* chain
     )
 end

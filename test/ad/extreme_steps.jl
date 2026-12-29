@@ -8,7 +8,8 @@
     using DifferentiationInterface: value_and_gradient
     using LoweredDistributions
     using LoweredDistributions: PhaseTypeDist
-    using LoweredDistributions.Distributions: Gamma, Uniform, logcdf, logpdf, pdf
+    using LoweredDistributions.Distributions: Gamma, Uniform, logcdf,
+        logpdf, pdf
     using ForwardDiff, ReverseDiff, Enzyme, Mooncake
 
     # The mean times to being infectious and to recovery, both fitted.
@@ -16,7 +17,8 @@
         chain = PhaseType(
             lower(
                 sequential(
-                    :latent => Gamma(2.0, x[1] / 2), :ill => Gamma(3.0, x[2] / 3)
+                    :latent => Gamma(2.0, x[1] / 2),
+                    :ill => Gamma(3.0, x[2] / 3)
                 )
             )
         )
@@ -69,7 +71,8 @@ end
         step = [j == i ? h : 0.0 for j in 1:2]
         (ExtremeSteps.score(x + step) - ExtremeSteps.score(x - step)) / 2h
     end
-    @test ForwardDiff.gradient(ExtremeSteps.score, x) ≈ differences rtol = 1.0e-6
+    @test ForwardDiff.gradient(ExtremeSteps.score, x) ≈ differences rtol =
+        1.0e-6
 end
 
 @testitem "extreme steps: ReverseDiff (tape)" tags = [

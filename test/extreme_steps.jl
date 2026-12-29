@@ -104,7 +104,11 @@ end
         transition_probability
 
     tree(l, i) = lowering_to_distribution(
-        lower(sequential(:latent => Gamma(2.0, l / 2), :ill => Gamma(3.0, i / 3)))
+        lower(
+            sequential(
+                :latent => Gamma(2.0, l / 2), :ill => Gamma(3.0, i / 3)
+            )
+        )
     )
     # These would come out finite and wrong, some of them above zero.
     for (l, i) in (

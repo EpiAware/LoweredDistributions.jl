@@ -123,7 +123,8 @@ function _cdf_series(α, S, w, t::Real)
     return total
 end
 
-Distributions.logcdf(d::_StageLaw, t::Real) = _log_chance(Distributions.cdf(d, t))
+Distributions.logcdf(d::_StageLaw, t::Real) =
+    _log_chance(Distributions.cdf(d, t))
 
 # The log of a chance. A chance of zero stays zero for rates nearby, so its log
 # has no slope, where that of `log` would be `NaN`.
