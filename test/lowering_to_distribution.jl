@@ -201,7 +201,7 @@ end
 end
 
 @testitem "A defective PhaseTypeDist carries its occurrence probability" begin
-    using LoweredDistributions, Distributions, Random
+    using LoweredDistributions, Distributions, ForwardDiff, Random
     using LoweredDistributions: ctmc, lowering_to_distribution
     using ConvolvedDistributions: occurrence_probability
 
@@ -231,6 +231,29 @@ end
     @test mean(law) ≈ 1 / 1.5 + 1 / 4.0
     many = ctmc(:a => (:x => 1.0, :y => 1.0, :noevent => 0.5))
     @test_throws "needs one absorbing state" lowering_to_distribution(many)
+    # The type of the law does not depend on the numbers.
+    for p in (0.4, 1.0)
+        may = ctmc(:a => (:event => p, :noevent => 1 - p))
+        read = @inferred lowering_to_distribution(may)
+        @test read isa PhaseTypeDist
+        @test occurrence_probability(read) ≈ p
+    end
+    # Nor does the slope of its cdf in the chance of the event, which is the cdf
+    # of the delay, at a chance of one too.
+    whole = cdf(lowering_to_distribution(lower(Gamma(2.0, 1.0))), 3.0)
+    for p in (0.4, 1.0)
+        slope = ForwardDiff.derivative(p) do q
+            m = ctmc(
+                :a => (:b => 1.0,), :b => (:event => q, :noevent => 1 - q)
+            )
+            return cdf(lowering_to_distribution(m), 3.0)
+        end
+        @test slope ≈ whole
+    end
+    @test (@inferred lowering_to_distribution(base)) isa Exponential
+    @test_throws "never occurs" lowering_to_distribution(
+        ctmc(:a => (:noevent => 1.0,))
+    )
 
     # Draws are `missing` with the remaining probability.
     rng = MersenneTwister(1)
