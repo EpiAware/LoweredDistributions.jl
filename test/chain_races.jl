@@ -1,8 +1,8 @@
 @testitem "a race for a chain: its first step races and the rest follows" begin
     using ComposedDistributions, Distributions
     using ConvolvedDistributions: convolved
-    using LoweredDistributions: absorption_probability, lowering_to_distribution, state_index,
-        transition_probability
+    using LoweredDistributions: absorption_probability, state_index,
+        lowering_to_distribution, transition_probability
     using ModifiedDistributions: thin
 
     home, icu, out = Gamma(2.0, 2.5), Gamma(2.0, 2.0), Gamma(3.0, 2.0)
@@ -35,7 +35,8 @@
     # In turn with other steps, and with a chain on each side.
     admit = Gamma(1.0, 1.5)
     after = lower(sequential(:admit => admit, :stay => race(out)), CTMC)
-    @test absorption_probability(after, :home) ≈ absorption_probability(m, :home)
+    @test absorption_probability(after, :home) ≈
+        absorption_probability(m, :home)
     both = compete(
         :a => sequential(:x => home, :y => thin(out, 0.5)),
         :b => sequential(:x => thin(icu, 0.7), :y => out, :z => admit)

@@ -441,7 +441,8 @@ _joint_name(phases, names) = _unused(Symbol("p", join(phases, "_")), names)
 # when it has none.
 function _first_and_later(delays)
     steps = map(_flat_steps, delays)
-    return map(s -> _part(first(s)), steps), map(s -> _later(Base.tail(s)), steps)
+    first_steps = map(s -> _part(first(s)), steps)
+    return first_steps, map(s -> _later(Base.tail(s)), steps)
 end
 _flat_steps(d) = (d,)
 _flat_steps(d::Sequential) = _flat_each(d.components...)
@@ -852,7 +853,9 @@ _steps_in_turn(names, parts, path) = mapreduce(
 # good, which is its last state and in no step. The steps after the first of a
 # cause come after the race.
 function _steps(d::Compete, path)
-    causes = map((x, name) -> _step_paths(x, (name,)), d.delays, component_names(d))
+    causes = map(d.delays, component_names(d)) do cause, name
+        return _step_paths(cause, (name,))
+    end
     parts = map(steps -> _part(first(first(steps))), causes)
     waits = map(causes, parts) do steps, part
         named = _steps(first(steps)...)
@@ -861,7 +864,8 @@ function _steps(d::Compete, path)
     joint = foldl(_side_by_side, waits)
     all(_may_fail, parts) && pop!(joint)
     later = mapreduce(vcat, causes) do steps
-        return reduce(vcat, map(s -> _steps(s...), Base.tail(steps)); init = _Steps[])
+        rest = map(s -> _steps(s...), Base.tail(steps))
+        return reduce(vcat, rest; init = _Steps[])
     end
     return _Steps[(path..., steps...) for steps in vcat(joint, later)]
 end
