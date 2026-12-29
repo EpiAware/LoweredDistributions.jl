@@ -5,13 +5,15 @@
 # network, and `rates` sets the rates from the delays. `course` has one group
 # whose course is a tree that ends in one of two ways.
 #
-# There is no item for Mooncake in reverse, which cannot follow the parameter
-# object of a Catalyst network. The docs say so.
+# `setp_oop` sets the parameters, but for Mooncake in reverse, which fails on
+# it. There `SciMLStructures.replace` does, which strict Enzyme does not take.
 
 @testmodule Networks begin
     using LoweredDistributions, Catalyst, SciMLBase
     using ComposedDistributions: resolve, sequential
-    using Catalyst.ModelingToolkitBase: setp_oop
+    using Catalyst.ModelingToolkitBase: SciMLStructures, parameter_index,
+        setp_oop
+    using .SciMLStructures: Tunable
     using DifferentiationInterface: gradient
     using ForwardDiff: ForwardDiff
     using LoweredDistributions: linear_chain_rates
@@ -62,6 +64,21 @@
         )
     end
 
+    # The parameters of a problem set in either way, for values of `ps`.
+    struct Setter{F}
+        set::F
+        order::Vector{Int}
+    end
+    function Setter(problem, ps)
+        at = [parameter_index(problem, p).idx for p in ps]
+        n = length(first(SciMLStructures.canonicalize(Tunable(), problem.p)))
+        order = [only(findall(==(i), at)) for i in 1:n]
+        return Setter(setp_oop(problem, ps), order)
+    end
+    (s::Setter)(problem, x, ::Val{false}) = s.set(problem, x)
+    (s::Setter)(problem, x, ::Val{true}) =
+        SciMLStructures.replace(Tunable(), problem.p, x[s.order])
+
     # The removed after 50 days in steps of a quarter of a day.
     function removed(problem, removed_at, p, ::Type{T}) where {T}
         u = T.(problem.u0)
@@ -93,29 +110,29 @@
     const SCALES_PROBLEM, SCALES_AT = problem_of(
         SCALES, [:b => 0.3, :v => 1.0, latent => 1.5, infectious => 1.6]
     )
-    const SET_SCALES = setp_oop(
+    const SET_SCALES = Setter(
         SCALES_PROBLEM, [SCALES.b, SCALES.v, latent, infectious]
     )
-    function scales(x)
-        p = SET_SCALES(SCALES_PROBLEM, x)
+    function scales(x, replaced = Val(false))
+        p = SET_SCALES(SCALES_PROBLEM, x, replaced)
         return removed(SCALES_PROBLEM, SCALES_AT, p, eltype(x))
     end
 
     const RATES = network(Gamma(2.0, 1.5), Gamma(3.0, 1.6))
     const RATES_PROBLEM, RATES_AT = problem_of(RATES, [:b => 0.3, :v => 1.0])
-    const SET_RATES = setp_oop(
+    const SET_RATES = Setter(
         RATES_PROBLEM, [
             RATES.b, RATES.v, RATES.latent_rate1, RATES.latent_rate2,
             RATES.infectious_rate1, RATES.infectious_rate2,
             RATES.infectious_rate3,
         ]
     )
-    function rates(x)
+    function rates(x, replaced = Val(false))
         values = [
             x[1:2]; linear_chain_rates(Gamma(2.0, x[3]), :E, :I);
             linear_chain_rates(Gamma(3.0, x[4]), :I, :R)
         ]
-        p = SET_RATES(RATES_PROBLEM, values)
+        p = SET_RATES(RATES_PROBLEM, values, replaced)
         return removed(RATES_PROBLEM, RATES_AT, p, eltype(x))
     end
 
@@ -166,7 +183,7 @@
     const SPLIT_AT = findall(
         x -> Catalyst.getname(x) in (:died, :recovered), unknowns(SPLIT)
     )
-    const SET_SPLIT = setp_oop(
+    const SET_SPLIT = Setter(
         SPLIT_PROBLEM, [
             SPLIT.b, SPLIT.ill_to_died_share, SPLIT.latent_to_ill_rate1,
             SPLIT.latent_to_ill_rate2, SPLIT.ill_to_died_rate1,
@@ -174,13 +191,13 @@
             SPLIT.ill_to_recovered_rate2, SPLIT.ill_to_recovered_rate3,
         ]
     )
-    function course(x)
+    function course(x, replaced = Val(false))
         values = [
             x[1:2]; linear_chain_rates(Gamma(2.0, x[3]), :latent, :ill);
             linear_chain_rates(Gamma(2.0, x[4]), :ill, :died);
             linear_chain_rates(Gamma(3.0, x[5]), :ill, :recovered)
         ]
-        p = SET_SPLIT(SPLIT_PROBLEM, values)
+        p = SET_SPLIT(SPLIT_PROBLEM, values, replaced)
         return removed(SPLIT_PROBLEM, SPLIT_AT, p, eltype(x))
     end
     function course_byhand(x)
@@ -207,7 +224,8 @@
         (scales, byhand, POINTS), (rates, byhand, POINTS),
         (course, course_byhand, COURSE_POINTS),
     )
-    function gradients_are_right(backend)
+    replaced(f) = x -> f(x, Val(true))
+    function gradients_are_right(backend, by = identity)
         return all(CASES) do (f, by_loops, points)
             return all(points) do x
                 h = 1.0e-5
@@ -215,7 +233,8 @@
                     step = [j == i ? h : 0.0 for j in eachindex(x)]
                     return (by_loops(x + step) - by_loops(x - step)) / 2h
                 end
-                return isapprox(gradient(f, backend, x), slope; rtol = 1.0e-6)
+                found = gradient(by(f), backend, x)
+                return isapprox(found, slope; rtol = 1.0e-6)
             end
         end
     end
@@ -234,6 +253,7 @@ end
 ] setup = [Networks] begin
     using ADTypes, ForwardDiff
     @test Networks.gradients_are_right(AutoForwardDiff())
+    @test Networks.gradients_are_right(AutoForwardDiff(), Networks.replaced)
 end
 
 @testitem "a network with delays: ReverseDiff" tags = [
@@ -241,13 +261,16 @@ end
 ] setup = [Networks] begin
     using ADTypes, ReverseDiff
     @test Networks.gradients_are_right(AutoReverseDiff())
+    @test Networks.gradients_are_right(AutoReverseDiff(), Networks.replaced)
 end
 
 @testitem "a network with delays: ReverseDiff, compiled" tags = [
     :ad, :reversediff_compiled,
 ] setup = [Networks] begin
     using ADTypes, ForwardDiff, ReverseDiff
-    @test Networks.gradients_are_right(AutoReverseDiff(; compile = true))
+    compiled = AutoReverseDiff(; compile = true)
+    @test Networks.gradients_are_right(compiled)
+    @test Networks.gradients_are_right(compiled, Networks.replaced)
     # A tape recorded at one point is right at another.
     for (f, _, (recorded, x)) in Networks.CASES
         tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
@@ -275,4 +298,14 @@ end
 ] setup = [Networks] begin
     using ADTypes, Mooncake
     @test Networks.gradients_are_right(AutoMooncakeForward())
+    @test Networks.gradients_are_right(AutoMooncakeForward(), Networks.replaced)
+end
+
+@testitem "a network with delays: Mooncake reverse" tags = [
+    :ad, :mooncake, :mooncake_reverse,
+] setup = [Networks] begin
+    using ADTypes, Mooncake
+    @test Networks.gradients_are_right(
+        AutoMooncake(; config = nothing), Networks.replaced
+    )
 end
