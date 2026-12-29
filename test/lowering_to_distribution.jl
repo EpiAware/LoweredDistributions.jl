@@ -221,9 +221,16 @@ end
     # An unthinned chain still reads back as a plain family.
     @test lowering_to_distribution(base) isa Exponential
 
-    # Only a start-time split into :noevent is a defective phase-type.
-    leaky = ctmc(:a => (:event => 1.0, :noevent => 0.5))
-    @test_throws ArgumentError lowering_to_distribution(leaky)
+    # A chain can also be left for :noevent on the way.
+    leaky = ctmc(
+        :a => (:b => 1.0, :noevent => 0.5),
+        :b => (:event => 2.0, :noevent => 2.0)
+    )
+    law = lowering_to_distribution(leaky)
+    @test occurrence_probability(law) ≈ (1.0 / 1.5) * (2.0 / 4.0)
+    @test mean(law) ≈ 1 / 1.5 + 1 / 4.0
+    many = ctmc(:a => (:x => 1.0, :y => 1.0, :noevent => 0.5))
+    @test_throws "needs one absorbing state" lowering_to_distribution(many)
 
     # Draws are `missing` with the remaining probability.
     rng = MersenneTwister(1)

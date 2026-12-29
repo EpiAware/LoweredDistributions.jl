@@ -26,6 +26,10 @@
         sequential(:first => chain, :out => may_stop, :f => step(:f, 2)),
         compete(:a => step(:a, 2), :out => may_stop),
         compete(:first => may_stop, :second => may_stop),
+        compete(
+            :first => sequential(:a => step(:a, 2), :out => may_stop),
+            :f => step(:f, 1)
+        ),
         parallel(:x => race, :y => split, :f => step(:f, 1)),
         resolve(:x => (paths, 0.4), :d => step(:d, 2)),
         choose(:x => chain, :y => race),
