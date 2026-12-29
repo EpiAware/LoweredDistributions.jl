@@ -551,26 +551,31 @@ function _thinned(m::CTMC, p::Real)
     return CTMC(states, Q, init)
 end
 
-# The inverse of `_thinned`: a chain with a `:noevent` sink read as the phase
-# type of the delay given that the event occurs, and the probability it occurs.
-# Only a start-time split into the sink is a delay; a transient state leaking
-# into it is not.
+# A chain with a `:noevent` sink as the phase type of the delay given that the
+# event occurs, and the probability that it does.
 function _split_noevent(m::CTMC)
-    sink = state_index(m, :noevent)
-    keep = [i for i in eachindex(m.states) if i != sink]
-    any(>(0), m.Q[keep, sink]) && throw(
+    sink, phases = state_index(m, :noevent), _transient_states(m)
+    length(m.states) == length(phases) + 2 || throw(
         ArgumentError(
-            "a transient state leaks into :noevent, so the delay is not a " *
-                "defective phase-type; only a start-time split into " *
-                ":noevent is."
+            "the time to the event needs one absorbing state beside " *
+                "`:noevent`; got the states $(m.states)"
         )
     )
-    init = _start(m)
-    occurrence = sum(init[keep])
+    S, start = m.Q[phases, phases], _start(m)[phases]
+    if any(i -> primal(m.Q[i, sink]) > 0, phases)
+        # The chance of the event from each phase, by which those who leave
+        # without it are taken out of the starts and the rates.
+        ends = only(setdiff(eachindex(m.states), phases, sink))
+        chance = _solve(-S, m.Q[phases, ends])
+        start = [start[i] * chance[i] for i in eachindex(start)]
+        ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
+            one(eltype(chance))
+        S = [S[i, j] * ratio(i, j) for i in axes(S, 1), j in axes(S, 2)]
+    end
+    occurrence = sum(start)
     occurrence > 0 ||
         throw(ArgumentError("the event never occurs, so there is no delay"))
-    inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
-    return PhaseType(inner), occurrence
+    return PhaseType(start ./ occurrence, S), occurrence
 end
 
 function Base.show(io::IO, m::CTMC)
