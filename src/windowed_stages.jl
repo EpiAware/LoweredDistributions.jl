@@ -23,13 +23,13 @@ struct _WindowedStages{D <: _StageLaw, T <: Real} <:
 end
 
 # `P(h) - I`, `J(h)` and `B(h)`: the first row of blocks in one exponential.
-# Taking the identity off keeps a slow rate next to a much faster one, which
-# rounding would lose from `P(h)`.
+# Taking the identity off keeps the digits of a slow rate next to a faster one.
 function _stage_integrals(S, h)
     k = size(S, 1)
     T = promote_type(eltype(S), typeof(h), Float64)
+    A = _together(S, h)
     function entry(i, j)
-        i <= k && j <= k && return T(S[i, j] * h)
+        i <= k && j <= k && return T(A[i, j])
         return j == i + k ? T(h) : zero(T)
     end
     E = matrix_expm1(T[entry(i, j) for i in 1:(3k), j in 1:(3k)])
@@ -51,10 +51,9 @@ end
 # faster one, and is right to rounding on the scale of `v`. A value far below
 # that scale is the exponential's own, which keeps its digits.
 function _log_after(r, S, h, v)
-    value = sum(r .* v) + _weighted(r, matrix_expm1(S .* h), v)
+    value = sum(r .* v) + _weighted(r, matrix_expm1(_together(S, h)), v)
     primal(value) > 1.0e-6 * primal(sum(r) * maximum(v)) && return log(value)
-    E, logscale = matrix_exp_scaled(S .* h)
-    return log(_weighted(r, E, v)) + logscale
+    return _stage_logvalue(r, S, v, h)
 end
 
 function _windowed_cdf(α, S, e, g, y, w)
@@ -134,7 +133,8 @@ _number(d, x) = promote_type(Distributions.partype(d), typeof(float(x)))
 
 function Distributions.logcdf(d::_WindowedStages, x::Real)
     value = Distributions.cdf(d, x)
-    return primal(value) > 0.5 ? log1p(-Distributions.ccdf(d, x)) : log(value)
+    return primal(value) > 0.5 ? log1p(-Distributions.ccdf(d, x)) :
+        _log_chance(value)
 end
 function Distributions.logccdf(d::_WindowedStages, x::Real)
     value = Distributions.ccdf(d, x)
@@ -143,7 +143,7 @@ function Distributions.logccdf(d::_WindowedStages, x::Real)
     return _log_tail(d, x, _survival_weights(d.delay))
 end
 function Distributions.logpdf(d::_WindowedStages, x::Real)
-    x < Inf && _has_closed(d, x) || return log(Distributions.pdf(d, x))
+    x < Inf && _has_closed(d, x) || return _log_chance(Distributions.pdf(d, x))
     return log(_occurrence(d)) + _log_tail(d, x, _density_weights(d.delay))
 end
 function _log_tail(d, x, v)

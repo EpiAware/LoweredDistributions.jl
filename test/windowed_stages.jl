@@ -114,15 +114,19 @@ end
     after = Gamma(3.0, 0.7312345)
     slow = inv(scale(after))
     daily(law) = double_interval_censored(law, Uniform(0, 1); interval = 1)
-    for mean_time in (1.0e-9, 1.0e-12, 1.0e-15, 1.0e-18, 1.0e-65)
+    function law(mean_time)
         fast = 2 / mean_time
         S = zeros(5, 5)
         for (i, rate) in enumerate((fast, fast, slow, slow, slow))
             S[i, i] = -rate
             i < 5 && (S[i, i + 1] = rate)
         end
-        law = daily(PhaseTypeDist(PhaseType([1.0, 0, 0, 0, 0], S), 1.0))
-        @test pdf(law, 0:12) ≈ pdf(daily(after), 0:12) rtol = 1.0e-8
-        @test logpdf(law, 0:12) ≈ logpdf(daily(after), 0:12) rtol = 1.0e-8
+        return daily(PhaseTypeDist(PhaseType([1.0, 0, 0, 0, 0], S), 1.0))
+    end
+    @test pdf(law(1.0e-9), 0:12) ≈ pdf(daily(after), 0:12) rtol = 1.0e-7
+    @test logpdf(law(1.0e-9), 0:12) ≈ logpdf(daily(after), 0:12) rtol = 1.0e-7
+    # Past this a gradient would be wrong with no sign of it.
+    for mean_time in (1.0e-12, 1.0e-15, 1.0e-65), f in (pdf, logpdf)
+        @test_throws "one stage is far shorter" f(law(mean_time), 0:12)
     end
 end

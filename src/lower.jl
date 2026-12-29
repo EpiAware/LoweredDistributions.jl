@@ -60,7 +60,7 @@ PhaseType(2 phases)
     representations this dispatches to.
 """
 function lower(d::Exponential)
-    rate = inv(scale(d))
+    rate = _in_range(inv(scale(d)))
     return ctmc(:on => (:absorbed => rate))
 end
 

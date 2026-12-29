@@ -329,7 +329,7 @@ true
 """
 function transition_probability(m::CTMC, t::Real)
     t >= 0 || throw(ArgumentError("the time gap must be non-negative; got $t"))
-    return matrix_exp(m.Q .* t)
+    return matrix_exp(_together(m.Q, t))
 end
 
 # The indices of the absorbing states: those whose generator row is zero.

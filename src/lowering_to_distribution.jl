@@ -195,17 +195,17 @@ function lowering_to_distribution(e::ErlangChain)
     rates = [s.rate for s in e.stages]
     k = sum(s.stages for s in e.stages)
     allequal(rates) || return _certain(PhaseType(e))
-    return k == 1 ? Exponential(inv(first(rates))) :
-        Gamma(k, inv(first(rates)))
+    stay = _mean_stay(first(rates))
+    return k == 1 ? Exponential(stay) : Gamma(k, stay)
 end
 
 function lowering_to_distribution(c::Coxian)
-    length(c.rates) == 1 && return Exponential(inv(first(c.rates)))
+    length(c.rates) == 1 && return Exponential(_mean_stay(first(c.rates)))
     return _certain(PhaseType(c))
 end
 
 function lowering_to_distribution(p::PhaseType)
-    length(p.α) == 1 && return Exponential(inv(-only(p.S)))
+    length(p.α) == 1 && return Exponential(_mean_stay(-only(p.S)))
     return _certain(p)
 end
 
@@ -218,7 +218,7 @@ function lowering_to_distribution(m::CTMC)
 end
 function lowering_to_distribution(m::CTMC{<:NTuple{2, Symbol}})
     state_index(m, :noevent) === nothing || _throw_never_occurs()
-    return Exponential(inv(-only(PhaseType(m).S)))
+    return Exponential(_mean_stay(-only(PhaseType(m).S)))
 end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where
