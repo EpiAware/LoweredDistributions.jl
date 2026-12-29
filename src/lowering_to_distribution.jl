@@ -206,12 +206,16 @@ function lowering_to_distribution(p::PhaseType)
     return _certain(p)
 end
 
+# A chain of two states has one phase, and any other chain with one time has
+# more, or may miss its event. The type of the law is then known from the type
+# of the chain, which Enzyme needs.
 function lowering_to_distribution(m::CTMC)
-    sink = state_index(m, :noevent)
-    sink === nothing && return lowering_to_distribution(PhaseType(m))
-    pt, occurrence = _split_noevent(m)
-    occurrence ≈ 1 && return lowering_to_distribution(pt)
-    return PhaseTypeDist(pt, occurrence)
+    state_index(m, :noevent) === nothing && return _certain(PhaseType(m))
+    return PhaseTypeDist(_split_noevent(m)...)
+end
+function lowering_to_distribution(m::CTMC{<:NTuple{2, Symbol}})
+    state_index(m, :noevent) === nothing || _throw_never_occurs()
+    return Exponential(inv(-only(PhaseType(m).S)))
 end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where

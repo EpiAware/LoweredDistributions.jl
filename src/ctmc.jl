@@ -561,22 +561,27 @@ function _split_noevent(m::CTMC)
                 "`:noevent`; got the states $(m.states)"
         )
     )
-    S, start = m.Q[phases, phases], _start(m)[phases]
-    if any(i -> primal(m.Q[i, sink]) > 0, phases)
-        # The chance of the event from each phase, by which those who leave
-        # without it are taken out of the starts and the rates.
-        ends = only(setdiff(eachindex(m.states), phases, sink))
-        chance = _solve(-S, m.Q[phases, ends])
-        start = [start[i] * chance[i] for i in eachindex(start)]
-        ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
-            one(eltype(chance))
-        S = [S[i, j] * ratio(i, j) for i in axes(S, 1), j in axes(S, 2)]
-    end
+    rates, entry = m.Q[phases, phases], _start(m)[phases]
+    # The chance of the event from each phase, by which those who leave without
+    # it are taken out of the starts and the rates. This is done when nobody
+    # leaves too, as the derivative in the rate at which they do is not zero.
+    ends = only(setdiff(eachindex(m.states), phases, sink))
+    chance = _solve(-rates, m.Q[phases, ends])
+    start = [entry[i] * chance[i] for i in eachindex(entry)]
+    ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
+        one(eltype(chance))
+    S = [
+        rates[i, j] * ratio(i, j)
+            for i in axes(rates, 1), j in axes(rates, 2)
+    ]
     occurrence = sum(start)
-    occurrence > 0 ||
-        throw(ArgumentError("the event never occurs, so there is no delay"))
-    return PhaseType(start ./ occurrence, S), occurrence
+    primal(occurrence) > 0 || _throw_never_occurs()
+    # Rounding can take a chance of one above it.
+    above = max(primal(occurrence) - 1, 0.0)
+    return PhaseType(start ./ occurrence, S), occurrence - above
 end
+_throw_never_occurs() =
+    throw(ArgumentError("the event never occurs, so there is no delay"))
 
 function Base.show(io::IO, m::CTMC)
     print(io, "CTMC(", length(m.states), " states)")

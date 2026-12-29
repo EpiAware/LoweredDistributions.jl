@@ -54,7 +54,7 @@ import LoweredDistributions: lower, state_steps
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, BranchingCTMC, PhaseTypeDist, primal, state_index, _as_ctmc,
     _transient_states,
-    _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
+    _in_series, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
 
 # --- A component as phases ----------------------------------------------------
 
@@ -123,9 +123,12 @@ function _whole(part::_Part)
     k = length(part.start)
     ends = _ends(part)
     exits = [c == 1 ? ends[i] : part.fails[i] for i in 1:k, c in 1:2]
+    # The number of phases is not known from the types, but that the chain has
+    # more than two states is, and with it the type of its law.
     states = (ntuple(i -> Symbol(:phase_, i), k)..., :absorbed, :noevent)
     return CTMC(
-        states, _with_absorbing(part.S, exits), _start_or_noevent(part.start, 2)
+        states::Tuple{Symbol, Symbol, Symbol, Vararg{Symbol}},
+        _with_absorbing(part.S, exits), _start_or_noevent(part.start, 2)
     )
 end
 _certain(part::_Happens) = PhaseType(part.start, part.S)
@@ -267,32 +270,16 @@ _part(d::Sequential) = _fold(_in_turn, map(_part, d.components)...)
 
 # One component and then the next, which starts as the first one ends. Those for
 # whom the second never starts leave the first with no event.
-function _in_turn(a::_Happens, b::_Happens)
-    return _lowered_part(_convolve_two(_certain(a), _certain(b)))
-end
 function _in_turn(a::_Part, b::_Part)
-    ends, k, n = _ends(a), length(a.start), length(b.start)
-    T = promote_type(
-        Float64, eltype(a.S), eltype(a.start), eltype(b.S), eltype(b.start)
-    )
-    S = T[
-        if i <= k
-            j <= k ? a.S[i, j] : ends[i] * b.start[j - k]
-        else
-            j <= k ? zero(T) : b.S[i - k, j - k]
-        end
-            for i in 1:(k + n), j in 1:(k + n)
+    ends = _ends(a)
+    start, S = _in_series(a.start, a.S, ends, b.start, b.S)
+    _may_fail(a) || _may_fail(b) || return _Part(start, S, nothing)
+    k, never = length(ends), _may_fail(b) ? _never(b.start) : false
+    fails = eltype(S)[
+        i <= k ? ends[i] * never + _fails(a, i) : _fails(b, i - k)
+            for i in eachindex(start)
     ]
-    never = _may_fail(b) ? _never(b.start) : zero(T)
-    fails = T[
-        if i <= k
-            ends[i] * never + _fails(a, i)
-        else
-            _fails(b, i - k)
-        end
-            for i in 1:(k + n)
-    ]
-    return _Part(_padded(a.start, n), S, fails)
+    return _Part(start, S, fails)
 end
 _fails(part::_Happens, i) = false
 _fails(part::_Part, i) = part.fails[i]
