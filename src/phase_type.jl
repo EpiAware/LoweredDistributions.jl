@@ -20,6 +20,13 @@ function _two_moments(d, caller::String)
     return m, _held_choice(v / m^2)
 end
 
+# These families give `c²` from their shape, so it is right even where the mean
+# or the variance overflows, as it can at a step of a fit.
+_two_moments(d::Exponential, ::String) = (mean(d), one(float(mean(d))))
+_two_moments(d::Gamma, ::String) = (mean(d), _known_scv(1 / shape(d)))
+_two_moments(d::LogNormal, ::String) = (mean(d), _known_scv(expm1(d.σ^2)))
+_known_scv(scv::Real) = _held_choice(_in_range(scv))
+
 # How many stages the fit to a squared coefficient of variation has: those of a
 # chain or, over one, none, for the fit with two rates side by side.
 _fit_stages(scv::Real) = scv <= 1 ? max(_stage_count(inv(scv)), 1) : 0
@@ -67,7 +74,7 @@ end
 # `phases`-keyword `lower`. Only the rate carries an AD dual; the structure is
 # constant, so it differentiates on every backend.
 function _fixed_erlang_phase_type(m::Real, k::Int)
-    rate = k / m
+    rate = _in_range(k / m)
     T = typeof(rate)
     # `zeros` + `setindex!` rather than a comprehension: on the Julia LTS,
     # inference does not prove the comprehension's element type, so `α` comes
@@ -98,8 +105,8 @@ function _hyperexponential_fit(m::Real, scv::Real)
     r = sqrt((scv - 1) / (scv + 1))
     p = (1 + r) / 2
     q = inv((scv + 1) * (1 + r))
-    λ1 = 2p / m
-    λ2 = 2q / m
+    λ1 = _in_range(2p / m)
+    λ2 = _in_range(2q / m)
     α = [p, q]
     S = [-λ1 zero(λ1); zero(λ2) -λ2]
     return PhaseType(α, S)

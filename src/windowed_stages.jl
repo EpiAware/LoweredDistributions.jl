@@ -23,13 +23,13 @@ struct _WindowedStages{D <: _StageLaw, T <: Real} <:
 end
 
 # `P(h) - I`, `J(h)` and `B(h)`: the first row of blocks in one exponential.
-# Taking the identity off keeps a slow rate next to a much faster one, which
-# rounding would lose from `P(h)`.
+# Taking the identity off keeps the digits of a slow rate next to a faster one.
 function _stage_integrals(S, h)
     k = size(S, 1)
     T = promote_type(eltype(S), typeof(h), Float64)
+    A = _together(S, h)
     function entry(i, j)
-        i <= k && j <= k && return T(S[i, j] * h)
+        i <= k && j <= k && return T(A[i, j])
         return j == i + k ? T(h) : zero(T)
     end
     E = matrix_expm1(T[entry(i, j) for i in 1:(3k), j in 1:(3k)])
@@ -51,13 +51,13 @@ end
 # faster one, and is right to rounding on the scale of `v`. A value far below
 # that scale is the exponential's own, which keeps its digits.
 function _log_after(r, S, h, v)
-    value = sum(r .* v) + _weighted(r, matrix_expm1(S .* h), v)
+    value = sum(r .* v) + _weighted(r, matrix_expm1(_together(S, h)), v)
     primal(value) > 1.0e-6 * primal(sum(r) * maximum(v)) && return log(value)
-    E, logscale = matrix_exp_scaled(S .* h)
-    return log(_weighted(r, E, v)) + logscale
+    return _stage_logvalue(r, S, v, h)
 end
 
 function _windowed_cdf(α, S, e, g, y, w)
+    _cannot_reach(α, S, e) && return zero(sum(α .* e) * y / w)
     if y <= w
         _, _, B = _stage_integrals(S, y)
         return _weighted(α, B, e) / w
@@ -75,6 +75,7 @@ function _windowed_ccdf(α, S, e, g, y, w)
 end
 
 function _windowed_pdf(α, S, e, g, y, w)
+    _cannot_reach(α, S, e) && return zero(sum(α .* e) * y / w)
     if y <= w
         _, J, _ = _stage_integrals(S, y)
         return _weighted(α, J, e) / w
@@ -134,7 +135,8 @@ _number(d, x) = promote_type(Distributions.partype(d), typeof(float(x)))
 
 function Distributions.logcdf(d::_WindowedStages, x::Real)
     value = Distributions.cdf(d, x)
-    return primal(value) > 0.5 ? log1p(-Distributions.ccdf(d, x)) : log(value)
+    return primal(value) > 0.5 ? log1p(-Distributions.ccdf(d, x)) :
+        _log_chance(value)
 end
 function Distributions.logccdf(d::_WindowedStages, x::Real)
     value = Distributions.ccdf(d, x)
@@ -143,7 +145,7 @@ function Distributions.logccdf(d::_WindowedStages, x::Real)
     return _log_tail(d, x, _survival_weights(d.delay))
 end
 function Distributions.logpdf(d::_WindowedStages, x::Real)
-    x < Inf && _has_closed(d, x) || return log(Distributions.pdf(d, x))
+    x < Inf && _has_closed(d, x) || return _log_chance(Distributions.pdf(d, x))
     return log(_occurrence(d)) + _log_tail(d, x, _density_weights(d.delay))
 end
 function _log_tail(d, x, v)
@@ -171,10 +173,12 @@ function _windowed_cdfs(d::_WindowedStages, xs::AbstractVector{<:Real})
         return [Distributions.cdf(d, x) for x in xs]
     α, S = _stages(d.delay)
     e, g = _density_weights(d.delay), _survival_weights(d.delay)
+    T = _number(d, zero(eltype(xs)))
+    _cannot_reach(α, S, e) && return zeros(T, length(xs))
     w, p = d.width, _occurrence(d)
     D, J, B = _stage_integrals(S, w)
     closed, start = _weighted(α, B, e) / w, _through(α, J) ./ w
-    out = Vector{_number(d, zero(eltype(xs)))}(undef, length(xs))
+    out = Vector{T}(undef, length(xs))
     # The cdf and the weights of the stages at the time `at`, and the last step.
     value, r, at, step = closed, start, d.from + w, w
     for i in eachindex(xs, out)

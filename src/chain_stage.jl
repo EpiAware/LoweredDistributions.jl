@@ -35,6 +35,36 @@ end
     throw(ArgumentError("the rate of a stage must be positive; got $rate"))
 end
 
+# A step of a fit can try a delay so long or so short that its rate rounds to
+# zero or overflows. The person who writes a rate of zero has made a mistake,
+# but the fit needs a score, so a rate worked out from a delay stays between two
+# limits that leave room to add, divide and square it.
+_in_range(rate::Real) = _chosen_again(typeof(float(rate)), _held_in_range, rate)
+function _held_in_range(rate::Real)
+    x = float(primal(rate))
+    x >= 0 || _throw_bad_rate(rate)
+    slowest, fastest = _rate_limits(typeof(x))
+    # At a limit the rate no longer moves with the delay.
+    x < slowest && return oftype(float(rate), slowest)
+    x > fastest && return oftype(float(rate), fastest)
+    return float(rate)
+end
+_rate_limits(::Type{Float64}) = (1.0e-100, 1.0e100)
+_rate_limits(::Type{T}) where {T} =
+    (cbrt(floatmin(T)), cbrt(floatmax(T)))
+
+# Zero for a rate at the lower limit, or a little above it. A law takes such a
+# stage to never end, so a time after it has a log density of `-Inf`.
+_or_never(rate::Real) = _is_never(rate) ? zero(rate) : rate
+function _is_never(rate::Real)
+    x = float(primal(rate))
+    return abs(x) <= 1000 * first(_rate_limits(typeof(x)))
+end
+
+# The mean time in a stage, which is `Inf` for one that never ends.
+_mean_stay(rate::Real) =
+    _is_never(rate) ? oftype(float(rate), Inf) : inv(rate)
+
 function Base.show(io::IO, s::ChainStage)
     print(
         io, "ChainStage(", s.name, ": ", s.stages,
@@ -89,11 +119,11 @@ end
 
 # Map a single leaf distribution to its `(rate, stages)`. Any other family is
 # not exactly representable as a finite linear chain.
-_leaf_stage(d::Exponential) = (rate = inv(scale(d)), stages = 1)
+_leaf_stage(d::Exponential) = (rate = _in_range(inv(scale(d))), stages = 1)
 
 function _leaf_stage(d::Gamma)
     k = _erlang_shape(shape(d))
-    return (rate = inv(scale(d)), stages = k)
+    return (rate = _in_range(inv(scale(d))), stages = k)
 end
 
 function _leaf_stage(d)
@@ -207,7 +237,7 @@ function _moment_stage(d)
         )
     )
     k = _fit_stages(scv)
-    return (rate = k / m, stages = k)
+    return (rate = _in_range(k / m), stages = k)
 end
 
 _is_erlang_shape(::Exponential) = true

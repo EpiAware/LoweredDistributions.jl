@@ -19,7 +19,7 @@ module LoweredDistributionsModifiedDistributionsExt
 import LoweredDistributions
 import LoweredDistributions: lower
 import ModifiedDistributions: shift_effect
-using LoweredDistributions: _as_ctmc, _thinned, CTMC, PiecewiseCTMC,
+using LoweredDistributions: _as_ctmc, _in_range, _thinned, CTMC, PiecewiseCTMC,
     ErlangChain, Coxian, PhaseType, ChainStage
 using ModifiedDistributions: Affine, Weighted, Transformed, Modified,
     PiecewiseEffect, ThinOp, CumulativeOp, LogLink, IdentityLink,
@@ -70,7 +70,7 @@ end
 function lower(d::Affine, ::Type{PhaseType}; kwargs...)
     _check_unshifted(d)
     inner = lower(get_dist(d), PhaseType; kwargs...)
-    return _rescale_rates(inner, get_scale(d))
+    return _rescale_rates(inner, _in_range(get_scale(d)))
 end
 
 # Divide every transition rate of a lowering by `s > 0` (stretch holding times

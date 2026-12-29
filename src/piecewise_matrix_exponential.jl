@@ -154,7 +154,8 @@ function _piecewise_exp(S, v, m, Δ, extra::Int)
             j in 1:(n + extra)
     ]
     return matrix_exp(
-        J * (Δ .* (m .* S)) * transpose(J) + (J * (Δ .* v)) * first_column +
+        J * _together(m .* S, Δ) * transpose(J) +
+            (J * (Δ .* v)) * first_column +
             Δ .* chain
     )
 end
@@ -206,7 +207,7 @@ function _piecewise_start(α, S, breaks, multipliers, τ)
         upper = k <= length(breaks) ? min(breaks[k], τ) : τ
         if upper > lower
             Δ = multipliers[k] * (upper - lower)
-            E, scale = matrix_exp_scaled(Δ .* S)
+            E, scale = matrix_exp_scaled(_together(S, Δ))
             a = transpose(E) * a
             logscale += scale
             lower = upper
