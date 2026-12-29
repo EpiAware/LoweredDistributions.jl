@@ -3,11 +3,12 @@
 
 @testmodule ExtremeSteps begin
     using ADFixtures: backends
+    using CensoredDistributions: double_interval_censored
     using ComposedDistributions: sequential
     using DifferentiationInterface: value_and_gradient
     using LoweredDistributions
     using LoweredDistributions: PhaseTypeDist
-    using LoweredDistributions.Distributions: Gamma, logcdf, logpdf
+    using LoweredDistributions.Distributions: Gamma, Uniform, logcdf, logpdf, pdf
     using ForwardDiff, ReverseDiff, Enzyme, Mooncake
 
     # The mean times to being infectious and to recovery, both fitted.
@@ -24,17 +25,35 @@
         return logpdf(infection, 4.0) + logpdf(recovery, 4.0) +
             logcdf(recovery, 9.0)
     end
+    # Counts by day, each expected from the days before it. A chance of zero for
+    # every day passes back a slope that is not finite.
+    function renewal(x)
+        chain = PhaseType(lower(Gamma(3.0, x[1] / 3)))
+        infection = MatrixExponential(chain.α, chain.S, [0.0, 1, 1])
+        chances = pdf(
+            double_interval_censored(infection, Uniform(0, 1); interval = 1),
+            1:4
+        )
+        cases = [10.0, 14, 21, 30, 40]
+        return sum(3:5) do t
+            expected = x[2] * sum(chances[k] * cases[t - k] for k in 1:(t - 1))
+            cases[t] * log(expected) - expected
+        end
+    end
     const USUAL = [2.0, 3.0]
     const NEVER = ([Inf, 3.0], [3.0, Inf], [Inf, Inf], [1.0e300, 3.0])
 
-    function gradient(name, x)
+    function gradient(name, x, f::F = score) where {F}
         backend = only(b.backend for b in backends() if b.name == name)
-        return value_and_gradient(score, backend, x)
+        return value_and_gradient(f, backend, x)
     end
     function is_right(name)
         value, slope = gradient(name, USUAL)
         value ≈ score(USUAL) || return false
         slope ≈ ForwardDiff.gradient(score, USUAL) || return false
+        last(gradient(name, USUAL, renewal)) ≈
+            ForwardDiff.gradient(renewal, USUAL) || return false
+        first(gradient(name, [Inf, 3.0], renewal)) == -Inf || return false
         return all(x -> gradient(name, x) == (-Inf, [0.0, 0.0]), NEVER)
     end
 end
@@ -73,6 +92,11 @@ end
         for x in NEVER
             @test ReverseDiff.gradient!(zeros(2), tape, x) == [0, 0]
         end
+        days = ReverseDiff.compile(
+            ReverseDiff.GradientTape(ExtremeSteps.renewal, recorded)
+        )
+        @test ReverseDiff.gradient!(zeros(2), days, USUAL) ≈
+            ForwardDiff.gradient(ExtremeSteps.renewal, USUAL)
         @test_throws "one stage is far shorter" ReverseDiff.gradient!(
             zeros(2), tape, [2.0, 1.0e-310]
         )

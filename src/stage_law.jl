@@ -59,7 +59,10 @@ function _at_stage(f::F, d::_StageLaw, v, t::Real) where {F}
     T = promote_type(Distributions.partype(d), typeof(t))
     return _chosen_again(T, f, α, S, v, t)
 end
-_stage_value(α, S, v, t::Real) = sum(α .* (matrix_exp(_together(S, t)) * v))
+function _stage_value(α, S, v, t::Real)
+    _cannot_reach(α, S, v) && return zero(sum(α .* v) * float(t))
+    return sum(α .* (matrix_exp(_together(S, t)) * v))
+end
 function _stage_logvalue(α, S, v, t::Real)
     E, logscale = matrix_exp_scaled(_together(S, t))
     value = sum(α .* (E * v))
@@ -85,8 +88,7 @@ function Distributions.cdf(d::_StageLaw, t::Real)
     )
 end
 function _stage_cdf(α, S, w, g, t::Real)
-    # No stage leads to the end.
-    all(x -> iszero(primal(x)), w) && return zero(sum(α .* w) * t)
+    _cannot_reach(α, S, w) && return zero(sum(α .* w) * float(t))
     jumps = _fastest_exit(S) * t
     jumps <= 1 && return _cdf_series(α, S, w, t)
     value = -sum(α .* (matrix_expm1(_together(S, t)) * g))
@@ -150,6 +152,20 @@ end
 
 Statistics.mean(d::_StageLaw) = first(_stage_moments(d))
 Statistics.var(d::_StageLaw) = last(_stage_moments(d))
+
+# Whether a stage that never ends stops every path from the start `α` to a stage
+# with weight in `v`. The chance is then zero whatever the other rates are.
+# Returned as a constant, it passes no slope back: the log of a chance of zero
+# has an infinite one, which the rules of the exponential do not take.
+function _cannot_reach(α, S, v)
+    stages = axes(S, 1)
+    any(i -> iszero(primal(S[i, i])), stages) || return false
+    reached = [primal(α[i]) > 0 for i in stages]
+    for _ in stages, i in stages, j in stages
+        reached[i] && primal(S[i, j]) > 0 && (reached[j] = true)
+    end
+    return !any(i -> reached[i] && primal(v[i]) > 0, stages)
+end
 
 # `S t`, for its exponential. Rounding there loses the slowest rate when
 # another is far faster, which gives a wrong number and not a rough one: the

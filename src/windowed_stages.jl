@@ -57,6 +57,7 @@ function _log_after(r, S, h, v)
 end
 
 function _windowed_cdf(α, S, e, g, y, w)
+    _cannot_reach(α, S, e) && return zero(sum(α .* e) * y / w)
     if y <= w
         _, _, B = _stage_integrals(S, y)
         return _weighted(α, B, e) / w
@@ -74,6 +75,7 @@ function _windowed_ccdf(α, S, e, g, y, w)
 end
 
 function _windowed_pdf(α, S, e, g, y, w)
+    _cannot_reach(α, S, e) && return zero(sum(α .* e) * y / w)
     if y <= w
         _, J, _ = _stage_integrals(S, y)
         return _weighted(α, J, e) / w
@@ -171,6 +173,7 @@ function _windowed_cdfs(d::_WindowedStages, xs::AbstractVector{<:Real})
         return [Distributions.cdf(d, x) for x in xs]
     α, S = _stages(d.delay)
     e, g = _density_weights(d.delay), _survival_weights(d.delay)
+    _cannot_reach(α, S, e) && return zeros(_number(d, zero(eltype(xs))), length(xs))
     w, p = d.width, _occurrence(d)
     D, J, B = _stage_integrals(S, w)
     closed, start = _weighted(α, B, e) / w, _through(α, J) ./ w
