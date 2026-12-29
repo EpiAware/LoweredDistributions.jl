@@ -1004,6 +1004,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             out,
             DIT.Scenario{:gradient, :out}(
                 fn, θ; name = nm,
+                # Prepared at zero by default, where `(1:5) ./ θ` fails.
+                prep_args = (; x = θ, contexts = ()),
                 res1 = with_reference ? _reference(fn, θ, ()) : nothing
             )
         )
