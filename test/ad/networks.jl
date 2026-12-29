@@ -61,8 +61,8 @@
     end
 
     # The removed after 50 days in steps of a quarter of a day.
-    function removed(problem, removed_at, p)
-        u = eltype(p.tunable).(problem.u0)
+    function removed(problem, removed_at, p, ::Type{T}) where {T}
+        u = T.(problem.u0)
         du = similar(u)
         for _ in 1:200
             problem.f(du, u, p, 0.0)
@@ -94,7 +94,10 @@
     const SET_SCALES = setp_oop(
         SCALES_PROBLEM, [SCALES.b, SCALES.v, latent, infectious]
     )
-    scales(x) = removed(SCALES_PROBLEM, SCALES_AT, SET_SCALES(SCALES_PROBLEM, x))
+    function scales(x)
+        p = SET_SCALES(SCALES_PROBLEM, x)
+        return removed(SCALES_PROBLEM, SCALES_AT, p, eltype(x))
+    end
 
     const RATES = network(Gamma(2.0, 1.5), Gamma(3.0, 1.6))
     const RATES_PROBLEM, RATES_AT = problem_of(RATES, [:b => 0.3, :v => 1.0])
@@ -110,7 +113,8 @@
             x[1:2]; linear_chain_rates(Gamma(2.0, x[3]), :E, :I);
             linear_chain_rates(Gamma(3.0, x[4]), :I, :R)
         ]
-        return removed(RATES_PROBLEM, RATES_AT, SET_RATES(RATES_PROBLEM, values))
+        p = SET_RATES(RATES_PROBLEM, values)
+        return removed(RATES_PROBLEM, RATES_AT, p, eltype(x))
     end
 
     # The same model as loops, with no network.

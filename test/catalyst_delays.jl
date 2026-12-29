@@ -1,6 +1,6 @@
 # Delays written on the reactions of a Catalyst network.
 
-@testsnippet Networks begin
+@testsnippet DelayNetworks begin
     using LoweredDistributions, Distributions, Catalyst, OrdinaryDiffEqTsit5
 
     latent, infectious = Gamma(2.0, 1.5), Gamma(3.0, 1.6)
@@ -20,7 +20,7 @@
 end
 
 @testitem "delays on reactions: an SEIR as written by hand" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     seir = @reaction_network begin
         b / N, S + I --> E + I
@@ -71,7 +71,7 @@ end
 end
 
 @testitem "delays on reactions: the time to the end is the delay" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     # One person waits, so the share who are out is the distribution function.
     for (delay, law) in (
@@ -104,7 +104,7 @@ end
 end
 
 @testitem "delays on reactions: two delays out of a species race" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     toicu, home = Gamma(2.0, 6.0), Gamma(3.0, 2.0)
     model = lower(
@@ -125,7 +125,9 @@ end
         1.0e-7
 end
 
-@testitem "delays on reactions: shares split one stay" setup = [Networks] begin
+@testitem "delays on reactions: shares split one stay" setup = [
+    DelayNetworks,
+] begin
     ward, icu = Gamma(2.0, 3.0), Gamma(3.0, 2.0)
     model = lower(
         @reaction_network begin
@@ -155,7 +157,7 @@ end
 end
 
 @testitem "delays on reactions: the scale can be a parameter" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     @parameters θ m
     model = lower(
@@ -177,7 +179,9 @@ end
     )
 end
 
-@testitem "delays on reactions: who keeps their stage" setup = [Networks] begin
+@testitem "delays on reactions: who keeps their stage" setup = [
+    DelayNetworks,
+] begin
     # Someone who infects stays where they are, and the new case starts.
     model = lower(
         @reaction_network begin
@@ -228,7 +232,7 @@ end
 end
 
 @testitem "delays on reactions: one person at a time, exactly" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     using JumpProcesses, LinearAlgebra, Random, Statistics
 
@@ -242,7 +246,9 @@ end
     )
     # Three susceptible and one case: the chance of every state (S, I1, I2) by
     # the matrix exponential of the chain written out by hand.
-    states = [(s, i, j) for s in 0:3 for i in 0:4 for j in 0:4 if s + i + j <= 4]
+    states = [
+        (s, i, j) for s in 0:3 for i in 0:4 for j in 0:4 if s + i + j <= 4
+    ]
     Q, where_is = zeros(length(states), length(states)), Dict(
             s => k for (k, s) in enumerate(states)
         )
@@ -276,7 +282,7 @@ end
 end
 
 @testitem "delays on reactions: what else is in the network" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     using LoweredDistributions: next_generation_matrices
 
@@ -307,7 +313,7 @@ end
 end
 
 @testitem "delays on reactions: what is not supported says so" setup = [
-    Networks,
+    DelayNetworks,
 ] begin
     d, e = latent, infectious
     refuses(text, network) = @test_throws text lower(network)
