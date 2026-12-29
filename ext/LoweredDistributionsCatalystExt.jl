@@ -3,9 +3,11 @@ module LoweredDistributionsCatalystExt
 # Catalyst.jl bridge: the stages of a lowered delay as species and reactions.
 
 import LoweredDistributions: linear_chain_reactions, lower,
-    next_generation_matrices, reaction_system
-using LoweredDistributions: CTMC, PhaseType, PiecewiseCTMC, _Stages, _moves,
-    _single_start, _transient_states, linear_chain_rates
+    next_generation_matrices, reaction_system, _check_delayed,
+    _check_only_reactions, _check_shares, _label
+using LoweredDistributions: CTMC, Expectation, PhaseType, PiecewiseCTMC,
+    _Stages, _moves, _network_counts, _single_start, _transient_states,
+    linear_chain_rates
 using Distributions: Distributions, Distribution, Erlang, Exponential, Gamma,
     scale, shape
 using Catalyst: Catalyst, Reaction, ReactionSystem, @parameters, @species,
@@ -680,5 +682,89 @@ function _evaluate(M, values)
     )
     return Float64.(out)
 end
+
+@doc raw"""
+    lower(network::ReactionSystem, Expectation; values, max_delay,
+        cutoff = 1e-3, width = 1)
+
+Give the expected number of people who enter each species of a Catalyst network
+on each day, as one operator for each species.
+
+`daily.E`, for the species people enter when infected, takes contact on each day
+relative to usual and gives new infections.
+Every other operator, such as `daily.H`, takes the counts of new infections and
+gives the counts of those who enter its species.
+
+The delays are used as they are, with no stages.
+The network is an ODE in all but the steps: the counts are an approximation in
+which people are spread evenly over each step, and it closes in on the ODE as
+`width` gets smaller.
+
+# Arguments
+
+  - `network`: a `ReactionSystem` with delays as [`lower`](@ref) reads them, and
+    infection written as `S + I --> E + I` or `S + I --> 2I`.
+    Several species can infect, and there can be several groups, each with
+    susceptible people of its own.
+    The species of the groups start their names the same, as `E_child` and
+    `E_adult` do, and share one operator, `daily.E`, whose counts have a row for
+    each group in the order of the reactions of infection.
+    A reaction with a plain rate is an exponential delay.
+    Nobody can come back to a species, and only infection takes from the
+    susceptible people.
+
+# Keyword Arguments
+
+  - `values`: a number for each parameter and for the susceptible people at the
+    start, as pairs or a named tuple.
+    Without it the result is a function of the values, which reads the network
+    once and is the one to use in a fit.
+  - `max_delay`: the longest time from infection that is followed, in the unit
+    of the delays.
+    Without it, the time that leaves out a share `cutoff` of each delay.
+  - `cutoff`: the share of people who can still be on their way after
+    `max_delay` before it is an error, or `nothing` to allow any.
+  - `width`: the length of a step, in the unit of the delays.
+
+# Returns
+
+A named tuple.
+The first operator is a `Recurrence`, called as
+`daily.E(contact; history = first_cases)`.
+`contact` has a number for each day after the first cases, or is one number for
+them all with `stop` as how many.
+The people in `history` are on top of the susceptible ones.
+The others are `Convolution`s, and want the first cases too, as in
+`daily.H([first_cases; infected])`.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions, Catalyst
+using CensoredDistributions, ComposableRecurrences, ComposedDistributions
+using LoweredDistributions: Expectation
+
+seihr = @reaction_network begin
+    b, S + I --> E + I
+    waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+    waits, I --> H, [delay = $(Gamma(2.0, 3.0)), share = 0.1]
+    waits, I --> R, [delay = $(Gamma(3.0, 1.6)), share = 0.9]
+end
+daily = lower(
+    seihr, Expectation; values = [:S => 4990, :b => 9.5e-5], max_delay = 60
+)
+# 0.6 is a day with 40% less contact than usual.
+contact = [30 <= day < 60 ? 0.6 : 1.0 for day in 2:80]
+infected = daily.E(contact; history = [10.0])
+admitted = daily.H([10.0; infected])
+round.(Int, (sum(infected), sum(admitted)))
+
+# output
+
+(3342, 309)
+```
+"""
+lower(network::ReactionSystem, ::Type{Expectation}; kwargs...) =
+    _network_counts(network; kwargs...)
 
 end
