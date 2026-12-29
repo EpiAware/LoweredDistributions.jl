@@ -234,7 +234,7 @@ end
 @testitem "delays on reactions: one person at a time, exactly" setup = [
     DelayNetworks,
 ] begin
-    using JumpProcesses, LinearAlgebra, Random, Statistics
+    using JumpProcesses, LinearAlgebra, Statistics
 
     b, stop, runs = 0.3, 8.0, 20_000
     period = Gamma(2.0, 2.0)
@@ -269,9 +269,9 @@ end
     jumps = JumpProblem(
         model, [u0; :b => b], (0.0, stop); save_positions = (false, false)
     )
-    rng = Xoshiro(1)
     left = [
-        solve(jumps, SSAStepper(); rng)(stop; idxs = model.S) for _ in 1:runs
+        solve(jumps, SSAStepper(); seed)(stop; idxs = model.S)
+            for seed in 1:runs
     ]
     # Four standard errors, which chance passes one time in 16,000.
     error = std(left) / sqrt(runs)
