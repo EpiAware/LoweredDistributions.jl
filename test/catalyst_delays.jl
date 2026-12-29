@@ -312,6 +312,70 @@ end
     @test sum(m.F * inv(m.V); dims = 1)[1] ≈ 0.35 * mean(infectious)
 end
 
+@testitem "delays on reactions: shares with a delay each" setup = [
+    DelayNetworks,
+] begin
+    using LoweredDistributions: linear_chain_rates
+
+    long = Gamma(2.0, 6.0)
+    ward = @reaction_network begin
+        @parameters p = 0.2
+        @species Ill(t) = 10.0
+        waits, Ill --> Died, [delay = $long, share = p]
+        waits, Ill --> Well, [delay = $infectious, share = 1 - p]
+    end
+    model = lower(ward)
+    # The default start is split between the first stage of each way out.
+    others = filter(x -> name(x) ∉ (:Ill_1, :Ill_3), species(model))
+    sol = solve(
+        ODEProblem(model, others .=> 0.0, (0.0, 60.0)), Tsit5();
+        abstol = 1.0e-10, reltol = 1.0e-10
+    )
+    for t in (3.0, 10.0, 60.0)
+        @test sol(t; idxs = model.Died) ≈ 2 * cdf(long, t) rtol = 1.0e-6
+        @test sol(t; idxs = model.Well) ≈ 8 * cdf(infectious, t) rtol = 1.0e-6
+    end
+
+    # Newcomers are split on the way in, from a reaction or another delay, and
+    # one who stays in a stage while infecting is not split again.
+    whole = lower(
+        @reaction_network begin
+            b, S + I --> E + I
+            waits, E --> I, [delay = $latent]
+            waits, I --> D, [delay = $long, share = 0.25]
+            waits, I --> R, [delay = $infectious, share = 0.75]
+        end
+    )
+    from(x) = filter(r -> any(isequal(x), r.substrates), reactions(whole))
+    @test length(from(whole.E_2)) == 2
+    @test length(from(whole.S)) == 5
+    @test all(r -> length(r.products) == 2, from(whole.S))
+
+    # One delay for every end is the same law however it is written.
+    ends(a, b) = lower(
+        @reaction_network begin
+            waits, I --> D, [delay = $a, share = 0.3]
+            waits, I --> R, [delay = $b, share = 0.7]
+        end
+    )
+    together = ends(infectious, infectious)
+    apart = ends(infectious, Erlang(3, 1.6))
+    @test length(species(together)) == 5
+    @test length(species(apart)) == 8
+    one = run(together, Dict(:I_1 => 1.0), 9.0)
+    other = run(apart, Dict(:I_1 => 0.3, :I_4 => 0.7), 9.0)
+    @test one(9.0; idxs = together.D) ≈ other(9.0; idxs = apart.D) rtol = 1.0e-7
+
+    # Two newcomers at once could take different ways.
+    @test_throws "2 individuals" lower(
+        @reaction_network begin
+            b, S --> 2I
+            waits, I --> D, [delay = $long, share = 0.3]
+            waits, I --> R, [delay = $infectious, share = 0.7]
+        end
+    )
+end
+
 @testitem "delays on reactions: what is not supported says so" setup = [
     DelayNetworks,
 ] begin
@@ -358,12 +422,6 @@ end
             @parameters p q
             waits, W --> A, [delay = $d, share = p]
             waits, W --> B, [delay = $d, share = q]
-        end
-    )
-    refuses(
-        "need the same delay", @reaction_network begin
-            waits, W --> A, [delay = $d, share = 0.3]
-            waits, W --> B, [delay = $e, share = 0.7]
         end
     )
     refuses(

@@ -114,6 +114,61 @@ draw(
 md"""
 Intensive care is fullest around day 10, when most people have left the ward, and it empties more slowly.
 
+## One person's course as a tree
+
+The course of one person can be written as a tree, with [ComposedDistributions](https://composeddistributions.epiaware.org/dev/).
+Here people are latent, then ill, and then 1 in 5 die and the others recover.
+Each end has a delay of its own.
+"""
+
+using ComposedDistributions
+
+course = sequential(
+    :ill => Gamma(2.0, 1.5),
+    :over => resolve(
+        :died => (Gamma(2.0, 6.0), 0.2), :recovered => Gamma(3.0, 1.6)
+    )
+)
+
+# `lower(course, ReactionSystem)` writes it as a network, with a species for each event.
+# `ill` is everyone who has become ill and has not yet died or recovered.
+
+person = lower(course, ReactionSystem; start = :latent)
+
+# Infection is then added with Catalyst's own `extend`, and `lower` turns the delays into stages as before.
+
+infection = @network_component begin
+    b / N, S + ill --> latent + ill
+end
+outbreak = lower(complete(extend(infection, person; name = :outbreak)))
+parameters(outbreak)
+
+# The chance of dying is a parameter, `ill_to_died_share`, so it can change without building the network again.
+
+begun = [
+    x => get(Dict(:S => 950.0, :latent_1 => 50.0), Catalyst.getname(x), 0.0)
+        for x in species(outbreak)
+]
+deaths = mapreduce(vcat, (0.1, 0.2, 0.4)) do chance
+    values = [:b => 0.35, :N => 1000.0, :ill_to_died_share => chance]
+    solution = solve(
+        ODEProblem(outbreak, [begun; values], (0.0, 80.0)), Tsit5()
+    )
+    DataFrame(
+        day = times, died = solution(times; idxs = outbreak.died).u,
+        chance = string(chance)
+    )
+end
+draw(
+    data(deaths) *
+        mapping(
+        :day => "Day", :died => "Deaths"; color = :chance => "Chance of dying"
+    ) * visual(Lines, linewidth = 2)
+)
+
+md"""
+Deaths more than double when the chance does, as people who die are ill for longer here and infect more others.
+
 ## One person at a time
 
 The same network runs as random jumps, which matters when few people are infected.

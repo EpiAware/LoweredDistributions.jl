@@ -33,6 +33,7 @@ LoweredDistributionsAlgebraicPetriExt = "AlgebraicPetri"
 LoweredDistributionsCatalystExt = "Catalyst"
 LoweredDistributionsCensoredDistributionsExt = "CensoredDistributions"
 LoweredDistributionsComposedDistributionsExt = "ComposedDistributions"
+LoweredDistributionsComposedDistributionsCatalystExt = ["ComposedDistributions", "Catalyst"]
 LoweredDistributionsConvolvedDistributionsExt = "ConvolvedDistributions"
 LoweredDistributionsJumpProcessesExt = "JumpProcesses"
 LoweredDistributionsModifiedDistributionsExt = "ModifiedDistributions"
