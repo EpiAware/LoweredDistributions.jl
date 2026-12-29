@@ -107,6 +107,7 @@ const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
 const COMPOSED_CHANCES = "lower(composer, CTMC) with events that may not happen"
+const RACE_OF_CHAINS = "lower(compete) with causes that are chains"
 const COMPOSED_STOPS = "lower(sequential) with a step that may not happen"
 const BRANCHING_BIRTHS = "lower(branching) expected births"
 const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
@@ -441,6 +442,23 @@ function _long_run_absorption(θ)
     )
     race = lower(compete(:x => Gamma(2.0, a), :y => Exponential(b)), CTMC)
     return absorption_probability(m, :won) + absorption_probability(race, :x)
+end
+
+# A race for a chain, by its outcomes, and one whose steps after the first may
+# not happen, by its time.
+function _race_of_chains(θ)
+    home, icu = Gamma(2.0, exp(θ[1])), Gamma(2.0, exp(θ[2]))
+    out = Exponential(exp(θ[3]))
+    by_outcome = lower(
+        compete(:home => home, :worse => sequential(:icu => icu, :out => out)),
+        CTMC
+    )
+    stop = resolve(:out => (out, θ[4]), :none => (NoEvent(), 1 - θ[4]))
+    timed = lower(
+        compete(:home => home, :worse => sequential(:icu => icu, :end => stop))
+    )
+    return absorption_probability(by_outcome, :worse, 5.0) +
+        cdf(lowering_to_distribution(timed), 5.0)
 end
 
 function _final_size(θ)
@@ -962,6 +980,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 [-0.4, -1.6, -1.2, 0.6],
             ),
             (FINAL_SIZE, _final_size, [-0.9, 0.7]),
+            (RACE_OF_CHAINS, _race_of_chains, [0.4, 0.9, 0.2, 0.3]),
             (PROJECTION, _projection, [0.1, 0.3]),
             (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
             (WINDOWED_DAYS, _windowed_days, [0.3, -0.5, 0.2, -0.7]),

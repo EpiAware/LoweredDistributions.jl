@@ -19,7 +19,7 @@ scalar composers lower exactly:
     weighted by the branch probabilities (cause and timing independent).
   - `lower(::Compete)` races the cause-specific lowerings through a
     competing-risks generator (the Kronecker sum, so absorption is the first
-    exit, i.e. the minimum).
+    exit, i.e. the minimum). A cause that is a chain races with its first step.
   - `lower(::Shared)` is transparent: a tie is a parameter-sharing annotation
     with no effect on the dynamics, so it lowers its wrapped leaf.
 
@@ -390,8 +390,8 @@ function _phase_name(names, sizes, i, taken)
     throw(BoundsError(sizes, i))
 end
 
-# `name`, or `name_` when a state of `final` already has it. One check, not
-# `_free_name`'s loop, which Enzyme's reverse mode cannot compile here.
+# `name`, or `name_` when it is taken. One check and not a loop, which Enzyme's
+# reverse mode cannot compile inside a chain.
 _unused(name::Symbol, taken) = name in taken ? Symbol(name, :_) : name
 
 # The same for a parallel or selector node, whose `lower` is already a CTMC.
@@ -412,29 +412,141 @@ Lower a race between causes to a `CTMC` with one absorbing state per cause.
 The transient states are the joint phases of all the causes, and the first
 cause to exit decides which absorbing state the chain ends in.
 Absorbing states are named after the causes.
+A cause that is a chain races with its first step, and the phases of its other steps, `cause_1` and so on, follow when it wins.
 A cause that may not happen can wait for good, and when every cause may, the
 chance that all do is held in a `:noevent` state.
 """
 function lower(d::Compete, ::Type{CTMC})
-    parts = map(_part, d.delays)
+    parts, later = _first_and_later(d.delays)
+    return _race_chain(_raced(parts), later, component_names(d))
+end
+# With no steps after the race, its joint phases lead to the causes.
+function _race_chain(race, ::Tuple{Vararg{Nothing}}, names)
+    n = length(race.joint)
+    states = (
+        ntuple(n) do i
+            i == n && _all_can_wait(race) && return :noevent
+            _joint_name(race.joint[i], names)
+        end...,
+        names...,
+    )
+    return CTMC(
+        states, _with_absorbing(race.S, race.exits),
+        _padded(race.start, length(names))
+    )
+end
+_joint_name(phases, names) = _unused(Symbol("p", join(phases, "_")), names)
+
+# The first step of each cause, and the steps after it as one part, `nothing`
+# when it has none.
+function _first_and_later(delays)
+    steps = map(_flat_steps, delays)
+    first_steps = map(s -> _part(first(s)), steps)
+    return first_steps, map(s -> _later(Base.tail(s)), steps)
+end
+_flat_steps(d) = (d,)
+_flat_steps(d::Sequential) = _flat_each(d.components...)
+_flat_each() = ()
+_flat_each(d, rest...) = (_flat_steps(d)..., _flat_each(rest...)...)
+_later(::Tuple{}) = nothing
+_later(steps::Tuple) = _fold(_in_turn, map(_part, steps)...)
+
+# A race: its joint phases as the phase of each cause, where they start, the
+# rates between them and those at which each cause wins.
+function _raced(parts)
     causes = map(_waiting, parts)
     # This refuses a race of too many stages, so it comes first.
-    α, S = foldl(_race, causes)
+    start, S = foldl(_race, causes)
     phases = map(c -> [(i,) for i in eachindex(c[1])], causes)
     joint = foldl((a, b) -> _product(a, b, (x, y) -> (x..., y...)), phases)
     rates = map(_ends, parts)
     # In its last phase a cause that does not happen waits for good.
     ends(c, i) = i > length(rates[c]) ? zero(eltype(rates[c])) : rates[c][i]
     exits = [ends(c, idx[c]) for idx in joint, c in eachindex(causes)]
-    n = length(joint)
-    states = (
-        ntuple(n) do i
-            i == n && all(_may_fail, parts) && return :noevent
-            _free_name(Symbol("p", join(joint[i], "_")), component_names(d))
-        end...,
-        component_names(d)...,
+    return (; parts, joint, start, S, exits)
+end
+# When every cause may fail, the last phase is where all wait for good. It is
+# read from the types of the parts, so that the type of the result is known.
+_all_can_wait(race) = all(_may_fail, race.parts)
+
+# A race whose winner can have steps left: the joint phases, and then the phases
+# of the steps after each cause that has any, entered when that cause wins.
+function _and_later(race, later)
+    owners, steps = _with_steps(later)
+    waits = _all_can_wait(race)
+    k = length(race.start) - waits
+    owner = reduce(
+        vcat, map((c, p) -> fill(c, length(p.start)), owners, steps)
     )
-    return CTMC(states, _with_absorbing(S, exits), _padded(α, length(causes)))
+    enter = mapreduce(p -> p.start, vcat, steps)
+    R = _blockdiag(map(p -> p.S, steps))
+    n = k + length(owner)
+    T = promote_type(
+        eltype(race.start), eltype(race.S), eltype(race.exits), eltype(enter),
+        eltype(R)
+    )
+    S = T[
+        if i <= k
+            j <= k ? race.S[i, j] : race.exits[i, owner[j - k]] * enter[j - k]
+        else
+            j <= k ? zero(T) : R[i - k, j - k]
+        end
+            for i in 1:n, j in 1:n
+    ]
+    start = _padded(race.start[1:k], length(owner))
+    waits || any(_may_fail, steps) ||
+        return _Part(start, S, nothing), owner, k
+    # Those for whom the steps after a cause never start leave as it wins.
+    never = map(p -> _never(p.start), steps)
+    stops = mapreduce(vcat, steps) do p
+        return T[_fails(p, i) for i in eachindex(p.start)]
+    end
+    fails = T[
+        if i > k
+            stops[i - k]
+        else
+            (waits ? race.S[i, k + 1] : zero(T)) +
+                sum(map((c, x) -> race.exits[i, c] * x, owners, never))
+        end
+            for i in 1:n
+    ]
+    return _Part(start, S, fails), owner, k
+end
+# The causes with steps after the first, by number, and those steps.
+_with_steps(later) = _steps_from(1, later...)
+_steps_from(c) = (), ()
+function _steps_from(c, p, rest...)
+    owners, steps = _steps_from(c + 1, rest...)
+    return p === nothing ? (owners, steps) : ((c, owners...), (p, steps...))
+end
+
+function _race_chain(race, later, names)
+    part, owner, k = _and_later(race, later)
+    ends = _ends(part)
+    n, m = length(part.start), length(names)
+    direct = map(isnothing, later)
+    outcomes = _may_fail(part) ? (names..., :noevent) : names
+    exits = [
+        if c > m
+            _fails(part, i) * one(ends[i])
+        elseif i <= k
+            direct[c] ? race.exits[i, c] : zero(ends[i])
+        else
+            owner[i - k] == c ? ends[i] : zero(ends[i])
+        end
+            for i in 1:n, c in eachindex(outcomes)
+    ]
+    states = ntuple(n) do i
+        i <= k && return _joint_name(race.joint[i], names)
+        c = owner[i - k]
+        stage = count(==(c), @view owner[1:(i - k)])
+        return _unused(Symbol(names[c], "_", stage), outcomes)
+    end
+    return CTMC(
+        (states..., outcomes...), _with_absorbing(part.S, exits),
+        _may_fail(part) ? _start_or_noevent(part.start, length(outcomes)) :
+            _padded(part.start, m)
+    )
 end
 
 # A cause of a race as start weights and rates. One that may not happen has a
@@ -490,7 +602,7 @@ function lower(d::Resolve, ::Type{CTMC})
     phases = map(1:k) do r
         c = outcome(r)
         first_phase = c == 1 ? 0 : last_phases[c - 1]
-        return _free_name(Symbol(names[c], "_", r - first_phase), outcomes)
+        return _unused(Symbol(names[c], "_", r - first_phase), outcomes)
     end
     return CTMC(
         (phases..., outcomes...), _with_absorbing(split.S, exits),
@@ -549,14 +661,6 @@ function _event_outcomes(names::Tuple, delays::Tuple, weights::Tuple)
         (first(weights), ws...)
 end
 
-# A phase name that no outcome has.
-function _free_name(name::Symbol, taken::Tuple)
-    while any(t -> t === name, taken)
-        name = Symbol(name, "_")
-    end
-    return name
-end
-
 # --- Resolve: hyper-phase-type mixture --------------------------------------
 
 @doc raw"""
@@ -609,10 +713,13 @@ end
 Lower a racing-hazard one_of node to the competing-risks phase-type. The
 generator is the Kronecker sum of the cause-specific lowerings, so absorption is
 the first exit (the minimum of the racing delays).
+A cause that is a chain races with its first step, and its other steps follow when it wins.
+For a race between whole chains, make each cause one delay with `convolved`.
 """
 lower(d::Compete) = _whole(_part(d))
 function _part(d::Compete)
-    parts = map(_part, d.delays)
+    parts, later = _first_and_later(d.delays)
+    all(isnothing, later) || return first(_and_later(_raced(parts), later))
     α, S = foldl(_race, map(_waiting, parts))
     all(_may_fail, parts) || return _Part(α, S, nothing)
     # In the last phase every cause waits for good, so that is no event.
@@ -743,17 +850,35 @@ _steps_in_turn(names, parts, path) = mapreduce(
     (part, name) -> _steps(part, (path..., name)), vcat, parts, names
 )
 # Every cause of a race waits, but one that may not happen can also wait for
-# good, which is its last state and in no step.
+# good, which is its last state and in no step. The steps after the first of a
+# cause come after the race.
 function _steps(d::Compete, path)
-    parts = map(_part, d.delays)
-    waits = map(d.delays, component_names(d), parts) do delay, name, part
-        steps = _steps(delay, (name,))
-        return _may_fail(part) ? _Steps[steps..., ()] : steps
+    causes = map(d.delays, component_names(d)) do cause, name
+        return _step_paths(cause, (name,))
+    end
+    parts = map(steps -> _part(first(first(steps))), causes)
+    waits = map(causes, parts) do steps, part
+        named = _steps(first(steps)...)
+        return _may_fail(part) ? _Steps[named..., ()] : named
     end
     joint = foldl(_side_by_side, waits)
     all(_may_fail, parts) && pop!(joint)
-    return _Steps[(path..., steps...) for steps in joint]
+    later = mapreduce(vcat, causes) do steps
+        rest = map(s -> _steps(s...), Base.tail(steps))
+        return reduce(vcat, rest; init = _Steps[])
+    end
+    return _Steps[(path..., steps...) for steps in vcat(joint, later)]
 end
+# The steps of a cause, each with its place in the tree.
+_step_paths(d, path) = ((d, path),)
+_step_paths(d::Sequential, path) = _paths_each(
+    path, d.components, component_names(d)
+)
+_paths_each(path, ::Tuple{}, ::Tuple{}) = ()
+_paths_each(path, parts, names) = (
+    _step_paths(first(parts), (path..., first(names)))...,
+    _paths_each(path, Base.tail(parts), Base.tail(names))...,
+)
 _side_by_side(a, b) = _product(a, b, (x, y) -> (x..., y...))
 # A branch that is over is in no step, and `nothing` stands for that until the
 # states in which every branch is over are left out.
