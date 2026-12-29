@@ -102,6 +102,7 @@ const COMPOSED_SCALAR = "lower(composer) scalar-composer survival gradient"
 const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
 const COMPOSED_CHANCES = "lower(composer, CTMC) with events that may not happen"
+const COMPOSED_STOPS = "lower(sequential) with a step that may not happen"
 const BRANCHING_BIRTHS = "lower(branching) expected births"
 const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
 const ODE_WEIGHTS = "ode_problem solve gradient in a branch probability only"
@@ -570,6 +571,22 @@ function _composed_chances(θ)
         sum(m.init .* ends)
 end
 
+# A chain that stops after its first step for some, by who is in that step and
+# by the time to its end.
+function _composed_stops(θ)
+    p = inv(1 + exp(-θ[1]))
+    maybe = resolve(
+        :yes => (Gamma(2.0, exp(θ[2])), p), :no => (NoEvent(), 1 - p)
+    )
+    tree = sequential(
+        :ill => Gamma(2.0, exp(θ[3])), :ward => maybe,
+        :home => Exponential(1.5)
+    )
+    m = lower(tree, CTMC)
+    now = vec(m.init' * transition_probability(m, 3.0))
+    return now[1] + now[3] + cdf(lowering_to_distribution(lower(tree)), 6.0)
+end
+
 # The expected births of a branching process with a blocked child, a course and
 # ancestors that arrive with a gap law.
 function _branching_births(θ)
@@ -654,6 +671,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             res1 = if with_reference
                 _reference(_composed_chances, θ9, ())
             end
+        )
+    )
+    push!(
+        out,
+        DIT.Scenario{:gradient, :out}(
+            _composed_stops, θ9;
+            name = COMPOSED_STOPS,
+            res1 = with_reference ? _reference(_composed_stops, θ9, ()) :
+                nothing
         )
     )
 

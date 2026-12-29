@@ -551,27 +551,47 @@ function _thinned(m::CTMC, p::Real)
     return CTMC(states, Q, init)
 end
 
-# The inverse of `_thinned`: a chain with a `:noevent` sink read as the phase
-# type of the delay given that the event occurs, and the probability it occurs.
-# Only a start-time split into the sink is a delay; a transient state leaking
-# into it is not.
+# A chain with a `:noevent` sink as the phase type of the delay given that the
+# event occurs, and the probability that it does.
 function _split_noevent(m::CTMC)
-    sink = state_index(m, :noevent)
-    keep = [i for i in eachindex(m.states) if i != sink]
-    any(>(0), m.Q[keep, sink]) && throw(
+    sink, phases = something(state_index(m, :noevent)), _transient_states(m)
+    length(m.states) == length(phases) + 2 || throw(
         ArgumentError(
-            "a transient state leaks into :noevent, so the delay is not a " *
-                "defective phase-type; only a start-time split into " *
-                ":noevent is."
+            "the time to the event needs one absorbing state beside " *
+                "`:noevent`; got the states $(m.states)"
         )
     )
-    init = _start(m)
-    occurrence = sum(init[keep])
-    occurrence > 0 ||
-        throw(ArgumentError("the event never occurs, so there is no delay"))
-    inner = CTMC(m.states[keep], m.Q[keep, keep], init[keep] ./ occurrence)
-    return PhaseType(inner), occurrence
+    rates, entry = m.Q[phases, phases], _start(m)[phases]
+    # The chance of the event from each phase, by which those who leave without
+    # it are taken out of the starts and the rates. This is done when nobody
+    # leaves too, as the derivative in the rate at which they do is not zero.
+    ends = _state_beside(phases, sink)
+    chance = _solve(-rates, m.Q[phases, ends])
+    start = [entry[i] * chance[i] for i in eachindex(entry)]
+    ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
+        one(eltype(chance))
+    S = [
+        rates[i, j] * ratio(i, j)
+            for i in axes(rates, 1), j in axes(rates, 2)
+    ]
+    occurrence = sum(start)
+    primal(occurrence) > 0 || _throw_never_occurs()
+    # Rounding can take a chance of one above it.
+    above = max(primal(occurrence) - 1, 0.0)
+    return PhaseType(start ./ occurrence, S), occurrence - above
 end
+# The one state of a chain that is neither in `phases` nor `sink`: its number is
+# what theirs leave of the sum of them all.
+function _state_beside(phases, sink)
+    n = length(phases) + 2
+    beside = n * (n + 1) ÷ 2 - sink
+    for i in phases
+        beside -= i
+    end
+    return beside
+end
+_throw_never_occurs() =
+    throw(ArgumentError("the event never occurs, so there is no delay"))
 
 function Base.show(io::IO, m::CTMC)
     print(io, "CTMC(", length(m.states), " states)")

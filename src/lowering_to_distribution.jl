@@ -143,6 +143,9 @@ nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
 the same chain and the family cannot be read back from it.
 A lowering whose event may not happen has no such projection, and is an error.
 
+The one-argument form reads a chain whose event may not happen as the delay given that it does, with the chance that it does.
+When there are several ways to the event and one has a chance of exactly zero, the slope in that chance is finite but not exact.
+
 !!! note "The round trip is not the identity"
     `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
     the recovered variance sits on the `1 / k` grid while the mean stays exact.
@@ -206,12 +209,16 @@ function lowering_to_distribution(p::PhaseType)
     return _certain(p)
 end
 
+# A chain of two states has one phase, and any other chain with one time has
+# more, or may miss its event. The type of the law is then known from the type
+# of the chain, which Enzyme needs.
 function lowering_to_distribution(m::CTMC)
-    sink = state_index(m, :noevent)
-    sink === nothing && return lowering_to_distribution(PhaseType(m))
-    pt, occurrence = _split_noevent(m)
-    occurrence ≈ 1 && return lowering_to_distribution(pt)
-    return PhaseTypeDist(pt, occurrence)
+    state_index(m, :noevent) === nothing && return _certain(PhaseType(m))
+    return PhaseTypeDist(_split_noevent(m)...)
+end
+function lowering_to_distribution(m::CTMC{<:NTuple{2, Symbol}})
+    state_index(m, :noevent) === nothing || _throw_never_occurs()
+    return Exponential(inv(-only(PhaseType(m).S)))
 end
 
 function lowering_to_distribution(l::AbstractLowering, ::Type{F}) where

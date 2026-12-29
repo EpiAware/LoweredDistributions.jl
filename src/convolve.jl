@@ -27,16 +27,21 @@ _convolve_phase_types(pts) = reduce(_convolve_two, pts)
 # common element type, so a differentiated component rate carries straight
 # through (no concrete-Float64 field truncates an AD dual).
 function _convolve_two(p::PhaseType, q::PhaseType)
-    T = promote_type(eltype(p.α), eltype(p.S), eltype(q.α), eltype(q.S))
-    kp, k = length(p.α), length(p.α) + length(q.α)
-    exits = _exits(p.S)
-    S = T[
-        if i <= kp
-            j <= kp ? p.S[i, j] : exits[i] * q.α[j - kp]
+    return PhaseType(_in_series(p.α, p.S, _exits(p.S), q.α, q.S)...)
+end
+
+# The starts and rates of phases `(α, S)`, left at the rates `ends` for the
+# phases `(β, R)`.
+function _in_series(α, S, ends, β, R)
+    T = promote_type(eltype(α), eltype(S), eltype(β), eltype(R))
+    m, k = length(α), length(α) + length(β)
+    joined = T[
+        if i <= m
+            j <= m ? S[i, j] : ends[i] * β[j - m]
         else
-            j <= kp ? zero(T) : q.S[i - kp, j - kp]
+            j <= m ? zero(T) : R[i - m, j - m]
         end
             for i in 1:k, j in 1:k
     ]
-    return PhaseType(_padded(p.α, length(q.α)), S)
+    return _padded(α, length(β)), joined
 end

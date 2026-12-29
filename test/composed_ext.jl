@@ -628,3 +628,77 @@ end
     )
     @test_throws "expected numbers only" jump_problem(m, (0.0, 1.0))
 end
+
+@testitem "Composed extension: a step that does not happen comes after the others" begin
+    using LoweredDistributions, Distributions, ComposedDistributions
+    using ComposedDistributions: NoEvent
+    using LoweredDistributions: lowering_to_distribution, transition_probability
+    using ModifiedDistributions: thin
+
+    a, b, c = Gamma(2.0, 1.0), Gamma(2.0, 2.0), Gamma(3.0, 1.5)
+    total(ds...) = lowering_to_distribution(lower(sequential(ds...)))
+    # Who is in the states that `f` picks, by name, at time `t`.
+    function share(f, m, t)
+        now = vec(m.init' * transition_probability(m, t))
+        return sum(now[i] for i in eachindex(now) if f(string(m.states[i])))
+    end
+    in_step(name) = s -> startswith(s, name * "_")
+    times = (0.0, 0.5, 3.0, 9.0, 40.0)
+
+    # One in ten goes to hospital, but everyone is latent and then ill.
+    outcome = resolve(:hospital => (c, 0.1), :home => NoEvent())
+    course = sequential(:latent => a, :ill => b, :out => outcome)
+    m = lower(course, CTMC)
+    for t in times
+        ill = cdf(a, t) - cdf(total(a, b), t)
+        @test share(in_step("latent"), m, t) ≈ ccdf(a, t) atol = 1.0e-12
+        @test share(in_step("ill"), m, t) ≈ ill atol = 1.0e-12
+        went, stayed = 0.1 * cdf(total(a, b, c), t), 0.9 * cdf(total(a, b), t)
+        @test share(==("hospital"), m, t) ≈ went atol = 1.0e-12
+        @test share(==("noevent"), m, t) ≈ stayed atol = 1.0e-12
+    end
+
+    # The time to the event, wherever it is that a step may not happen.
+    may(d, p) = thin(d, p)
+    trees = (
+        course => t -> 0.1 * cdf(total(a, b, c), t),
+        sequential(:a => a, :b => may(b, 0.3), :c => c) =>
+            t -> 0.3 * cdf(total(a, b, c), t),
+        sequential(:a => may(a, 0.6), :b => may(b, 0.3), :c => may(c, 0.5)) =>
+            t -> 0.09 * cdf(total(a, b, c), t),
+        compete(:x => sequential(:a => a, :b => may(b, 0.3)), :y => c) =>
+            t -> 1 - (1 - 0.3 * cdf(total(a, b), t)) * ccdf(c, t),
+        resolve(:x => (sequential(:a => a, :b => may(b, 0.3)), 0.4), :y => c) =>
+            t -> 0.12 * cdf(total(a, b), t) + 0.6 * cdf(c, t),
+        sequential(
+            :a => a, :r => compete(:x => may(b, 0.3), :y => may(c, 0.4))
+        ) => nothing,
+    )
+    for (tree, by) in trees
+        plain, named = lower(tree), lower(tree, CTMC)
+        @test plain isa PhaseType || plain.states[end] === :noevent
+        starts = named.init[collect(named.states .=== :noevent)]
+        # Only a first step that may not happen leaves people out at the start.
+        @test all(iszero, starts) == (tree !== trees[3][1])
+        by === nothing && continue
+        law = lowering_to_distribution(plain)
+        ended = named.states[
+            [
+                i for i in eachindex(named.states)
+                    if iszero(named.Q[i, i]) && named.states[i] !== :noevent
+            ],
+        ]
+        for t in times
+            @test cdf(law, t) ≈ by(t) atol = 1.0e-12
+            there = share(s -> Symbol(s) in ended, named, t)
+            @test there ≈ by(t) atol = 1.0e-12
+        end
+    end
+
+    # Both causes of a race can fail: the first of two that may happen.
+    t = 6.0
+    race = trees[end][1]
+    waits(d, p) = 1 - p * cdf(d, t)
+    alone = lowering_to_distribution(lower(race.components[2]))
+    @test cdf(alone, t) ≈ 1 - waits(b, 0.3) * waits(c, 0.4)
+end

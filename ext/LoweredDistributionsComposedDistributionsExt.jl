@@ -53,32 +53,39 @@ import LoweredDistributions
 import LoweredDistributions: lower
 using LoweredDistributions: AbstractLowering, AbstractChainTrick, PhaseType,
     CTMC, BranchingCTMC, PhaseTypeDist, primal, state_index, _as_ctmc,
-    _thinned,
-    _split_noevent,
-    _convolve_two, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
+    _transient_states,
+    _in_series, _exits, _padded, _with_absorbing, _flat, _unflatten, _start
 
-# --- A component as a phase type ---------------------------------------------
+# --- A component as phases ----------------------------------------------------
 
-# Every scalar composition works on phase types. A component is its delay given
-# that it happens and the probability that it happens, which is `nothing` when
-# it always does. Whether it may not happen is known from its type, so that a
-# race or split of components infers.
+# Every scalar composition works on the phases of its components: where each
+# starts, and the rates `S` between its phases. When the event may not happen,
+# the start weights sum to less than one, the rest being those who never start,
+# and `fails` holds the rate at which each phase is left for good with no event.
+# Otherwise `fails` is `nothing`. Whether an event may not happen is then known
+# from the type, so a race or split of components infers.
+struct _Part{A <: AbstractVector, M <: AbstractMatrix, F}
+    start::A
+    S::M
+    fails::F
+end
+const _Happens = _Part{
+    A, M, Nothing,
+} where {A <: AbstractVector, M <: AbstractMatrix}
 _part(x) = _lowered_part(lower(x))
 _part(d::Shared) = _part(d.dist)
-_lowered_part(l::PhaseType) = l, nothing
-_lowered_part(l::AbstractChainTrick) = PhaseType(l), nothing
+_lowered_part(l::PhaseType) = _Part(l.α, l.S, nothing)
+_lowered_part(l::AbstractChainTrick) = _lowered_part(PhaseType(l))
 
 # A chain with one transient and one absorbing state is an `Exponential`. A
-# larger one is a thinned delay, with a `:noevent` sink, or the joint chain of a
+# larger one may not happen, with a `:noevent` sink, or is the joint chain of a
 # Parallel or Choose, which has no single time.
-_lowered_part(l::CTMC{<:NTuple{2, Symbol}}) = PhaseType(l), nothing
+_lowered_part(l::CTMC{<:NTuple{2, Symbol}}) = _lowered_part(PhaseType(l))
 function _lowered_part(m::CTMC)
-    state_index(m, :noevent) === nothing && _throw_several_times()
-    sink = state_index(m, :noevent)
-    start, occurs = _entry(m, sink)
-    iszero(primal(occurs)) || return _split_noevent(m)
-    pt, _ = _split_noevent(CTMC(m.states, m.Q, start))
-    return pt, occurs
+    sink, phases = state_index(m, :noevent), _transient_states(m)
+    sink !== nothing && length(m.states) == length(phases) + 2 ||
+        _throw_several_times()
+    return _Part(_start(m)[phases], m.Q[phases, phases], m.Q[phases, sink])
 end
 function _lowered_part(l)
     throw(
@@ -98,20 +105,34 @@ end
     )
 end
 
-_may_fail(part::Tuple{Any, Nothing}) = false
-_may_fail(part::Tuple) = true
+_may_fail(part::_Part) = part.fails !== nothing
 
-_both(::Nothing, ::Nothing) = nothing
-_both(a, ::Nothing) = a
-_both(::Nothing, b) = b
-_both(a, b) = a * b
+# The rate at which each phase ends in the event.
+_ends(part::_Happens) = _exits(part.S)
+function _ends(part::_Part)
+    left = _exits(part.S)
+    return [left[i] - part.fails[i] for i in eachindex(left)]
+end
+# The share that never starts.
+_never(start) = one(eltype(start)) - sum(start)
 
 # A component as a lowering of its own, and as a phase type, which holds only
 # an event that always happens.
-_whole((pt, _)::Tuple{Any, Nothing}) = pt
-_whole((pt, occurs)::Tuple) = _thinned(_as_ctmc(pt), occurs)
-_certain((pt, _)::Tuple{Any, Nothing}) = pt
-_certain(part::Tuple) = _throw_may_not_happen()
+_whole(part::_Happens) = _certain(part)
+function _whole(part::_Part)
+    k = length(part.start)
+    ends = _ends(part)
+    exits = [c == 1 ? ends[i] : part.fails[i] for i in 1:k, c in 1:2]
+    # The number of phases is not known from the types, but that the chain has
+    # more than two states is, and with it the type of its law.
+    states = (ntuple(i -> Symbol(:phase_, i), k)..., :absorbed, :noevent)
+    return CTMC(
+        states::Tuple{Symbol, Symbol, Symbol, Vararg{Symbol}},
+        _with_absorbing(part.S, exits), _start_or_noevent(part.start, 2)
+    )
+end
+_certain(part::_Happens) = PhaseType(part.start, part.S)
+_certain(part::_Part) = _throw_may_not_happen()
 
 # --- Deferred leaves: refused rather than lowered at their template ----------
 
@@ -245,11 +266,23 @@ lowerings. Phase `i`'s exit feeds the start of phase `i + 1`, so the absorbing
 time is the sum of the step delays.
 """
 lower(d::Sequential) = _whole(_part(d))
-function _part(d::Sequential)
-    parts = map(_part, d.components)
-    return _fold(_convolve_two, map(first, parts)...),
-        _fold(_both, map(last, parts)...)
+_part(d::Sequential) = _fold(_in_turn, map(_part, d.components)...)
+
+# One component and then the next, which starts as the first one ends. Those for
+# whom the second never starts leave the first with no event.
+function _in_turn(a::_Part, b::_Part)
+    ends = _ends(a)
+    start, S = _in_series(a.start, a.S, ends, b.start, b.S)
+    _may_fail(a) || _may_fail(b) || return _Part(start, S, nothing)
+    k, never = length(ends), _may_fail(b) ? _never(b.start) : false
+    fails = eltype(S)[
+        i <= k ? ends[i] * never + _fails(a, i) : _fails(b, i - k)
+            for i in eachindex(start)
+    ]
+    return _Part(start, S, fails)
 end
+_fails(part::_Happens, i) = false
+_fails(part::_Part, i) = part.fails[i]
 
 # A fold over a tuple whose entries differ in type, by recursion so it infers.
 _fold(f, x) = x
@@ -266,7 +299,8 @@ The last step keeps its own outcomes: a chain that ends in a race or a split
 ends in one absorbing state per outcome, named after it, as
 `lower(outcome, CTMC)` gives.
 A last step with one outcome ends in an absorbing state named after the step.
-A step that may not happen sends that share to a `:noevent` state.
+A step may not happen, as after `thin`.
+Those for whom it does not go through the steps before it, and then to a `:noevent` state.
 """
 function lower(d::Sequential, ::Type{CTMC})
     names = component_names(d)
@@ -296,37 +330,31 @@ function _named_chain(c, name::Symbol)
     return CTMC(states, m.Q, _start(m))
 end
 
-# The steps before the last, each a phase type and the probability that it
-# happens (`nothing` for always), run in turn and then into `final`. Whether
-# each step happens is settled at the start, as for a thinned chain, so the
-# share in which one does not starts in `:noevent`, added if `final` has none.
+# The steps before the last, run in turn and then into `final`. Those for whom a
+# step does not happen leave the step before it for `:noevent`, added if `final`
+# has none.
 function _then(parts, names, final::CTMC)
-    pts = map(first, parts)
-    # The steps before the last run back to back: one phase type, whose
-    # phases keep the steps' order.
-    pt = _fold(_convolve_two, pts...)
-    k = length(pt.α)
+    # One component, whose phases keep the steps' order.
+    before = _fold(_in_turn, parts...)
+    k, m = length(before.start), length(final.states)
     # The index of `final`'s `:noevent` state, or zero when it has none.
     sink = something(state_index(final, :noevent), 0)
-    entry, final_occurs = _entry(final, sink)
-    occurs = prod(p -> something(p[2], 1), parts) * final_occurs
-    thinned = sink > 0 || any(p -> !isnothing(p[2]), parts)
-    needs_sink = sink == 0 && thinned
-    m = length(final.states)
+    needs_sink = sink == 0 && _may_fail(before)
     n = k + m + needs_sink
     noevent = sink == 0 ? n : k + sink
-    exits = _exits(pt.S)
+    ends, entry = _ends(before), _start(final)
     T = promote_type(
-        Float64, eltype(pt.S), eltype(pt.α), typeof(occurs), eltype(final.Q),
+        Float64, eltype(before.S), eltype(before.start), eltype(final.Q),
         eltype(entry)
     )
     # Each array at its final size, element by element, as the block helpers
     # below are, so that every AD backend takes it.
     Q = T[
         if i <= k && j <= k
-            pt.S[i, j]
+            before.S[i, j]
         elseif i <= k
-            j <= k + m ? exits[i] * entry[j - k] : zero(T)
+            (j <= k + m ? ends[i] * entry[j - k] : zero(T)) +
+                (_may_fail(before) && j == noevent ? _fails(before, i) : false)
         elseif i <= k + m && k < j <= k + m
             final.Q[i - k, j - k]
         else
@@ -334,12 +362,16 @@ function _then(parts, names, final::CTMC)
         end
             for i in 1:n, j in 1:n
     ]
+    never = _may_fail(before) ? _never(before.start) : zero(T)
     init = T[
-        (i <= k ? occurs * pt.α[i] : zero(T)) +
-            (thinned && i == noevent ? 1 - occurs : zero(T))
+        if i <= k
+            before.start[i]
+        else
+            _may_fail(before) && i == noevent ? never : zero(T)
+        end
             for i in 1:n
     ]
-    sizes = map(p -> length(p.α), pts)
+    sizes = map(p -> length(p.start), parts)
     all_states = ntuple(n) do i
         i > k + m && return :noevent
         i > k && return final.states[i - k]
@@ -361,28 +393,6 @@ end
 # `name`, or `name_` when a state of `final` already has it. One check, not
 # `_free_name`'s loop, which Enzyme's reverse mode cannot compile here.
 _unused(name::Symbol, taken) = name in taken ? Symbol(name, :_) : name
-
-# Where a chain enters `final`, given that its own event happens, and the
-# probability that it does: the share starting in `:noevent` (state `sink`,
-# or none when `sink` is zero) is set apart.
-function _entry(final::CTMC, sink::Int)
-    start = _start(final)
-    occurs = sink == 0 ? one(eltype(start)) : 1 - start[sink]
-    return _given_it_happens(start, occurs, sink), occurs
-end
-
-# Start weights divided by their sum `occurs`, apart from those of the state
-# `sink`. An event of probability zero starts in the first state: where it
-# starts then makes no difference, but its rates must be numbers.
-function _given_it_happens(start, occurs, sink)
-    never = iszero(primal(occurs))
-    T = typeof(one(eltype(start)) / one(occurs))
-    first_state = sink == 1 ? 2 : 1
-    return T[
-        i == sink ? zero(T) : never ? T(i == first_state) : x / occurs
-            for (i, x) in pairs(start)
-    ]
-end
 
 # The same for a parallel or selector node, whose `lower` is already a CTMC.
 lower(d::Union{Parallel, Choose}, ::Type{CTMC}) = lower(d)
@@ -412,8 +422,10 @@ function lower(d::Compete, ::Type{CTMC})
     α, S = foldl((a, b) -> _race(b, a), causes)
     phases = map(c -> eachindex(c[1]), causes)
     joint = vec(collect(Iterators.product(phases...)))
-    rates = map(c -> _exits(c[2]), causes)
-    exits = [rates[c][idx[c]] for idx in joint, c in eachindex(causes)]
+    rates = map(_ends, parts)
+    # In its last phase a cause that does not happen waits for good.
+    ends(c, i) = i > length(rates[c]) ? zero(eltype(rates[c])) : rates[c][i]
+    exits = [ends(c, idx[c]) for idx in joint, c in eachindex(causes)]
     n = length(joint)
     states = (
         ntuple(n) do i
@@ -427,12 +439,20 @@ end
 
 # A cause of a race as start weights and rates. One that may not happen has a
 # last phase that nothing leaves, where it waits for good.
-_waiting((pt, _)::Tuple{Any, Nothing}) = pt.α, pt.S
-function _waiting((pt, occurs)::Tuple)
-    k = length(pt.α)
-    T = promote_type(eltype(pt.α), typeof(occurs), Float64)
-    α = T[i <= k ? occurs * pt.α[i] : 1 - occurs for i in 1:(k + 1)]
-    return α, _blockdiag((pt.S, zeros(eltype(pt.S), 1, 1)))
+_waiting(part::_Happens) = part.start, part.S
+function _waiting(part::_Part)
+    k = length(part.start)
+    T = promote_type(eltype(part.start), eltype(part.S), Float64)
+    start = T[i <= k ? part.start[i] : _never(part.start) for i in 1:(k + 1)]
+    S = T[
+        if i > k
+            zero(T)
+        else
+            j <= k ? part.S[i, j] : part.fails[i]
+        end
+            for i in 1:(k + 1), j in 1:(k + 1)
+    ]
+    return start, S
 end
 
 @doc raw"""
@@ -452,28 +472,32 @@ function lower(d::Resolve, ::Type{CTMC})
     names, delays, weights = _event_outcomes(d)
     any(_is_joint, delays) && return _split_of_chains(d, names, delays, weights)
     parts = map(_part, delays)
-    α, S = _mixture(map(_happens, weights, parts), map(first, parts))
-    # Nothing leaves for the `:noevent` state, which holds the weight left over.
-    certain = length(names) == length(d.delays) && !any(_may_fail, parts)
-    outcomes = certain ? names : (names..., :noevent)
-    k, n = length(α), length(outcomes)
+    split = _split(d, weights, parts)
+    outcomes = _may_fail(split) ? (names..., :noevent) : names
+    k, n = length(split.start), length(outcomes)
     # The last phase of each outcome, and the outcome a phase belongs to.
-    ends = cumsum(collect(map(p -> length(first(p).α), parts)))
-    outcome(r) = searchsortedfirst(ends, r)
-    rates = _exits(S)
-    exits = [c == outcome(r) ? rates[r] : zero(rates[r]) for r in 1:k, c in 1:n]
+    last_phases = cumsum(collect(map(p -> length(p.start), parts)))
+    outcome(r) = searchsortedfirst(last_phases, r)
+    ends = _ends(split)
+    exits = [
+        if c == outcome(r)
+            ends[r]
+        else
+            c > length(names) ? _fails(split, r) * one(ends[r]) : zero(ends[r])
+        end
+            for r in 1:k, c in 1:n
+    ]
     phases = map(1:k) do r
         c = outcome(r)
-        first_phase = c == 1 ? 0 : ends[c - 1]
+        first_phase = c == 1 ? 0 : last_phases[c - 1]
         return _free_name(Symbol(names[c], "_", r - first_phase), outcomes)
     end
     return CTMC(
-        (phases..., outcomes...), _with_absorbing(S, exits),
-        certain ? _padded(α, n) : _start_or_noevent(α, n)
+        (phases..., outcomes...), _with_absorbing(split.S, exits),
+        _may_fail(split) ? _start_or_noevent(split.start, n) :
+            _padded(split.start, n)
     )
 end
-_happens(w, ::Tuple{Any, Nothing}) = w
-_happens(w, (_, occurs)::Tuple) = w * occurs
 
 # A node with a time for each branch, which lowers to a joint chain.
 _is_joint(d) = d isa Union{Parallel, Choose}
@@ -552,30 +576,29 @@ end
 function _part(d::Resolve)
     any(_is_joint, d.delays) && _throw_several_times()
     _, delays, weights = _event_outcomes(d)
-    parts = map(_part, delays)
-    α, S = _mixture(map(_happens, weights, parts), map(first, parts))
-    length(delays) == length(d.delays) && !any(_may_fail, parts) &&
-        return PhaseType(α, S), nothing
-    occurs = sum(α)
-    return PhaseType(_given_it_happens(α, occurs, 0), S), occurs
+    return _split(d, weights, map(_part, delays))
 end
 
-# The start weights and sub-generator of a mixture of phase types. The weights
-# sum to less than one when a branch is not an event.
-function _mixture(weights, parts)
-    S = _blockdiag(map(p -> p.S, parts))
-    starts = map(p -> p.α, parts)
+# The outcomes of `d` that are events, side by side, each started with its
+# probability. The weights sum to less than one when some outcome is no event.
+function _split(d::Resolve, weights, parts)
+    starts, S = map(p -> p.start, parts), _blockdiag(map(p -> p.S, parts))
     # Weight by weight: a tuple of two tracked types has no concrete `eltype`.
     T = promote_type(map(typeof, weights)..., map(eltype, starts)...)
-    α = zeros(T, size(S, 1))
+    start = zeros(T, size(S, 1))
     offset = 0
     for (w, x) in zip(weights, starts)
         for i in eachindex(x)
-            α[offset + i] = w * x[i]
+            start[offset + i] = w * x[i]
         end
         offset += length(x)
     end
-    return (α, S)
+    length(parts) == length(d.delays) && !any(_may_fail, parts) &&
+        return _Part(start, S, nothing)
+    fails = mapreduce(vcat, parts) do part
+        return eltype(S)[_fails(part, i) for i in eachindex(part.start)]
+    end
+    return _Part(start, S, fails)
 end
 
 # --- Compete: competing-risks minimum ---------------------------------------
@@ -591,12 +614,10 @@ lower(d::Compete) = _whole(_part(d))
 function _part(d::Compete)
     parts = map(_part, d.delays)
     α, S = foldl(_race, map(_waiting, parts))
-    all(_may_fail, parts) || return PhaseType(α, S), nothing
-    # In the last phase every cause waits for good.
+    all(_may_fail, parts) || return _Part(α, S, nothing)
+    # In the last phase every cause waits for good, so that is no event.
     k = length(α) - 1
-    occurs = 1 - α[end]
-    start = _given_it_happens(α[1:k], occurs, 0)
-    return PhaseType(start, S[1:k, 1:k]), occurs
+    return _Part(α[1:k], S[1:k, 1:k], S[1:k, k + 1])
 end
 
 # Two causes run side by side until either one exits.
