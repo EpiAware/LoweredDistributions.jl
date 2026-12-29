@@ -554,7 +554,7 @@ end
 # A chain with a `:noevent` sink as the phase type of the delay given that the
 # event occurs, and the probability that it does.
 function _split_noevent(m::CTMC)
-    sink, phases = state_index(m, :noevent), _transient_states(m)
+    sink, phases = something(state_index(m, :noevent)), _transient_states(m)
     length(m.states) == length(phases) + 2 || throw(
         ArgumentError(
             "the time to the event needs one absorbing state beside " *
