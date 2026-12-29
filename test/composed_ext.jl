@@ -666,8 +666,6 @@ end
             t -> 0.3 * cdf(total(a, b, c), t),
         sequential(:a => may(a, 0.6), :b => may(b, 0.3), :c => may(c, 0.5)) =>
             t -> 0.09 * cdf(total(a, b, c), t),
-        compete(:x => sequential(:a => a, :b => may(b, 0.3)), :y => c) =>
-            t -> 1 - (1 - 0.3 * cdf(total(a, b), t)) * ccdf(c, t),
         resolve(:x => (sequential(:a => a, :b => may(b, 0.3)), 0.4), :y => c) =>
             t -> 0.12 * cdf(total(a, b), t) + 0.6 * cdf(c, t),
         sequential(

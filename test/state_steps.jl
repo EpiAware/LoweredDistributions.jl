@@ -30,6 +30,10 @@
             :first => sequential(:a => step(:a, 2), :out => may_stop),
             :f => step(:f, 1)
         ),
+        compete(
+            :first => sequential(:out => may_stop, :a => step(:a, 2)),
+            :second => sequential(:late => race, :f => step(:f, 1))
+        ),
         parallel(:x => race, :y => split, :f => step(:f, 1)),
         resolve(:x => (paths, 0.4), :d => step(:d, 2)),
         choose(:x => chain, :y => race),
@@ -62,6 +66,10 @@
     # A branch that is over is in no step.
     two = parallel(:x => step(:a, 1), :y => step(:b, 1))
     @test state_steps(two) == [(:x, :y), (:x,), (:y,)]
+    # Only the first step of a chain is in the race, and the others follow.
+    @test state_steps(race) == [
+        (:c, :late, :d), (:c, :late, :d), (:late, :e), (:late, :e),
+    ]
     @test state_steps(sequential(:out => race))[1] == (:out, :c, :late, :d)
 
     # No named steps.
