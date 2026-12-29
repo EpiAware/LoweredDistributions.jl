@@ -25,5 +25,5 @@ public ctmc, transition_probability, state_index, absorption_probability
 public lowering_to_distribution, final_size
 public PiecewiseMatrixExponential
 public linear_chain_reactions, linear_chain_rates, reaction_system
-public next_generation_matrices
+public next_generation_matrices, expand_delays
 public ode_problem, petri_net, jump_problem

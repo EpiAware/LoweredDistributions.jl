@@ -223,6 +223,18 @@ function reaction_system(args...; kwargs...)
     )
 end
 
+"DOC"
+function expand_delays end
+
+function expand_delays(args...; kwargs...)
+    throw(
+        ArgumentError(
+            "`expand_delays` needs Catalyst.jl and a reaction network; run " *
+                "`using Catalyst` to load the reaction-network extension."
+        )
+    )
+end
+
 @doc raw"""
     next_generation_matrices(rs, infected, values)
 
