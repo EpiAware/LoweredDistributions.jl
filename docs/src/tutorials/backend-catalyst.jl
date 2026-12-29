@@ -260,8 +260,9 @@ rounded = lower(
 parameters(rounded) .=> linear_chain_rates(LogNormal(1.2, 0.6), :E, :I)
 
 md"""
-Gradients of a fit work with ForwardDiff, ReverseDiff, Enzyme in both modes and Mooncake in forward mode.
-Mooncake's reverse mode fails on any Catalyst network, with or without delays, when its parameters are set.
+For a gradient, set the parameters with `setp_oop`, from ModelingToolkitBase.
+It works with ForwardDiff, ReverseDiff, Enzyme in both modes and Mooncake in forward mode.
+Mooncake's reverse mode needs `SciMLStructures.replace` in its place, which takes all the parameters in one vector.
 
 ## Age groups and places
 
