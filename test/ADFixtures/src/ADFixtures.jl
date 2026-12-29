@@ -108,6 +108,7 @@ const COMPOSED_JOINT = "lower(composer) joint-CTMC transition gradient"
 const COMPOSED_OUTCOMES = "lower(composer, CTMC) outcome probability gradient"
 const COMPOSED_CHANCES = "lower(composer, CTMC) with events that may not happen"
 const RACE_OF_CHAINS = "lower(compete) with causes that are chains"
+const TRENDING_MEANS = "lower(dist) with a mean that has a trend by day"
 const COMPOSED_STOPS = "lower(sequential) with a step that may not happen"
 const BRANCHING_BIRTHS = "lower(branching) expected births"
 const COMPOSED_WEIGHTS = "lower(composer) gradient in a branch probability only"
@@ -442,6 +443,18 @@ function _long_run_absorption(θ)
     )
     race = lower(compete(:x => Gamma(2.0, a), :y => Exponential(b)), CTMC)
     return absorption_probability(m, :won) + absorption_probability(race, :x)
+end
+
+# Survival when the mean delay changes with the day, by a trend and by a number
+# that divides the day. Both are a fitted number and a range of whole days,
+# which Base makes from fractions when the number is a simple one, such as 0.05.
+function _trending_means(θ)
+    means = 2.0 .+ θ[1] .* (1:5)
+    others = (1:5) ./ θ[2]
+    return sum(1:5) do day
+        _pt_survival(lower(Gamma(2.0, means[day]), PhaseType), 4.0) +
+            _pt_survival(lower(Exponential(others[day]), PhaseType), 4.0)
+    end
 end
 
 # A race for a chain, by its outcomes, and one whose steps after the first may
@@ -982,6 +995,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (FINAL_SIZE, _final_size, [-0.9, 0.7]),
             (RACE_OF_CHAINS, _race_of_chains, [0.4, 0.9, 0.2, 0.3]),
             (PROJECTION, _projection, [0.1, 0.3]),
+            (TRENDING_MEANS, _trending_means, [0.05, 3.0]),
             (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
             (WINDOWED_DAYS, _windowed_days, [0.3, -0.5, 0.2, -0.7]),
             (WINDOWED_POINTS, _windowed_points, [0.3, -0.5, 0.2, 0.4, 0.1]),
@@ -990,6 +1004,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             out,
             DIT.Scenario{:gradient, :out}(
                 fn, θ; name = nm,
+                # Prepared at zero by default, where `(1:5) ./ θ` fails.
+                prep_args = (; x = θ, contexts = ()),
                 res1 = with_reference ? _reference(fn, θ, ()) : nothing
             )
         )
