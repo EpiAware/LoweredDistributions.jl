@@ -1,115 +1,214 @@
 md"""
 # [Catalyst: the reaction-network view](@id backend-catalyst)
 
-Use this backend to put a delay inside a larger model.
-Here an SIR model gets an infectious period that follows `Gamma(3, 1.5)` in place of the usual exponential.
+Use this backend to write a whole model with delays in it.
+This page is for anyone who writes models as reactions, such as SEIR.
+It assumes you know what such a model is, and the numbers are made up.
+
+[Catalyst](https://docs.sciml.ai/Catalyst/stable/) holds the reactions, and [OrdinaryDiffEqTsit5](https://docs.sciml.ai/OrdinaryDiffEq/stable/) and [JumpProcesses](https://docs.sciml.ai/JumpProcesses/stable/) solve them.
 """
 
-using LoweredDistributions
-using LoweredDistributions: linear_chain_rates, linear_chain_reactions
-using Distributions
-using Catalyst
-using OrdinaryDiffEqTsit5
-using CairoMakie
-using AlgebraOfGraphics
-using DataFramesMeta
+using LoweredDistributions, Distributions
+using Catalyst, OrdinaryDiffEqTsit5
+using CairoMakie, AlgebraOfGraphics, DataFramesMeta
 
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
 md"""
-`linear_chain_reactions` gives one species for each compartment, and the reactions that move people through them to `R`.
-The first compartment is `I` itself.
+## Delays on reactions
+
+A plain reaction happens at a rate, so the time people wait for it is exponential.
+A `delay` label gives that time another distribution, and the rate is then written `waits`.
+The dollar sign passes the distribution in from outside the network.
 """
 
-t = Catalyst.default_t()
-@species S(t) I(t) R(t)
-@parameters β
-
-stages = linear_chain_reactions(Gamma(3.0, 1.5), I, R; prefix = :I)
-stages.reactions
-
-# Anyone in a compartment can infect, and a new infection goes into `I`.
-
-infection = [
-    Reaction(β, [S, stage], [I, stage], [1, 1], [1, 1])
-        for stage in stages.species if !isequal(stage, I)
-]
-push!(infection, Reaction(β, [S, I], [I], [1, 1], [2]))
-
-gamma_sir = complete(
-    ReactionSystem(vcat(infection, stages.reactions), t; name = :gamma_sir)
-);
-
-# For comparison, this is the same model with an exponential infectious period of the same mean.
-
-exponential_sir = complete(
-    ReactionSystem(
-        [
-            Reaction(β, [S, I], [I], [1, 1], [2]),
-            Reaction(1 / mean(Gamma(3.0, 1.5)), [I], [R]),
-        ], t; name = :exponential_sir
-    )
-);
-
-# Both have the same reproduction number, but the epidemic is faster and sharper when infectious periods vary less.
-
-function infectious_share(rs, stages)
-    start = [
-        sp => (isequal(sp, S) ? 0.999 : isequal(sp, first(stages)) ? 0.001 : 0.0)
-            for sp in Catalyst.species(rs)
-    ]
-    sol = solve(ODEProblem(rs, [start; β => 0.5], (0.0, 60.0)), Tsit5())
-    return [sum(sol(t; idxs = stage) for stage in stages) for t in 0.0:0.25:60.0]
+seir = @reaction_network begin
+    b / N, S + I --> E + I
+    waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+    waits, I --> R, [delay = $(Gamma(3.0, 1.6))]
 end
 
-times = collect(0.0:0.25:60.0)
-epidemics = vcat(
+# `lower` turns each delay into stages and gives back an ordinary network.
+
+model = lower(seir)
+reactions(model)
+
+md"""
+People who are latent are now in `E_1` or `E_2`, and `E` is both together.
+A delay starts when someone enters, so the first cases go in `I_1`.
+
+The same model with exponential delays of the same mean shows what the distributions change.
+"""
+
+exponential = lower(
+    @reaction_network begin
+        b / N, S + I --> E + I
+        waits, E --> I, [delay = $(Exponential(3.0))]
+        waits, I --> R, [delay = $(Exponential(4.8))]
+    end
+)
+
+function start(model)
+    first_cases = Dict(:S => 990.0, :I_1 => 10.0)
+    return [
+        x => get(first_cases, Catalyst.getname(x), 0.0) for x in species(model)
+    ]
+end
+function epidemic(model, times)
+    problem = ODEProblem(
+        model, [start(model); :b => 0.5; :N => 1000.0], (0.0, last(times))
+    )
+    return solve(problem, Tsit5())(times; idxs = model.I).u
+end
+
+times = 0:0.5:80
+curves = vcat(
     DataFrame(
-        t = times, share = infectious_share(gamma_sir, stages.species),
-        period = "Gamma"
+        day = times, infectious = epidemic(model, times), delays = "Gamma"
     ),
     DataFrame(
-        t = times, share = infectious_share(exponential_sir, [I]),
-        period = "Exponential"
+        day = times, infectious = epidemic(exponential, times),
+        delays = "Exponential"
     )
 )
 draw(
-    data(epidemics) *
-        mapping(:t, :share, color = :period => "Infectious period") *
-        visual(Lines, linewidth = 2);
-    axis = (xlabel = "Time (days)", ylabel = "Share infectious")
+    data(curves) *
+        mapping(
+        :day => "Day", :infectious => "Infectious people";
+        color = :delays => "Delays"
+    ) * visual(Lines, linewidth = 2)
 )
 
 md"""
-## Try another delay without building the model again
+Each case infects the same number of people in both, but the epidemic is faster and sharper when delays vary less.
 
-The rates are parameters of the model, and `stages.rates` holds them.
-`linear_chain_rates` gives their values for another delay with the same number of stages.
-Setting them takes a few microseconds, so it can be done at every step of a fit.
+## Several ways out
+
+Two delays out of one species race, and whichever ends first decides.
+To send people different ways after one stay, give each way a `share`.
+Here 3 in 10 people go from a ward to intensive care.
 """
 
-start = [
-    S => 0.999, I => 0.001, R => 0.0, (stages.species[2:end] .=> 0.0)...,
+hospital = lower(
+    @reaction_network begin
+        waits, Ward --> ICU, [delay = $(Gamma(2.0, 3.0)), share = 0.3]
+        waits, Ward --> Home, [delay = $(Gamma(2.0, 3.0)), share = 0.7]
+        waits, ICU --> Left, [delay = $(Gamma(3.0, 4.0))]
+    end
+)
+admitted = [x => 0.0 for x in species(hospital)]
+admitted[1] = hospital.Ward_1 => 100.0
+stay = solve(ODEProblem(hospital, admitted, (0.0, 40.0)), Tsit5())
+days = 0:0.25:40
+in_beds(species, bed) =
+    DataFrame(; day = days, people = stay(days; idxs = species).u, bed)
+beds = vcat(
+    in_beds(hospital.Ward, "Ward"), in_beds(hospital.ICU, "Intensive care")
+)
+draw(
+    data(beds) *
+        mapping(:day => "Day", :people => "People"; color = :bed => "Bed") *
+        visual(Lines, linewidth = 2)
+)
+
+md"""
+Intensive care is fullest around day 10, when most people have left the ward, and it empties more slowly.
+
+## One person at a time
+
+The same network runs as random jumps, which matters when few people are infected.
+Each line is an outbreak that starts from 3 cases.
+"""
+
+using JumpProcesses, Random
+
+few = [
+    x => get(Dict(:S => 997, :I_1 => 3), Catalyst.getname(x), 0)
+        for x in species(model)
 ]
-problem = ODEProblem(gamma_sir, [start; β => 0.5], (0.0, 60.0))
-
-function share_with(infectious_period)
-    rates = stages.rates .=> linear_chain_rates(infectious_period, I, R)
-    sol = solve(remake(problem; p = rates), Tsit5())
-    return [
-        sum(sol(t; idxs = stage) for stage in stages.species) for t in times
-    ]
+jumps = JumpProblem(
+    model, [few; :b => 0.4; :N => 1000.0], (0.0, 80.0);
+    save_positions = (false, false)
+)
+rng = Xoshiro(1)
+outbreaks = mapreduce(vcat, 1:20) do outbreak
+    path = solve(jumps, SSAStepper(); rng, saveat = 1.0)
+    DataFrame(; day = path.t, infectious = path[model.I], outbreak)
 end
+draw(
+    data(outbreaks) *
+        mapping(
+        :day => "Day", :infectious => "Infectious people";
+        group = :outbreak => nonnumeric
+    ) * visual(Lines; color = (:steelblue, 0.6))
+)
 
-periods = mapreduce(vcat, (3.0, 4.5, 6.0)) do days
+md"""
+Some outbreaks die out, and the others take off at different times.
+
+## Fitting a delay
+
+The scale of a delay can be a parameter of the network, so a fit changes it like any other.
+`Erlang(k, θ)` is the `Gamma` with a whole number `k` of stages, and its mean is `k` times `θ`.
+"""
+
+@parameters latent infectious
+
+fitted = lower(
+    @reaction_network begin
+        b / N, S + I --> E + I
+        waits, E --> I, [delay = $(Erlang(2, latent))]
+        waits, I --> R, [delay = $(Erlang(3, infectious))]
+    end
+)
+parameters(fitted)
+
+# Setting the parameters does not build the network again, so it is fast enough for every step of a fit.
+
+problem = ODEProblem(
+    fitted, [
+        start(fitted); :b => 0.5; :N => 1000.0; latent => 1.5;
+        infectious => 1.6
+    ], (0.0, 80.0)
+)
+periods = mapreduce(vcat, (3.0, 4.8, 7.0)) do days
+    solution = solve(remake(problem; p = [infectious => days / 3]), Tsit5())
     DataFrame(
-        t = times, share = share_with(Gamma(3.0, days / 3)),
+        day = times, infectious = solution(times; idxs = fitted.I).u,
         days = string(days)
     )
 end
 draw(
     data(periods) *
-        mapping(:t, :share, color = :days => "Mean infectious period (days)") *
-        visual(Lines, linewidth = 2);
-    axis = (xlabel = "Time (days)", ylabel = "Share infectious")
+        mapping(
+        :day => "Day", :infectious => "Infectious people";
+        color = :days => "Days infectious"
+    ) * visual(Lines, linewidth = 2)
 )
+
+md"""
+Longer infectious periods make more cases, as each infects people for longer.
+
+A delay that is not an `Erlang`, such as a `LogNormal`, can't have a parameter inside it.
+Its rates are parameters of the network instead, and `linear_chain_rates` gives their values for another delay with as many stages.
+"""
+
+using LoweredDistributions: linear_chain_rates
+
+rounded = lower(
+    @reaction_network begin
+        waits, E --> I, [delay = $(LogNormal(1.0, 0.6))]
+    end
+)
+parameters(rounded) .=> linear_chain_rates(LogNormal(1.2, 0.6), :E, :I)
+
+md"""
+Gradients of a fit work with ForwardDiff, ReverseDiff, Enzyme in both modes and Mooncake in forward mode.
+Mooncake's reverse mode does not work on the parameters of a Catalyst network.
+
+## Age groups and places
+
+A model with groups is a loop that adds the reactions of each group.
+Give the copies of a delay one `delay_name`, so that they share its parameters.
+When people move between two groups in the middle of a delay, label that reaction `keep_stage = true`, so that they carry on where they were.
+"""
