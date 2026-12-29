@@ -143,6 +143,9 @@ nothing else, so `lower(LogNormal(0, 0.5))` and a moment-matched `Gamma` land on
 the same chain and the family cannot be read back from it.
 A lowering whose event may not happen has no such projection, and is an error.
 
+The one-argument form reads a chain whose event may not happen as the delay given that it does, with the chance that it does.
+When there are several ways to the event and one has a chance of exactly zero, the slope in that chance is finite but not exact.
+
 !!! note "The round trip is not the identity"
     `lower` quantises the phase count to `k = round(1 / c²)` when `c² <= 1`, so
     the recovered variance sits on the `1 / k` grid while the mean stays exact.

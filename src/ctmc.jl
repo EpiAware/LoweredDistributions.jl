@@ -565,7 +565,7 @@ function _split_noevent(m::CTMC)
     # The chance of the event from each phase, by which those who leave without
     # it are taken out of the starts and the rates. This is done when nobody
     # leaves too, as the derivative in the rate at which they do is not zero.
-    ends = only(setdiff(eachindex(m.states), phases, sink))
+    ends = only(i for i in eachindex(m.states) if i ∉ phases && i != sink)
     chance = _solve(-rates, m.Q[phases, ends])
     start = [entry[i] * chance[i] for i in eachindex(entry)]
     ratio(i, j) = primal(chance[i]) > 0 ? chance[j] / chance[i] :
