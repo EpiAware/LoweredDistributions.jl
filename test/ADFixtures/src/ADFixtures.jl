@@ -22,8 +22,8 @@ using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
 using DifferentiationInterface: DifferentiationInterface, Constant
 import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
-using Distributions: Gamma, Exponential, LogNormal, ccdf, cdf, cf, logccdf,
-    logpdf, mean, mgf, quantile, var, Poisson
+using Distributions: Gamma, Exponential, LogNormal, Uniform, ccdf, cdf, cf,
+    logccdf, logcdf, logpdf, mean, mgf, pdf, quantile, var, Poisson
 using ComposedDistributions: NoEvent, branching, sequential, resolve, compete,
     parallel, choose
 using SciMLBase: solve
@@ -32,7 +32,9 @@ using LoweredDistributions
 using LoweredDistributions: with_parameters, parameters  # public, not exported
 using ComposedDistributions: reconstruct
 using EpiAwareADTools: EpiAwareADTools
-using CensoredDistributions: CensoredDistributions  # discretises the kernels
+using CensoredDistributions: CensoredDistributions, # discretises the kernels
+    interval_censored, primary_censored
+using ConvolvedDistributions: convolved
 using ComposableRecurrences: delay_masses
 using LoweredDistributions: initial_distribution, subgenerator
 using LoweredDistributions: ctmc, transition_probability, absorption_probability
@@ -78,6 +80,9 @@ const LONG_RUN_ABSORPTION =
     "absorption_probability with no horizon, rates and start fitted"
 const FINAL_SIZE = "final_size with both rates fitted"
 const PROJECTION = "lowering_to_distribution onto a named family"
+const WINDOWED_DAYS = "stages after a uniform window, daily chances"
+const WINDOWED_POINTS =
+    "stages after a uniform window, window and time fitted"
 const PIECEWISE_BREAK = "PiecewiseCTMC with a fitted break"
 const PIECEWISE_ME_BREAK = "MatrixExponential (piecewise) with a fitted break"
 const PIECEWISE_ABSORPTION = "PiecewiseCTMC absorption_probability gradient"
@@ -449,6 +454,31 @@ function _projection(θ)
         ErlangChain([ChainStage(:a, exp(θ[1]), 3)]), LogNormal
     )
     return logpdf(dispersed, 2.0) + logpdf(stages, 2.0)
+end
+
+# Two stages with every rate and weight fitted.
+function _two_stages(θ)
+    a, b, v = exp(θ[1]), exp(θ[2]), exp(θ[3])
+    return MatrixExponential([1.0, 0.0], [-a a; zero(a) -b], [v, one(v)])
+end
+
+# The chances of days 0 to 12, asked for together and in one unequal group.
+function _windowed_days(θ)
+    day = Uniform(0.0, 1.0)
+    law = interval_censored(primary_censored(_two_stages(θ), day), 1.0)
+    chain = PhaseTypeDist(lower(Gamma(3.0, exp(θ[4])), PhaseType), 1.0)
+    times = cdf(convolved(day, chain), [0.4, 1.0, 1.5, 4.0, 9.0])
+    return sum(log, pdf(law, 0:12)) + sum(log, times)
+end
+
+# One time inside the window and two after it closes, in each kind of score.
+function _windowed_points(θ)
+    from, width = θ[4], exp(θ[5])
+    law = convolved(_two_stages(θ), Uniform(from, from + width))
+    inside, after = from + width / 3, from + 2 * width
+    return logpdf(law, inside) + logcdf(law, inside) + logccdf(law, inside) +
+        logpdf(law, after) + logcdf(law, after) + logccdf(law, after) +
+        logccdf(law, 30.0) + mean(law) + var(law)
 end
 
 function _piecewise_break(θ)
@@ -908,6 +938,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (FINAL_SIZE, _final_size, [-0.9, 0.7]),
             (PROJECTION, _projection, [0.1, 0.3]),
             (PIECEWISE_BREAK, _piecewise_break, [-0.4, 0.1]),
+            (WINDOWED_DAYS, _windowed_days, [0.3, -0.5, 0.2, -0.7]),
+            (WINDOWED_POINTS, _windowed_points, [0.3, -0.5, 0.2, 0.4, 0.1]),
         )
         push!(
             out,

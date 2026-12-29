@@ -13,10 +13,12 @@ module LoweredDistributionsConvolvedDistributionsExt
 
 import LoweredDistributions: lower
 using LoweredDistributions: PhaseType, PhaseTypeDist, _MAX_STAGES,
-    _convolve_phase_types
-import ConvolvedDistributions: occurrence_probability
-using ConvolvedDistributions: Convolved, Difference, Product
-using Distributions: components
+    _convolve_phase_types, _StageLaw, _WindowedStages, _occurrence,
+    _windowed_cdfs
+import ConvolvedDistributions: convolve_pair, convolved_cdf,
+    occurrence_probability
+using ConvolvedDistributions: AnalyticalSolver, Convolved, Difference, Product
+using Distributions: Uniform, components
 
 function _lower_components(c::Convolved; max_phases::Int = _MAX_STAGES)
     return _convolve_phase_types(
@@ -67,5 +69,26 @@ end
 
 "The probability that the event occurs, below one for a defective law."
 occurrence_probability(d::PhaseTypeDist) = d.occurrence
+occurrence_probability(d::_WindowedStages) = _occurrence(d)
+
+# A time spent in stages that starts at some point of a uniform window, as for
+# a delay known by its day, has a closed form.
+convolve_pair(d::_StageLaw, window::Uniform) =
+    _WindowedStages(d, window.a, window.b - window.a)
+convolve_pair(window::Uniform, d::_StageLaw) = convolve_pair(d, window)
+
+# A series of days shares its matrix exponentials.
+function convolved_cdf(
+        ::Convolved, parts::Tuple{_StageLaw, Uniform},
+        xs::AbstractVector{<:Real}, ::AnalyticalSolver
+    )
+    return _windowed_cdfs(convolve_pair(parts...), xs)
+end
+function convolved_cdf(
+        ::Convolved, parts::Tuple{Uniform, _StageLaw},
+        xs::AbstractVector{<:Real}, ::AnalyticalSolver
+    )
+    return _windowed_cdfs(convolve_pair(parts...), xs)
+end
 
 end # module

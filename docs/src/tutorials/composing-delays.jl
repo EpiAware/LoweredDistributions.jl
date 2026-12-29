@@ -6,11 +6,12 @@ The result has one set of compartments for the whole pathway.
 """
 
 using LoweredDistributions
-using LoweredDistributions: ode_problem
+using LoweredDistributions: lowering_to_distribution, ode_problem
 using Distributions
 using ConvolvedDistributions
 using ComposedDistributions
 using ModifiedDistributions
+using CensoredDistributions
 using SciMLBase
 using OrdinaryDiffEqTsit5
 using CairoMakie
@@ -70,6 +71,35 @@ compare(
 )
 
 md"""
+## The chance of each day
+
+Counts by day need the chance that a delay ends on each day.
+`lowering_to_distribution` turns the compartments back into a distribution, and `double_interval_censored`, from [CensoredDistributions.jl](https://github.com/EpiAware/CensoredDistributions.jl), allows for a start at any time in day 0.
+Asking for all the days at once is quickest.
+"""
+
+days = 0:20
+function by_day(delay, label)
+    daily = double_interval_censored(
+        lowering_to_distribution(lower(delay)), Uniform(0, 1); interval = 1
+    )
+    return DataFrame(day = days, chance = pdf(daily, days), delay = label)
+end
+draw(
+    data(
+        vcat(
+            by_day(convolved(incubation, reporting), "original"),
+            by_day(slower, "reporting takes twice as long")
+        )
+    ) *
+        mapping(:day, :chance, color = :delay => presorted) *
+        visual(ScatterLines);
+    axis = (xlabel = "Days since the day of infection", ylabel = "Chance")
+)
+
+md"""
+Slower reporting moves some of the chance from the first week into later days.
+
 ## Delays that cannot be lowered
 
 A `Difference` can be negative and a `Product` is not a sum, so neither can be turned into compartments, and `lower` gives an error.
