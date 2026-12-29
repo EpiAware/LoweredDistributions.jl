@@ -390,8 +390,8 @@ function _phase_name(names, sizes, i, taken)
     throw(BoundsError(sizes, i))
 end
 
-# `name`, or `name_` when a state of `final` already has it. One check, not
-# `_free_name`'s loop, which Enzyme's reverse mode cannot compile here.
+# `name`, or `name_` when it is taken. One check and not a loop, which Enzyme's
+# reverse mode cannot compile inside a chain.
 _unused(name::Symbol, taken) = name in taken ? Symbol(name, :_) : name
 
 # The same for a parallel or selector node, whose `lower` is already a CTMC.
@@ -418,15 +418,15 @@ chance that all do is held in a `:noevent` state.
 """
 function lower(d::Compete, ::Type{CTMC})
     parts, later = _first_and_later(d.delays)
-    race = _raced(parts)
-    joint, names = race.joint, component_names(d)
-    phase(i) = _free_name(Symbol("p", join(joint[i], "_")), names)
-    all(isnothing, later) || return _race_and_later(race, later, names, phase)
-    n = length(joint)
+    return _race_chain(_raced(parts), later, component_names(d))
+end
+# With no steps after the race, its joint phases lead to the causes.
+function _race_chain(race, ::Tuple{Vararg{Nothing}}, names)
+    n = length(race.joint)
     states = (
         ntuple(n) do i
-            i == n && race.waits && return :noevent
-            phase(i)
+            i == n && _all_can_wait(race) && return :noevent
+            _joint_name(race.joint[i], names)
         end...,
         names...,
     )
@@ -435,6 +435,7 @@ function lower(d::Compete, ::Type{CTMC})
         _padded(race.start, length(names))
     )
 end
+_joint_name(phases, names) = _unused(Symbol("p", join(phases, "_")), names)
 
 # The first step of each cause, and the steps after it as one part, `nothing`
 # when it has none.
@@ -461,15 +462,18 @@ function _raced(parts)
     # In its last phase a cause that does not happen waits for good.
     ends(c, i) = i > length(rates[c]) ? zero(eltype(rates[c])) : rates[c][i]
     exits = [ends(c, idx[c]) for idx in joint, c in eachindex(causes)]
-    # When every cause may fail, the last phase is where all wait for good.
-    return (; joint, start, S, exits, waits = all(_may_fail, parts))
+    return (; parts, joint, start, S, exits)
 end
+# When every cause may fail, the last phase is where all wait for good. It is
+# read from the types of the parts, so that the type of the result is known.
+_all_can_wait(race) = all(_may_fail, race.parts)
 
 # A race whose winner can have steps left: the joint phases, and then the phases
 # of the steps after each cause that has any, entered when that cause wins.
 function _and_later(race, later)
     owners, steps = _with_steps(later)
-    k = length(race.start) - race.waits
+    waits = _all_can_wait(race)
+    k = length(race.start) - waits
     owner = reduce(
         vcat, map((c, p) -> fill(c, length(p.start)), owners, steps)
     )
@@ -489,7 +493,7 @@ function _and_later(race, later)
             for i in 1:n, j in 1:n
     ]
     start = _padded(race.start[1:k], length(owner))
-    race.waits || any(_may_fail, steps) ||
+    waits || any(_may_fail, steps) ||
         return _Part(start, S, nothing), owner, k
     # Those for whom the steps after a cause never start leave as it wins.
     never = map(p -> _never(p.start), steps)
@@ -500,7 +504,7 @@ function _and_later(race, later)
         if i > k
             stops[i - k]
         else
-            (race.waits ? race.S[i, k + 1] : zero(T)) +
+            (waits ? race.S[i, k + 1] : zero(T)) +
                 sum(map((c, x) -> race.exits[i, c] * x, owners, never))
         end
             for i in 1:n
@@ -515,7 +519,7 @@ function _steps_from(c, p, rest...)
     return p === nothing ? (owners, steps) : ((c, owners...), (p, steps...))
 end
 
-function _race_and_later(race, later, names, phase)
+function _race_chain(race, later, names)
     part, owner, k = _and_later(race, later)
     ends = _ends(part)
     n, m = length(part.start), length(names)
@@ -531,11 +535,11 @@ function _race_and_later(race, later, names, phase)
         end
             for i in 1:n, c in eachindex(outcomes)
     ]
-    states = map(1:n) do i
-        i <= k && return phase(i)
+    states = ntuple(n) do i
+        i <= k && return _joint_name(race.joint[i], names)
         c = owner[i - k]
-        before = findfirst(==(c), owner) - 1
-        return _free_name(Symbol(names[c], "_", i - k - before), outcomes)
+        stage = count(==(c), @view owner[1:(i - k)])
+        return _unused(Symbol(names[c], "_", stage), outcomes)
     end
     return CTMC(
         (states..., outcomes...), _with_absorbing(part.S, exits),
@@ -597,7 +601,7 @@ function lower(d::Resolve, ::Type{CTMC})
     phases = map(1:k) do r
         c = outcome(r)
         first_phase = c == 1 ? 0 : last_phases[c - 1]
-        return _free_name(Symbol(names[c], "_", r - first_phase), outcomes)
+        return _unused(Symbol(names[c], "_", r - first_phase), outcomes)
     end
     return CTMC(
         (phases..., outcomes...), _with_absorbing(split.S, exits),
@@ -654,14 +658,6 @@ function _event_outcomes(names::Tuple, delays::Tuple, weights::Tuple)
     first(delays) isa NoEvent && return ns, ds, ws
     return (first(names), ns...), (first(delays), ds...),
         (first(weights), ws...)
-end
-
-# A phase name that no outcome has.
-function _free_name(name::Symbol, taken::Tuple)
-    while any(t -> t === name, taken)
-        name = Symbol(name, "_")
-    end
-    return name
 end
 
 # --- Resolve: hyper-phase-type mixture --------------------------------------
