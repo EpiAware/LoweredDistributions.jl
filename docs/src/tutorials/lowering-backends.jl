@@ -54,7 +54,7 @@ A delay more variable than an exponential gets two compartments side by side ins
 | Backend | Entry point | Use it to |
 |:--|:--|:--|
 | [SciMLBase](@ref backend-sciml) | `ode_problem` | solve for the share of people in each compartment over time |
-| [Catalyst](@ref backend-catalyst) | `linear_chain_reactions` | put a delay inside a larger model |
+| [Catalyst](@ref backend-catalyst) | `lower(network)` | write a whole model with delays in it |
 | [JumpProcesses](@ref backend-jump) | `jump_problem` | simulate individuals moving through the compartments |
 | [AlgebraicPetri](@ref backend-petri) | `petri_net` | build a Petri net for the AlgebraicJulia packages |
 

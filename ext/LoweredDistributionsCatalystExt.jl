@@ -2,10 +2,12 @@ module LoweredDistributionsCatalystExt
 
 # Catalyst.jl bridge: the stages of a lowered delay as species and reactions.
 
-import LoweredDistributions: linear_chain_reactions, reaction_system,
-    next_generation_matrices
+import LoweredDistributions: linear_chain_reactions, lower,
+    next_generation_matrices, reaction_system
 using LoweredDistributions: CTMC, PhaseType, PiecewiseCTMC, _Stages, _moves,
-    _single_start, _transient_states, linear_chain_rates, lower
+    _single_start, _transient_states, linear_chain_rates
+using Distributions: Distributions, Distribution, Erlang, Exponential, Gamma,
+    scale, shape
 using Catalyst: Catalyst, Reaction, ReactionSystem, @parameters, @species,
     default_t
 
@@ -118,6 +120,458 @@ function reaction_system(
     )
     built = linear_chain_reactions(dist, from, to; prefix)
     return ReactionSystem(built.reactions, default_t(); name)
+end
+
+# --- Delays written on the reactions of a network ----------------------------
+
+# One delay that people in a species wait for: the moves between its stages and
+# out of them, with rates that are parameters, and the reactions that happen at
+# its end, each with the share of people it takes.
+struct _Clock
+    law::Any
+    n::Int
+    inside::Vector{Tuple{Int, Int, Any}}
+    exits::Vector{Tuple{Int, Any}}
+    ends::Vector{Tuple{Reaction, Any}}
+end
+
+# A species that delays leave. With several of them the first to end decides, so
+# a stage holds one stage of each.
+struct _Waiting
+    species::Any
+    stages::Vector{Any}
+    clocks::Vector{_Clock}
+end
+
+@doc raw"""
+    lower(network::ReactionSystem; name = nameof(network))
+
+Turn the delays written on the reactions of a Catalyst network into stages.
+
+A delay is a label on a reaction whose rate is `waits`:
+
+```julia
+waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+```
+
+The result is an ordinary network, which Catalyst solves as an ODE, an SDE or
+random jumps.
+`waits` has no value, so a network that has not been lowered can't be solved.
+
+A species that a delay leaves becomes one species for each stage, `E_1`, `E_2`
+and so on, and `E` is their sum, as in `solution[network.E]`.
+Whoever enters starts in the first stage, so starting numbers go on `E_1`.
+Stages stand for time spent in a state, so the network is one of a population.
+
+# Labels
+
+  - `delay`: the time from entering the species on the left to the reaction,
+    as a distribution or its lowering.
+    Several delays out of one species race, and the first to end decides.
+    Its rates are parameters such as `E_to_I_rate1`, with the values that
+    [`linear_chain_rates`](@ref) gives.
+    The scale can be a parameter of the network, as in `Erlang(2, θ)`, and is
+    then the parameter in place of the rates.
+    `Gamma` and `Exponential` take one with `check_args = false`.
+  - `share`: the share of people who take this reaction when the delay ends.
+    The reactions with a `share` out of one species have the same delay, and
+    their shares add up to 1.
+    A share can be a parameter, as in `p` and `1 - p`, and `p` must then be
+    between 0 and 1, which is not checked.
+  - `delay_name`: what the names of the rates start with, such as `"latent"`.
+    The same delay can have one name in several places, such as in every age
+    group, and then has one set of rates.
+  - `keep_stage`: for a reaction without a delay between two species with the
+    same delay.
+    With `true` people carry on where they were, as when they move to another
+    place, and with `false` they start again.
+
+# Arguments
+
+  - `network`: a `ReactionSystem` that holds reactions only.
+
+# Keyword Arguments
+
+  - `name`: the name of the new network.
+
+# Examples
+
+```jldoctest
+using LoweredDistributions, Distributions, Catalyst
+
+seir = @reaction_network begin
+    b / N, S + I --> E + I
+    waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+    waits, I --> R, [delay = $(Exponential(5.0))]
+end
+reactions(lower(seir))
+
+# output
+
+4-element Vector{Reaction}:
+ b / N, S + I_1 --> E_1 + I_1
+ E_to_I_rate1, E_1 --> E_2
+ E_to_I_rate2, E_2 --> I_1
+ I_to_R_rate1, I_1 --> R
+```
+
+# See also
+
+  - [`linear_chain_reactions`](@ref LoweredDistributions.linear_chain_reactions):
+    the stages of one delay, to build a network by hand.
+"""
+function lower(rs::ReactionSystem; name::Symbol = nameof(rs))
+    reactions = Catalyst.reactions(rs)
+    delayed = filter(_has_delay, reactions)
+    isempty(delayed) && return rs
+    _check_only_reactions(rs)
+    foreach(_check_delayed, delayed)
+    known = Dict{Symbol, Any}()
+    waiting = map(unique(only(r.substrates) for r in delayed)) do x
+        mine = filter(r -> isequal(only(r.substrates), x), delayed)
+        return _waiting(x, mine, known)
+    end
+    totals = Dict{Any, Any}(w.species => sum(w.stages) for w in waiting)
+    out = Reaction[]
+    for r in reactions
+        _has_delay(r) || _add!(out, r, _total(r.rate, totals), waiting)
+    end
+    foreach(w -> _add_waiting!(out, w, waiting), waiting)
+    return _rebuild(rs, out, waiting, totals, name)
+end
+
+_has_delay(r) = Catalyst.hasmetadata(r, :delay)
+_label(r, key, default = nothing) =
+    Catalyst.hasmetadata(r, key) ? Catalyst.getmetadata(r, key) : default
+_total(x, totals) = Catalyst.Symbolics.substitute(x, totals)
+
+function _check_only_reactions(rs)
+    MT = Catalyst.ModelingToolkitBase
+    parts = (
+        "sub-networks" => Catalyst.get_systems(rs),
+        "equations" => filter(e -> !(e isa Reaction), Catalyst.equations(rs)),
+        "events" => [MT.continuous_events(rs); MT.discrete_events(rs)],
+        "jumps" => MT.jumps(rs), "noise terms" => MT.brownians(rs),
+        "spatial variables" => Catalyst.get_sivs(rs),
+    )
+    for (what, found) in parts
+        isempty(found) || throw(
+            ArgumentError(
+                "a network with delays can only have reactions, and this one " *
+                    "has $what"
+            )
+        )
+    end
+    return nothing
+end
+
+function _check_delayed(r)
+    one_person = length(r.substrates) == 1 && isequal(only(r.substoich), 1)
+    one_person || throw(
+        ArgumentError(
+            "a delay is the time one individual spends in one species, so " *
+                "`$r` needs one species on the left"
+        )
+    )
+    _is_waits(r.rate) || throw(
+        ArgumentError(
+            "the delay sets the rate of `$r`; write `waits` as its rate"
+        )
+    )
+    return nothing
+end
+_is_waits(rate) = Catalyst.Symbolics.issym(Catalyst.Symbolics.unwrap(rate)) &&
+    Catalyst.getname(rate) === :waits
+
+# The delays that leave species `x`. Reactions with a `share` are the ends of
+# one delay, and each of the others has a delay of its own.
+function _waiting(x, reactions, known)
+    shared = filter(r -> _label(r, :share) !== nothing, reactions)
+    alone = filter(r -> _label(r, :share) === nothing, reactions)
+    clocks = _Clock[]
+    isempty(shared) || push!(clocks, _split(x, shared, known))
+    for r in alone
+        push!(clocks, _clock(x, [(r, 1)], _delay_name(x, r), known))
+    end
+    n = prod(c -> c.n, clocks)
+    base = Catalyst.getname(x)
+    return _Waiting(x, [_species(Symbol(base, :_, j)) for j in 1:n], clocks)
+end
+
+function _split(x, reactions, known)
+    laws = map(r -> _label(r, :delay), reactions)
+    all(law -> _same_law(law, first(laws)), laws) || throw(
+        ArgumentError(
+            "the reactions that share the individuals leaving $x need the " *
+                "same delay, as the share is decided when it ends; for a " *
+                "delay that depends on the end, use a species for each end"
+        )
+    )
+    shares = map(r -> _label(r, :share), reactions)
+    _check_shares(x, shares)
+    names = unique(_delay_name(x, r, Catalyst.getname(x)) for r in reactions)
+    length(names) == 1 || throw(
+        ArgumentError(
+            "the reactions that share the individuals leaving $x have one " *
+                "delay, so give them one `delay_name`"
+        )
+    )
+    return _clock(x, collect(zip(reactions, shares)), only(names), known)
+end
+
+# Shares can be parameters, as in `p` and `1 - p`, which add up to 1 whatever
+# value `p` has.
+function _check_shares(x, shares)
+    numbers = map(Catalyst.Symbolics.value, shares)
+    total = Catalyst.Symbolics.value(Catalyst.Symbolics.simplify(sum(shares)))
+    total isa AbstractFloat && (total = round(total; digits = 10))
+    total isa Real && total ≈ 1 &&
+        all(s -> !(s isa Real) || s >= 0, numbers) && return nothing
+    throw(
+        ArgumentError(
+            "the shares of the individuals leaving $x are " *
+                join(shares, ", ", " and ") * ", which add up to $total and " *
+                "not to 1; with parameters, write the last as 1 minus the " *
+                "others"
+        )
+    )
+end
+
+# What the names of a delay's rates start with, `I_to_R` unless given.
+function _delay_name(x, r, default = _between_names(x, r.products))
+    return Symbol(_label(r, :delay_name, default))
+end
+function _between_names(x, products)
+    isempty(products) && return Symbol(Catalyst.getname(x), :_ends)
+    return _between(x, first(products))
+end
+
+function _clock(x, ends, name, known)
+    law = _label(first(first(ends)), :delay)
+    _is_symbolic(law) && return _symbolic_clock(law, ends)
+    from, to = _species(:from), _species(:to)
+    values = linear_chain_rates(law, from, to)
+    # The same delay can be used in several places, such as in every group.
+    used = get!(known, name, law)
+    _same_law(used, law) || throw(
+        ArgumentError(
+            "two different delays have rates named after `$name`; give each " *
+                "its own `delay_name`"
+        )
+    )
+    built = linear_chain_reactions(law, from, to; prefix = name)
+    at(y) = findfirst(isequal(y), built.species)
+    inside, exits = Tuple{Int, Int, Any}[], Tuple{Int, Any}[]
+    for r in built.reactions
+        i, j = at(only(r.substrates)), at(only(r.products))
+        j === nothing ? push!(exits, (i, r.rate)) :
+            push!(inside, (i, j, r.rate))
+    end
+    return _Clock(law, length(built.species), inside, exits, ends)
+end
+
+# A delay whose scale is a parameter of the network, as in `Erlang(2, θ)`. Its
+# stages are known when their number is, and the scale is then the only
+# parameter.
+function _is_symbolic(law)
+    law isa Distribution || return false
+    return any(p -> !(_plain(p) isa Number), Distributions.params(law))
+end
+_plain(x) = Catalyst.Symbolics.value(x)
+_same_law(a, b) = _is_symbolic(a) || _is_symbolic(b) ?
+    typeof(a) == typeof(b) &&
+    all(map(isequal, Distributions.params(a), Distributions.params(b))) : a == b
+
+function _symbolic_clock(law, ends)
+    k = _n_stages(law)
+    k isa Real && isinteger(k) && k >= 1 || throw(
+        ArgumentError(
+            "only the scale of a delay can be a parameter of the network, " *
+                "with a whole number as its shape, as in `Erlang(2, θ)`; " *
+                "got `$law`"
+        )
+    )
+    n, rate = Int(k), 1 / scale(law)
+    return _Clock(
+        law, n, [(i, i + 1, rate) for i in 1:(n - 1)], [(n, rate)], ends
+    )
+end
+_n_stages(::Exponential) = 1
+_n_stages(law::Union{Erlang, Gamma}) = _plain(shape(law))
+_n_stages(law) = nothing
+
+# The moves of the individuals who wait: one delay moves on and the others stay
+# where they are.
+function _add_waiting!(out, w::_Waiting, waiting)
+    stage = CartesianIndices(Tuple(c.n for c in w.clocks))
+    index = LinearIndices(stage)
+    for s in stage, (l, clock) in enumerate(w.clocks)
+        here = w.stages[index[s]]
+        for (i, j, rate) in clock.inside
+            s[l] == i || continue
+            next = ntuple(m -> m == l ? j : s[m], length(w.clocks))
+            push!(out, Reaction(rate, [here], [w.stages[index[next...]]]))
+        end
+        for (i, rate) in clock.exits, (r, share) in clock.ends
+            s[l] == i || continue
+            products, stoich = _entering(r.products, r.prodstoich, waiting)
+            push!(
+                out, Reaction(
+                    rate * share, [here], _side(products), [1], _side(stoich)
+                )
+            )
+        end
+    end
+    return nothing
+end
+
+_find(x, waiting) = findfirst(w -> isequal(w.species, x), waiting)
+_side(x) = isempty(x) ? nothing : identity.(x)
+
+# Whoever enters a species with a delay starts in its first stage.
+function _entering(products, stoich, waiting)
+    entered = map(products) do x
+        k = _find(x, waiting)
+        return k === nothing ? x : first(waiting[k].stages)
+    end
+    return collect(Any, entered), collect(Any, stoich)
+end
+
+# A reaction without a delay. An individual of a species with stages can be in
+# any of them, so there is a copy of the reaction for each. Whoever is there
+# before and after, as `I` in `S + I --> E + I`, keeps their stage.
+function _add!(out, r, rate, waiting)
+    places = [_find(x, waiting) for x in r.substrates]
+    in_stages = findall(!isnothing, places)
+    products, stoich = _entering(r.products, r.prodstoich, waiting)
+    if !isempty(in_stages)
+        r.only_use_rate && throw(
+            ArgumentError(
+                "`$r` takes individuals out of a species with a delay at a " *
+                    "total rate; write it with `-->` and the rate of each " *
+                    "individual"
+            )
+        )
+        all(i -> isequal(r.substoich[i], 1), in_stages) || throw(
+            ArgumentError(
+                "`$r` takes two individuals of a species with a delay, who " *
+                    "can be in different stages, which is not supported"
+            )
+        )
+    end
+    move = _moved(r, waiting)
+    stages = [waiting[places[i]].stages for i in in_stages]
+    for chosen in Iterators.product(map(eachindex, stages)...)
+        left = collect(Any, r.substrates)
+        right, counts = copy(products), copy(stoich)
+        for (i, s, at) in zip(in_stages, chosen, stages)
+            left[i] = at[s]
+            _stay!(right, counts, r, r.substrates[i], at[s])
+            move === nothing || move.from != i ||
+                (right[move.to] = move.stages[s])
+        end
+        _merge!(right, counts)
+        push!(
+            out, Reaction(
+                rate, _side(left), _side(right), _side(r.substoich),
+                _side(counts); r.only_use_rate, metadata = r.metadata
+            )
+        )
+    end
+    return nothing
+end
+
+# Who leaves one species with a delay for another and keeps their stage, as when
+# someone moves house in the middle of an infection, or `nothing`. When the two
+# delays differ whoever arrives starts the new one. When they are the same it
+# could be either, so the reaction has to say.
+function _moved(r, waiting)
+    others(xs, ys) = findall(xs) do x
+        return _find(x, waiting) !== nothing && !any(isequal(x), ys)
+    end
+    leave = others(r.substrates, r.products)
+    enter = others(r.products, r.substrates)
+    keep = _label(r, :keep_stage)
+    if length(leave) == 1 && length(enter) == 1 &&
+            isequal(r.prodstoich[only(enter)], 1)
+        a = waiting[_find(r.substrates[only(leave)], waiting)]
+        b = waiting[_find(r.products[only(enter)], waiting)]
+        same = length(a.clocks) == length(b.clocks) &&
+            all(map((c, d) -> _same_law(c.law, d.law), a.clocks, b.clocks))
+        keep === true && same &&
+            return (; from = only(leave), to = only(enter), b.stages)
+        keep === nothing && same && throw(
+            ArgumentError(
+                "`$r` joins two species with the same delay; label it " *
+                    "`keep_stage = true` if individuals carry on where they " *
+                    "were, as when they move, or `keep_stage = false` if " *
+                    "they start again"
+            )
+        )
+    end
+    keep === true && throw(
+        ArgumentError(
+            "`keep_stage` is for a reaction that takes one individual from " *
+                "one species to another with the same delay, which `$r` is not"
+        )
+    )
+    return nothing
+end
+
+# One individual of species `x` is still there after the reaction, in `stage`.
+function _stay!(right, counts, r, x, stage)
+    j = findfirst(isequal(x), r.products)
+    j === nothing && return nothing
+    if isequal(counts[j], 1)
+        right[j] = stage
+    else
+        counts[j] -= 1
+        push!(right, stage)
+        push!(counts, 1)
+    end
+    return nothing
+end
+
+function _merge!(right, counts)
+    for j in length(right):-1:2
+        i = findfirst(isequal(right[j]), right[1:(j - 1)])
+        i === nothing && continue
+        counts[i] += counts[j]
+        deleteat!(right, j)
+        deleteat!(counts, j)
+    end
+    return nothing
+end
+
+function _rebuild(rs, reactions, waiting, totals, name)
+    MT = Catalyst.ModelingToolkitBase
+    species = mapreduce(vcat, Catalyst.species(rs)) do x
+        k = _find(x, waiting)
+        return k === nothing ? Any[x] : waiting[k].stages
+    end
+    given = filter(p -> Catalyst.getname(p) !== :waits, Catalyst.parameters(rs))
+    rates = unique(
+        p for w in waiting for c in w.clocks for (_, _, r) in
+            [c.inside; [(0, 0, last(e)) for e in c.exits]]
+            for p in Catalyst.Symbolics.get_variables(r) if MT.isparameter(p)
+    )
+    observed = [
+        [e.lhs ~ _total(e.rhs, totals) for e in MT.observed(rs)];
+        [w.species ~ totals[w.species] for w in waiting]
+    ]
+    starts = Dict{Any, Any}(MT.initial_conditions(rs))
+    for w in waiting
+        haskey(starts, w.species) || continue
+        starts[first(w.stages)] = pop!(starts, w.species)
+    end
+    return Catalyst.complete(
+        ReactionSystem(
+            reactions, Catalyst.get_iv(rs), species, unique([given; rates]);
+            name,
+            observed, initial_conditions = starts,
+            combinatoric_ratelaws = Catalyst.get_combinatoric_ratelaws(rs)
+        )
+    )
 end
 
 # `F` is the Jacobian, at the disease-free state, of the flow that new-infection
