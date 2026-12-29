@@ -2,13 +2,9 @@
 
 `petri_net` returns a `LabelledPetriNet` alongside the name-indexed rate and initial-condition `Dict`s that AlgebraicPetri's own `vectorfield` needs (it indexes by species and transition name, not by position). It starts from the same `Gamma(3, 1.5)` lowering as the other backends — see [Lowering a distribution to a dynamical system](/tutorials/lowering-backends#lowering-backends).
 
-This backend's demo runs in its own environment: the package keeps one at `test/algebraic_petri`, and the demo below runs against it.
-
-If you are reading this as a downloaded script rather than building the docs, this section needs a checked-out copy of the repository (it resolves paths relative to the package source).
+AlgebraicPetri needs an older Catalyst than the other pages here, so the code below runs in an environment of its own, `test/algebraic_petri`.
 
 ```julia
-using LoweredDistributions
-using Distributions
 using CairoMakie
 using AlgebraOfGraphics
 using DataFramesMeta
@@ -16,37 +12,14 @@ using DataFramesMeta
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
 
-d = Gamma(3.0, 1.5)
-
-petri_env = joinpath(pkgdir(LoweredDistributions), "test", "algebraic_petri")
-petri_script = joinpath(
-    pkgdir(LoweredDistributions), "docs",
-    "algebraic_petri", "demo.jl"
-)
 ```
 
-```
-"/home/runner/work/LoweredDistributions.jl/LoweredDistributions.jl/docs/algebraic_petri/demo.jl"
-```
-
-The demo script itself, printed from the file that is about to be run, so the page cannot drift from the code:
-
-```julia
-print(read(petri_script, String))
-```
+## Build the net
 
 ```
-# Run by the getting-started tutorial in the isolated `test/algebraic_petri`
-# environment (AlgebraicPetri 0.10 caps Catalyst at 13, so it cannot share an
-# environment with this package's Catalyst 16 extension). Run it by hand with:
-#
-#   julia --project=test/algebraic_petri docs/algebraic_petri/demo.jl
-
 using LoweredDistributions, Distributions, AlgebraicPetri
 using LoweredDistributions: petri_net
 
-# The same delay the rest of the tutorial lowers: Gamma(3, 1.5), an exact
-# three-compartment Erlang chain.
 d = Gamma(3.0, 1.5)
 built = petri_net(d)
 
@@ -63,67 +36,9 @@ du = Dict(k => 0.0 for k in keys(built.u0))
 f!(du, built.u0, built.rates, 0.0)
 println("du at t = 0: ", sort(collect(du), by = first))
 
-# A trajectory through the vectorfield, so the calling tutorial can plot it
-# alongside the other backends'. This environment has no ODE solver (only
-# AlgebraicPetri and Distributions, kept minimal to dodge the Catalyst version
-# clash — see the module header), so a plain fixed-step RK4 over the
-# `vectorfield` closure is enough: the generator is linear, so RK4 at a small
-# step is accurate well past plotting resolution.
-species_names = snames(built.petri_net)
-
-function deriv(u::Vector{Float64})
-    udict = Dict(species_names[i] => u[i] for i in eachindex(species_names))
-    dudict = Dict(n => 0.0 for n in species_names)
-    f!(dudict, udict, built.rates, 0.0)
-    return [dudict[n] for n in species_names]
-end
-
-function rk4_step(u::Vector{Float64}, dt::Float64)
-    k1 = deriv(u)
-    k2 = deriv(u .+ (dt / 2) .* k1)
-    k3 = deriv(u .+ (dt / 2) .* k2)
-    k4 = deriv(u .+ dt .* k3)
-    return u .+ (dt / 6) .* (k1 .+ 2 .* k2 .+ 2 .* k3 .+ k4)
-end
-
-function print_trajectory(; dt::Float64 = 0.01, print_every::Int = 25)
-    tspan = 0.0:dt:15.0                  # print_every * dt = 0.25 time units
-    u = [built.u0[n] for n in species_names]
-    for (i, t) in enumerate(tspan)
-        if (i - 1) % print_every == 0
-            for (n, v) in zip(species_names, u)
-                println("TRAJ,", t, ",", n, ",", v)
-            end
-        end
-        t == last(tspan) && break
-        u = rk4_step(u, dt)
-    end
-    return nothing
-end
-
-print_trajectory()
-
 ```
 
-And its real output, from a subprocess against that isolated environment. A non-zero exit fails the docs build with the subprocess's own error, so a broken demo cannot silently print nothing.
-
-```julia
-function run_captured(cmd)
-    out, err = IOBuffer(), IOBuffer()
-    proc = run(pipeline(ignorestatus(cmd); stdout = out, stderr = err))
-    success(proc) ||
-        error("subprocess failed with:\n", String(take!(err)))
-    return String(take!(out))
-end
-
-setup = `$(Base.julia_cmd()) --project=$petri_env -e "using Pkg; Pkg.instantiate()"`
-demo = `$(Base.julia_cmd()) --project=$petri_env $petri_script`
-
-demo_output = run_captured(demo)
-demo_lines = split(demo_output, '\n')
-traj_lines = filter(l -> startswith(l, "TRAJ,"), demo_lines)
-print(join(filter(l -> !startswith(l, "TRAJ,"), demo_lines), '\n'))
-```
+It prints:
 
 ```
 places:      [:state1, :state2, :state3, :state4]
@@ -138,29 +53,11 @@ The transitions are the chain's interior hops plus its exit, the rates are all t
 
 ## People in each place over time
 
-The demo script also integrates `vectorfield(built.petri_net)` forward (a plain fixed-step RK4, since the isolated environment carries no ODE solver of its own — see the demo source above) and prints the result as `TRAJ` rows, parsed back here into a `DataFrame` for plotting.
+The solution of `vectorfield(built.petri_net)` from time zero is the share of people in each place. The table `path` holds it, with a row for each time and place.
 
 ```julia
-traj_df = reduce(
-    vcat,
-    let parts = split(line, ',')
-        DataFrame(
-            t = parse(Float64, parts[2]), place = parts[3],
-            value = parse(Float64, parts[4])
-        )
-    end
-        for line in traj_lines
-)
-
-places_by_order = sort(
-    unique(traj_df.place);
-    by = s -> parse(Int, replace(s, "state" => ""))
-)
-absorbed = places_by_order[end]
-traj_df.label = [p == absorbed ? "absorbed" : p for p in traj_df.place]
-
 draw(
-    data(traj_df) *
+    data(path) *
         mapping(:t, :value, color = :label) *
         visual(Lines, linewidth = 2);
     axis = (xlabel = "Time", ylabel = "Occupancy probability")

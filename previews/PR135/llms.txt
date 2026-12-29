@@ -58,7 +58,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [AlgebraicPetri: Petri nets](tutorials/backend-petri.md): `petri_net` returns a `LabelledPetriNet` alongside the name-indexed rate and initial-condition `Dict`s that AlgebraicPetri's own `vectorfield` needs (it indexes by species and transition name, not by position).
 - [Composing delays](tutorials/composing-delays.md): `lower` takes a sum of delays, or a chain of named steps, as readily as a single delay.
 - [An outbreak model from a tree of delays](tutorials/outbreak-model.md): The stages of a compartmental model can come from the delays of a case.
-- [Fitting under AD (Turing)](tutorials/fitting-ad-stable.md): A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters.
+- [Fitting a lowering with gradients](tutorials/fitting-ad-stable.md): A gradient-based sampler such as Turing's needs a likelihood that changes smoothly with the parameters.
 
 ## Reference
 

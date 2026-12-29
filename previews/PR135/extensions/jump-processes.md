@@ -6,6 +6,4 @@
 
 The extension adds the JumpProcesses method of `jump_problem`. It turns a lowering into a problem for stochastic simulation.
 
-## Public API
-
-The extension's docstrings render here.
+See [`jump_problem`](/lib/public#LoweredDistributions.jump_problem).

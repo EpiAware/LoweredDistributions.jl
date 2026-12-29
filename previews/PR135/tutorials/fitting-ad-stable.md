@@ -51,7 +51,7 @@ draw(
 )
 ```
 
-![](koiweyt.png){width=600px height=450px}
+![](eoccbsn.png){width=600px height=450px}
 
 ## Change the rates inside the model
 
@@ -76,7 +76,7 @@ draw(
 )
 ```
 
-![](kasvroc.png){width=600px height=450px}
+![](topkftl.png){width=600px height=450px}
 
 A sampler carries its parameters as one vector. With ComposedDistributions loaded, `ComposedDistributions.reconstruct(chain, x)` rebuilds the compartments from that vector.
 

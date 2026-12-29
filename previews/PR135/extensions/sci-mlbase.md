@@ -6,6 +6,4 @@
 
 The extension adds the SciMLBase method of `ode_problem`. It turns a lowering into an `ODEProblem`.
 
-## Public API
-
-The extension's docstrings render here.
+See [`ode_problem`](/lib/public#LoweredDistributions.ode_problem).

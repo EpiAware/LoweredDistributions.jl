@@ -6,6 +6,4 @@
 
 The extension adds the reverse-mode derivative of a solve of an `ode_problem`. ReverseDiff, Mooncake and Enzyme can then differentiate the solve without SciMLSensitivity.
 
-## Public API
-
-The extension's docstrings render here.
+See [`ode_problem`](/lib/public#LoweredDistributions.ode_problem).
