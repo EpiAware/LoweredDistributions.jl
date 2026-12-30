@@ -1,17 +1,18 @@
-@testitem "phase_type fits an ErlangChain for c² ≤ 1" begin
+@testitem "lower fits an ErlangChain for c² ≤ 1" begin
     using LoweredDistributions, Distributions
+    using LoweredDistributions: compartment_stages
 
     d = Gamma(2.5, 1.0)                   # scv = 1/2.5 = 0.4 ≤ 1
-    p = phase_type(d)
+    p = lower(d)
     @test p isa ErlangChain
     @test p.stages == compartment_stages(d; moment_match = true)
 end
 
-@testitem "phase_type fits a two-phase PhaseType for c² > 1" begin
+@testitem "lower fits a two-phase PhaseType for c² > 1" begin
     using LoweredDistributions, Distributions
 
     d = Gamma(0.5, 1.0)                   # scv = 1/0.5 = 2 > 1
-    p = phase_type(d)
+    p = lower(d)
     @test p isa PhaseType
     @test length(p.α) == 2
 
@@ -30,5 +31,22 @@ end
 @testitem "the hyperexponential fit rejects c² ≤ 1" begin
     using LoweredDistributions
 
-    @test_throws ArgumentError LoweredDistributions._hyperexponential_fit(1.0, 0.5)
+    @test_throws ArgumentError LoweredDistributions._hyperexponential_fit(
+        1.0, 0.5
+    )
+end
+
+@testitem "a phase type that never finishes is refused" begin
+    using LoweredDistributions
+
+    @test_throws "never reach the end" PhaseType(
+        [1.0, 0.0], [-1.0 1.0; 1.0 -1.0]
+    )
+    # One phase that finishes does not help the two that never get to it.
+    @test_throws "phase 2" PhaseType(
+        [1.0, 0.0, 0.0], [-2.0 1.0 0.0; 0.0 -1.0 1.0; 0.0 1.0 -1.0]
+    )
+    # A way out through other phases is enough, however slow.
+    slow = PhaseType([1.0, 0.0], [-1.0 1.0; 1.0 -(1.0 + 1.0e-6)])
+    @test size(slow.S) == (2, 2)
 end

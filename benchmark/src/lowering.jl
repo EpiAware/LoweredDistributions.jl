@@ -11,17 +11,21 @@
 using Catalyst
 using JumpProcesses
 using SciMLBase
+using EpiAwareADTools: EpiAwareADTools
 
 # --- lower: the adaptive dispatch, both branches of the c² split ---
 
 let
     exp_d = Exponential(2.0)
     erlang_g = Gamma(3.0, 1.5)      # c² = 1/3 ≤ 1 -> ErlangChain
-    h2_g = Gamma(0.5, 1.0)          # c² = 2 > 1   -> PhaseType (hyperexponential)
+    # c² = 2 > 1 -> PhaseType (hyperexponential).
+    h2_g = Gamma(0.5, 1.0)
     SUITE["Lowering"] = BenchmarkGroup()
     SUITE["Lowering"]["lower(Exponential)"] = @benchmarkable lower($exp_d)
-    SUITE["Lowering"]["lower(Gamma, Erlang branch)"] = @benchmarkable lower($erlang_g)
-    SUITE["Lowering"]["lower(Gamma, PhaseType branch)"] = @benchmarkable lower($h2_g)
+    SUITE["Lowering"]["lower(Gamma, Erlang branch)"] =
+        @benchmarkable lower($erlang_g)
+    SUITE["Lowering"]["lower(Gamma, PhaseType branch)"] =
+        @benchmarkable lower($h2_g)
 end
 
 # --- lower(dist, PhaseType): the type-stable canonical form, both branches ---
@@ -48,16 +52,14 @@ let
     pt = lower(Gamma(0.5, 1.0), PhaseType)
     S = pt.S
     SUITE["Evaluation"] = BenchmarkGroup()
-    SUITE["Evaluation"]["ctmc builder + transition_probability"] = @benchmarkable transition_probability(
-        m, 5.0
-    ) setup = (
+    SUITE["Evaluation"]["ctmc builder + transition_probability"] =
+        @benchmarkable transition_probability(m, 5.0) setup = (
         m = ctmc(
             :well => (:ill => 0.2), :ill => (:well => 0.3, :dead => 0.1)
         )
     )
-    SUITE["Evaluation"]["phase-type matrix_exp"] = @benchmarkable LoweredDistributions._matrix_exp(
-        $S
-    )
+    SUITE["Evaluation"]["phase-type matrix_exp"] =
+        @benchmarkable EpiAwareADTools.matrix_exp($S)
 end
 
 # --- Bridges: turn a lowering into a framework-native problem
@@ -69,12 +71,10 @@ let
     t = Catalyst.default_t()
     Catalyst.@species onset(t) outcome(t)
     SUITE["Bridges"] = BenchmarkGroup()
-    SUITE["Bridges"]["reaction_system (Catalyst)"] = @benchmarkable reaction_system(
-        $g, $onset, $outcome
-    )
-    SUITE["Bridges"]["jump_problem (JumpProcesses)"] = @benchmarkable jump_problem(
-        $g, $tspan
-    )
+    SUITE["Bridges"]["reaction_system (Catalyst)"] =
+        @benchmarkable reaction_system($g, $onset, $outcome)
+    SUITE["Bridges"]["jump_problem (JumpProcesses)"] =
+        @benchmarkable jump_problem($g, $tspan)
     SUITE["Bridges"]["ode_problem (SciMLBase)"] = @benchmarkable ode_problem(
         lower($g), $tspan
     )

@@ -16,7 +16,8 @@
     p = lower(c)
     @test p isa PhaseType
     @test length(p.α) == 3
-    @test ptmean(p) ≈ mean(Gamma(2.0, 1.5)) + mean(Exponential(3.0)) rtol = 1.0e-6
+    @test ptmean(p) ≈ mean(Gamma(2.0, 1.5)) + mean(Exponential(3.0)) rtol =
+        1.0e-6
 
     # Three components fold in series too.
     c3 = convolved(Exponential(1.0), Exponential(2.0), Gamma(3.0, 1.0))
@@ -43,6 +44,7 @@ end
 
 @testitem "lowered Convolved is backend-ready and differentiable" begin
     using LoweredDistributions, Distributions, ConvolvedDistributions
+    using LoweredDistributions: ode_problem
     using SciMLBase, ForwardDiff, LinearAlgebra
 
     # The lowered phase-type feeds the backend extensions like any other

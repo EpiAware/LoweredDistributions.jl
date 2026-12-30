@@ -1,59 +1,75 @@
 # [Extending LoweredDistributions](@id extending)
 
-There are two different ways to extend the package: giving a distribution
-family its own exact lowering, and adding a new backend. The lowering type
-hierarchy itself — [`AbstractLowering`](@ref), [`AbstractChainTrick`](@ref),
-and the four concrete representations ([`ErlangChain`](@ref), [`Coxian`](@ref),
-[`PhaseType`](@ref), [`CTMC`](@ref)) — is locked; every lowering is one of
-these four, so neither extension point adds a new representation type.
+Most extensions belong in your own package, not in this one.
+`lower` dispatches on ordinary Julia types.
+Every backend entry point is a stub function that you can add a method to from anywhere.
+You do not need to be inside this repository to extend it.
+This page covers how, and when we would host the extension here instead.
+
+The lowering type hierarchy is fixed.
+It is [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering), [`AbstractChainTrick`](@ref LoweredDistributions.AbstractChainTrick) and four concrete representations.
+The four are [`ErlangChain`](@ref), [`Coxian`](@ref), [`PhaseType`](@ref) and the continuous-time Markov chain [`CTMC`](@ref).
+Neither extension point below adds a new one.
 
 ## Giving a distribution an exact lowering
 
-[`lower`](@ref) dispatches on the `Distribution`'s type, with a
-moment-matched [`phase_type`](@ref) fit as the fallback
-(`lower(d::Distribution) = phase_type(d)` in `src/lower.jl`). A distribution
-with a known exact chain representation gets its own method, following
-`lower(d::Gamma)` and `lower(d::Exponential)`:
+[`lower`](@ref) dispatches on the type of the distribution.
+The fallback is a moment-matched fit (`lower(d::Distribution)` in `src/lower.jl`).
+A distribution with a known exact chain representation gets its own method, as `lower(d::Gamma)` and `lower(d::Exponential)` do:
 
 ```julia
 LoweredDistributions.lower(d::MyDistribution) = ErlangChain(d; kwargs...)
 ```
 
-This is ordinary Julia dispatch on your own type, so it needs no extension
-mechanism — add the method wherever `MyDistribution` is defined.
+This is ordinary Julia dispatch on your own type, so it needs no extension mechanism.
+Add the method wherever `MyDistribution` is defined.
 
-## Adding a new backend
+## Adding a backend from your own package
 
-The four built-in backends (Catalyst, SciMLBase, AlgebraicPetri,
-JumpProcesses) each follow the same shape:
+This is the path we expect most people to take, and the one we prefer.
 
-1. A stub function with no method, declared and exported in the core
-   package — e.g. `function ode_problem end` in `src/ode.jl` — so it is part
-   of the public API even before the backend package is loaded.
-2. A package extension `ext/LoweredDistributions<Backend>Ext.jl`, gated on
-   the backend as a weak dependency, adding the concrete method dispatching
-   on [`AbstractLowering`](@ref) (or a narrower type, if the backend only
-   applies to one branch of the hierarchy).
-3. The extension builds on the internal numeric core every backend shares:
-   `_generator(m)` (`src/generator.jl`) returns the full state-space
-   generator `Q` and a default initial condition for ANY
-   [`AbstractLowering`](@ref) uniformly, whether it came from a phase-type
-   fit or a bare [`CTMC`](@ref).
+Each backend entry point is a stub function declared here, with no method attached and marked `public`.
+The stubs are [`ode_problem`](@ref LoweredDistributions.ode_problem), [`petri_net`](@ref LoweredDistributions.petri_net), [`jump_problem`](@ref LoweredDistributions.jump_problem), [`reaction_system`](@ref LoweredDistributions.reaction_system) and [`linear_chain_reactions`](@ref LoweredDistributions.linear_chain_reactions).
+They are public before any backend package is loaded, so that a downstream package can supply the method.
 
-`ext/LoweredDistributionsSciMLBaseExt.jl` is the shortest of the four and the
-best template to start from — it wraps `_generator`'s `Q`/`u0` as an
-`ODEProblem` in about a dozen lines.
+From your own package:
 
-To add a fifth backend:
+1. Take `LoweredDistributions` as a dependency, and your target backend as a `[weakdeps]` entry in *your* `Project.toml`.
+2. Register an extension in your `[extensions]` table, gated on both.
+3. In that extension, add a method to the relevant stub dispatching on [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering), or on a narrower type if the backend only applies to one branch of the hierarchy.
 
-1. Add the target package as a `[weakdeps]` entry and register the
-   extension in `[extensions]` in `Project.toml`.
-2. Declare and export a stub function with a docstring in `src/`.
-3. Write `ext/LoweredDistributions<Backend>Ext.jl` following the pattern
-   above, building on `_generator` (or on [`PhaseType`](@ref)/[`CTMC`](@ref)
-   directly, if the backend needs the phase-type view rather than the full
-   generator).
-4. Add a tutorial under `docs/src/tutorials/`, mirroring the
-   existing four backend tutorials, and register it in `docs/pages.jl`.
-5. Check the new backend's output against the source distribution on the
-   same delay every other backend tutorial uses.
+Your method receives the canonical view that every backend shares.
+Build on the public surface.
+[`PhaseType`](@ref) gives you `(α, S)`.
+[`CTMC`](@ref) gives you the state set and the transition rates.
+[`lower`](@ref)`(dist, PhaseType)` gives you the canonical form in one type-stable step.
+
+!!! note "The shared generator is currently internal"
+    The four in-tree backends build on `_generator(m)` (`src/generator.jl`).
+    It returns the full state-space generator `Q` and a default initial condition for any [`AbstractLowering`](@ref LoweredDistributions.AbstractLowering).
+    It is not exported and not marked `public`, so an out-of-tree extension should not depend on it.
+    If your backend needs the full generator and not the phase-type view, please open an issue.
+    We would then promote it to the public API.
+
+If your extension is useful to you alone, or is specific to your modelling stack, keeping it in your package is the right end state.
+It stays on your release cycle and we do not gate your changes.
+
+## When we would host it instead
+
+We would take a backend in-tree when it has general utility.
+That means a widely used simulation or inference package that most users would expect to work out of the box.
+A bridge to a specific project's stack does not qualify.
+
+Open an issue first.
+The question is whether the backend is general enough to justify us carrying it, not whether the code is good.
+
+If we agree to host it, `ext/LoweredDistributionsSciMLBaseExt.jl` is the best template.
+It is the shortest of the four.
+It wraps the `Q` and `u0` of `_generator` as an `ODEProblem` in about a dozen lines.
+The in-tree checklist is then:
+
+1. Add the target package as a `[weakdeps]` entry and register the extension in `[extensions]` in this package's `Project.toml`.
+2. Declare a stub function with a docstring in `src/` and mark it `public` in `src/public.jl`.
+3. Write `ext/LoweredDistributions<Backend>Ext.jl`, building on `_generator`, or on [`PhaseType`](@ref)/[`CTMC`](@ref) directly if the backend needs the phase-type view rather than the full generator.
+4. Add a tutorial under `docs/src/tutorials/`, mirroring the existing four backend tutorials, and register it in `docs/pages.jl`.
+5. Check the new backend's output against the source distribution on the same delay every other backend tutorial uses.

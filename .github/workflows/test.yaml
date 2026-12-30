@@ -3,15 +3,14 @@ name: Test
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 concurrency:
-  # A pull request keeps one group, so a new push cancels its superseded
-  # run. Every other run (each merge to `main`) gets its own group and
-  # completes.
+  # A new push cancels the older run on the same pull request. Every other run
+  # (each merge to `main`, a tag, a release) gets its own group and completes.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
@@ -19,7 +18,7 @@ jobs:
   test:
     uses: EpiAware/.github/.github/workflows/tests.yml@bc6b889f15e952ddd6b2effdb1f5608f0b9465c6
     # Package-owned override, preserved across scaffold_update (kit #73). The
-    # package's Julia floor is 1.11, so `lts` (1.10) is dropped from the
+    # package's Julia floor is 1.12, so `lts` (1.10) and 1.11 are dropped from the
     # reusable's default matrix rather than run against a version this package
     # no longer claims to support.
     with:
@@ -33,11 +32,13 @@ jobs:
       upload_coverage: true
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
-  downgrade-compat:
-    uses: EpiAware/.github/.github/workflows/downgrade.yml@b29a7aeab5f1b5f82202e21a9e26715b304ffffb
-    # The oldest Julia the package supports, so the downgrade run resolves
-    # against the floor it actually claims.
+  # The oldest Julia that `[compat] julia` allows, read from Project.toml, on
+  # Linux only.
+  minimum:
+    uses: EpiAware/.github/.github/workflows/tests.yml@bc6b889f15e952ddd6b2effdb1f5608f0b9465c6
     with:
-      julia_version: '1.11'
-    secrets: inherit  # pragma: allowlist secret
+      julia_versions: '["min"]'
+      os: '["ubuntu-latest"]'
+      os_pull_request: ''
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

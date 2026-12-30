@@ -1,23 +1,25 @@
 # Structure-preserving parameter edits for lowered objects.
 #
-# `update` rebuilds a lowering with new CONTINUOUS parameters while keeping its
-# STRUCTURE — phase count, transition topology, state set — fixed. It is pure
-# (no `update!`: the structure lives in the type, so a functional rebuild is
-# the right model and the AD-friendly one), type-stable, and allocation-light,
-# so it is the operation a gradient-based fitting loop runs inside the
-# differentiated region: `lower` once to choose the structure, then `update`
-# the continuous parameters under the sampler. `parameters` is the read-back
-# pair, with `update(l, parameters(l)) == l`.
+# `with_parameters` rebuilds a lowering with new CONTINUOUS parameters while
+# keeping its STRUCTURE — phase count, transition topology, state set — fixed.
+# It is pure (no `with_parameters!`: the structure lives in the type, so a
+# functional rebuild is the right model and the AD-friendly one), type-stable,
+# and allocation-light, so it is the operation a gradient-based fitting loop
+# runs inside the differentiated region: `lower` once to choose the structure,
+# then `with_parameters` the continuous parameters under the sampler.
+# `parameters` is the read-back pair, with
+# `with_parameters(l, parameters(l)) == l`.
 #
-# Two input shapes:
-#   - a `NamedTuple` (ergonomic, per-type keys);
-#   - a flat `AbstractVector` (the fitting primitive, whose `eltype` carries the
-#     AD dual). Each lowered type documents ONE canonical flat ordering, which
-#     the DistributionsInference reconstruct/parameter_rows bridge reuses.
+# `with_parameters` takes a `NamedTuple` with per-type keys.
+# `_flat` and `_unflatten` are the flat form of the same parameters, whose
+# `eltype` carries the AD dual; the ComposedDistributions extension exposes them
+# as `flat_dimension` and `reconstruct`. Each lowered type has ONE canonical
+# flat ordering: the rates for `ErlangChain`, `Coxian` and `CTMC`, `[α; vec(S)]`
+# for `PhaseType`, and `[rates; multipliers]` for `PiecewiseCTMC`.
 
 @doc """
 The continuous parameters of a lowered object as a `NamedTuple`, its structure
-held fixed. Paired with [`update`](@ref): `update(l, parameters(l)) == l`.
+held fixed. Paired with [`with_parameters`](@ref): `with_parameters(l, parameters(l)) == l`.
 
 The keys are per lowered type:
 
@@ -26,6 +28,8 @@ The keys are per lowered type:
     existing (structurally present) off-diagonal rates only, in row-major order.
   - [`PhaseType`](@ref): `(; α, S)` — the raw initial distribution and
     sub-generator entries.
+  - [`PhaseTypeDist`](@ref): the keys of its `PhaseType`; the occurrence
+    probability is held fixed.
 
 # Arguments
 
@@ -38,7 +42,7 @@ using LoweredDistributions, Distributions
 
 e = lower(Gamma(3.0, 1.0))      # a 3-stage ErlangChain, structure fixed
 p = LoweredDistributions.parameters(e)  # (; rates = [...]) — the per-stage rates
-LoweredDistributions.update(e, p) == e  # the round-trip this pairs with
+LoweredDistributions.with_parameters(e, p) == e  # the round-trip this pairs with
 
 # output
 
@@ -47,7 +51,7 @@ true
 
 # See also
 
-  - [`update`](@ref): the structure-preserving rebuild this inverts.
+  - [`with_parameters`](@ref): the structure-preserving rebuild this inverts.
 """
 function parameters end
 
@@ -56,27 +60,23 @@ Rebuild a lowered object with new continuous `params`, preserving its structure
 (phase count, transition topology, state set). Pure — it returns a new object
 of the same concrete type and never mutates `l`.
 
-`params` is either a `NamedTuple` matching [`parameters`](@ref)'s keys for `l`'s
-type, or a flat `AbstractVector` in that type's canonical order:
-
-  - [`ErlangChain`](@ref) / [`Coxian`](@ref): the rates, in stage / phase order.
-  - [`CTMC`](@ref): the existing off-diagonal transition rates, row-major
-    (state `i` outer, `j` inner, skipping absent transitions). Editing an
-    existing transition is a parameter change; introducing a new one is a
-    structural change and needs a fresh `lower`, not `update`.
-  - [`PhaseType`](@ref): `[α; vec(S)]` — the initial distribution followed by
-    the column-major sub-generator entries.
-
-The `eltype` of a flat vector flows into the rebuilt object, so a differentiated
-parameter carries straight through; this is the AD-stable form for fitting. The
-rebuild goes through the object's own constructor, so its validity checks (a
+`params` is a `NamedTuple` matching [`parameters`](@ref)'s keys for `l`'s type.
+Editing an existing `CTMC` transition is a parameter change; introducing a new
+one is a structural change and needs a fresh `lower`.
+The rebuild goes through the object's own constructor, so its validity checks (a
 `PhaseType`'s `α` summing to one and `S` being a sub-generator, a `CTMC`'s rows
-summing to zero) still apply — `update` enforces nothing beyond them.
+summing to zero) still apply — `with_parameters` enforces nothing beyond them.
+The `eltype` of the values flows into the rebuilt object, so a differentiated
+parameter carries straight through.
+
+With ComposedDistributions loaded, `ComposedDistributions.reconstruct(l, x)`
+rebuilds a lowered object from a flat vector `x`, which is the form a fitting
+loop uses.
 
 # Arguments
 
   - `l`: the lowered object whose structure to preserve.
-  - `params`: a `NamedTuple` or flat `AbstractVector` of new continuous values.
+  - `params`: a `NamedTuple` of new continuous values.
 
 # Examples
 
@@ -84,7 +84,7 @@ summing to zero) still apply — `update` enforces nothing beyond them.
 using LoweredDistributions, Distributions
 
 e = lower(Gamma(3.0, 1.0))              # a 3-stage ErlangChain, structure fixed
-e2 = LoweredDistributions.update(e, [0.5])  # same structure, new per-stage rate
+e2 = LoweredDistributions.with_parameters(e, (; rates = [0.5]))  # new per-stage rate
 LoweredDistributions.parameters(e2)     # (; rates = [0.5])
 
 # output
@@ -94,16 +94,16 @@ LoweredDistributions.parameters(e2)     # (; rates = [0.5])
 
 # See also
 
-  - [`parameters`](@ref): the read-back pair, `update(l, parameters(l)) == l`.
-  - [`lower`](@ref): chooses the structure `update` then holds fixed.
+  - [`parameters`](@ref): the read-back pair, `with_parameters(l, parameters(l)) == l`.
+  - [`lower`](@ref): chooses the structure `with_parameters` then holds fixed.
 """
-function update end
+function with_parameters end
 
 # --- ErlangChain: one rate per ChainStage, in stage order --------------------
 
 parameters(e::ErlangChain) = (; rates = [s.rate for s in e.stages])
 
-function update(e::ErlangChain, rates::AbstractVector)
+function _unflatten(e::ErlangChain, rates::AbstractVector)
     n = length(e.stages)
     length(rates) == n || throw(
         ArgumentError(
@@ -118,13 +118,15 @@ function update(e::ErlangChain, rates::AbstractVector)
     return ErlangChain(stages)
 end
 
-update(e::ErlangChain, nt::NamedTuple) = update(e, nt.rates)
+_flat(e::ErlangChain) = parameters(e).rates
+
+with_parameters(e::ErlangChain, nt::NamedTuple) = _unflatten(e, nt.rates)
 
 # --- Coxian: one rate per phase; probs are structural (continue/absorb) ------
 
 parameters(c::Coxian) = (; rates = c.rates)
 
-function update(c::Coxian, rates::AbstractVector)
+function _unflatten(c::Coxian, rates::AbstractVector)
     length(rates) == length(c.rates) || throw(
         ArgumentError(
             "a Coxian with $(length(c.rates)) phase(s) needs " *
@@ -134,15 +136,19 @@ function update(c::Coxian, rates::AbstractVector)
     return Coxian(rates, c.probs)
 end
 
-update(c::Coxian, nt::NamedTuple) = update(c, nt.rates)
+_flat(c::Coxian) = c.rates
+
+with_parameters(c::Coxian, nt::NamedTuple) = _unflatten(c, nt.rates)
 
 # --- PhaseType: raw (α, S) entries -------------------------------------------
 
 parameters(p::PhaseType) = (; α = p.α, S = p.S)
 
-update(p::PhaseType, nt::NamedTuple) = PhaseType(nt.α, nt.S)
+_flat(p::PhaseType) = vcat(p.α, vec(p.S))
 
-function update(p::PhaseType, x::AbstractVector)
+with_parameters(p::PhaseType, nt::NamedTuple) = PhaseType(nt.α, nt.S)
+
+function _unflatten(p::PhaseType, x::AbstractVector)
     k = length(p.α)
     length(x) == k + k * k || throw(
         ArgumentError(
@@ -155,17 +161,32 @@ function update(p::PhaseType, x::AbstractVector)
     return PhaseType(α, S)
 end
 
+# --- PhaseTypeDist: its phase type, with the occurrence held fixed -----------
+
+parameters(d::PhaseTypeDist) = parameters(d.pt)
+
+function with_parameters(d::PhaseTypeDist, nt::NamedTuple)
+    return PhaseTypeDist(with_parameters(d.pt, nt), d.occurrence)
+end
+
+_flat(d::PhaseTypeDist) = _flat(d.pt)
+
+function _unflatten(d::PhaseTypeDist, x::AbstractVector)
+    return PhaseTypeDist(_unflatten(d.pt, x), d.occurrence)
+end
+
 # --- CTMC: existing off-diagonal transition rates, row-major -----------------
 
-# The structurally present off-diagonal positions, row-major (state i outer,
-# j inner). "Present" means a non-zero rate in the lowered object's generator;
-# a zero off-diagonal is an absent transition and stays absent under `update`.
+# The positions of the transitions, row by row. They are kept apart from the
+# rates, so that a transition whose rate is set to zero can be set again.
 function _ctmc_transitions(m::CTMC)
-    n = length(m.states)
+    return m.transitions === nothing ? _nonzero_rates(m.Q) : m.transitions
+end
+function _nonzero_rates(Q::AbstractMatrix)
+    n = size(Q, 1)
     ix = Tuple{Int, Int}[]
     for i in 1:n, j in 1:n
-
-        i != j && !iszero(m.Q[i, j]) && push!(ix, (i, j))
+        i != j && !iszero(Q[i, j]) && push!(ix, (i, j))
     end
     return ix
 end
@@ -181,13 +202,13 @@ function _ctmc_rate_at(ix, rates::AbstractVector, i::Int, j::Int)
     return e === nothing ? zero(eltype(rates)) : rates[e]
 end
 
-function update(m::CTMC, rates::AbstractVector)
+function _unflatten(m::CTMC, rates::AbstractVector)
     ix = _ctmc_transitions(m)
     length(rates) == length(ix) || throw(
         ArgumentError(
             "this CTMC has $(length(ix)) transition(s); got $(length(rates)) " *
-                "rate(s). `update` edits existing transitions only — a new edge is a " *
-                "structural change, so re-`lower` for that."
+                "rate(s). `with_parameters` edits existing transitions only; " *
+                "a new edge is a structural change, so re-`lower` for that."
         )
     )
     n = length(m.states)
@@ -212,21 +233,30 @@ function update(m::CTMC, rates::AbstractVector)
     #     `@inferred` type-stability guarantee the tests assert. Naming `T`
     #     pins the eltype by construction, so the result is a `Matrix{T}` on
     #     every supported version.
-    offdiag = T[i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j) for i in 1:n, j in 1:n]
-    Q = T[i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j] for i in 1:n, j in 1:n]
-    return CTMC(m.states, Q)
+    offdiag = T[
+        i == j ? zero(T) : _ctmc_rate_at(ix, rates, i, j)
+            for i in 1:n, j in 1:n
+    ]
+    Q = T[
+        i == j ? -sum(view(offdiag, i, :)) : offdiag[i, j]
+            for i in 1:n, j in 1:n
+    ]
+    return CTMC(m.states, Q, m.init, ix)
 end
 
-update(m::CTMC, nt::NamedTuple) = update(m, nt.rates)
+_flat(m::CTMC) = parameters(m).rates
 
-# --- Fallback for any future lowering without an update rule -----------------
+with_parameters(m::CTMC, nt::NamedTuple) = _unflatten(m, nt.rates)
 
-function update(l::AbstractLowering, params)
+# --- Fallback for any future lowering without a `with_parameters` rule -------
+
+function with_parameters(l::AbstractLowering, params::NamedTuple)
     throw(
         ArgumentError(
-            "no `update` rule is defined for a $(typeof(l)) lowering. `update` " *
-                "is defined for ErlangChain, Coxian, PhaseType and CTMC; a new " *
-                "lowering type needs its own structure-preserving rebuild."
+            "no `with_parameters` rule is defined for a $(typeof(l)) " *
+                "lowering. `with_parameters` is defined for ErlangChain, " *
+                "Coxian, PhaseType and CTMC; a new lowering type needs its " *
+                "own structure-preserving rebuild."
         )
     )
 end
@@ -241,7 +271,7 @@ end
 
 # Value equality for lowered objects. The default `==` falls back to `===`
 # (identity) for a struct holding an array, so two lowerings with equal contents
-# would compare unequal; these field-wise methods make the `update(l,
+# would compare unequal; these field-wise methods make the `with_parameters(l,
 # parameters(l)) == l` round-trip expressible, and let callers compare lowered
 # objects by value generally.
 function Base.:(==)(a::ChainStage, b::ChainStage)
@@ -250,4 +280,6 @@ end
 Base.:(==)(a::ErlangChain, b::ErlangChain) = a.stages == b.stages
 Base.:(==)(a::Coxian, b::Coxian) = a.rates == b.rates && a.probs == b.probs
 Base.:(==)(a::PhaseType, b::PhaseType) = a.α == b.α && a.S == b.S
-Base.:(==)(a::CTMC, b::CTMC) = a.states == b.states && a.Q == b.Q
+function Base.:(==)(a::CTMC, b::CTMC)
+    return a.states == b.states && a.Q == b.Q && a.init == b.init
+end
