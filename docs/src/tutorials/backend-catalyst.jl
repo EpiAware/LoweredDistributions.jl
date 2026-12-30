@@ -169,6 +169,93 @@ draw(
 md"""
 Deaths more than double when the chance does, as people who die are ill for longer here and infect more others.
 
+## Counts on each day
+
+Data are often counts by day, such as new infections or admissions.
+With the target `Expectation`, `lower` gives the expected counts from the same network, with the delays as they are and no stages.
+The example below also uses [CensoredDistributions](https://censoreddistributions.epiaware.org/dev/) and [ComposableRecurrences](https://composablerecurrences.epiaware.org/dev/).
+
+Here 1 in 10 people go to hospital.
+"""
+
+using CensoredDistributions, ComposableRecurrences
+using LoweredDistributions: Expectation
+
+seihr = @reaction_network begin
+    b, S + I --> E + I
+    waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+    waits, I --> H, [delay = $(Gamma(2.0, 3.0)), share = 0.1]
+    waits, I --> R, [delay = $(Gamma(3.0, 1.6)), share = 0.9]
+end
+daily = lower(
+    seihr, Expectation; values = [:S => 4990, :b => 9.5e-5], max_delay = 60
+)
+keys(daily)
+
+# There is one operator for each species that people enter.
+# `daily.E` takes contact relative to usual on each day, and gives new infections.
+# The others take the counts of infections, and give the counts of people who enter their species.
+# These are the people infected and admitted by day 80.
+
+first_cases = [10.0]
+infected = daily.E(1.0; history = first_cases, stop = 79)
+admitted = daily.H([first_cases; infected])
+round.(Int, (sum(first_cases) + sum(infected), sum(admitted)))
+
+# Contact can change from day to day.
+# Here there is 40% less contact than usual for a month.
+
+contact = [30 <= day < 60 ? 0.6 : 1.0 for day in 2:80]
+fewer_infected = daily.E(contact; history = first_cases)
+fewer_admitted = daily.H([first_cases; fewer_infected])
+
+by_day(people, entered, contact) =
+    DataFrame(; day = eachindex(people), people, entered, contact)
+counts = vcat(
+    by_day([first_cases; infected], "Infected", "As usual"),
+    by_day([first_cases; fewer_infected], "Infected", "Less on days 30 to 59"),
+    by_day(admitted, "Admitted", "As usual"),
+    by_day(fewer_admitted, "Admitted", "Less on days 30 to 59")
+)
+draw(
+    data(counts) *
+        mapping(
+        :day => "Day", :people => "People each day";
+        color = :contact => "Contact",
+        layout = :entered => sorter("Infected", "Admitted")
+    ) * visual(Lines, linewidth = 2);
+    facet = (; linkyaxes = :none)
+)
+
+md"""
+Infections drop on the first day of less contact.
+Admissions grow more slowly a few days later, and their peak is about half as high.
+
+The counts treat people as spread evenly over each day, so they are an approximation.
+It closes in on the solution of the network's ODE as the step gets shorter, which `width` sets.
+
+### In a fit
+
+A fit asks for the counts at many values of the parameters.
+Leave out `values` to get a function of them, which reads the network once.
+Here `b` is not known, and the data are the admissions above as whole numbers.
+"""
+
+counts_at = lower(seihr, Expectation; max_delay = 60)
+observed = round.(Int, admitted)
+
+function log_density(b)
+    daily = counts_at((; S = 4990, b))
+    infected = daily.E(1.0; history = first_cases, stop = 79)
+    expected = daily.H([first_cases; infected])
+    return sum(logpdf.(Poisson.(expected), observed))
+end
+tries = 7.0e-5:5.0e-6:1.2e-4
+tries[argmax(log_density.(tries))]
+
+md"""
+The most likely of these is the `b` that the data came from.
+
 ## One person at a time
 
 The same network runs as random jumps, which matters when few people are infected.

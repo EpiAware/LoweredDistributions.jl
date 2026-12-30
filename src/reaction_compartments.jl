@@ -289,3 +289,22 @@ function next_generation_matrices(args...; kwargs...)
         )
     )
 end
+
+# What the labels of a reaction with a delay say, and whether they make sense.
+# The Catalyst extension adds the methods, and those that also need another
+# package call them.
+function _label end
+function _check_only_reactions end
+function _check_delayed end
+function _check_shares end
+
+# The expected counts of a network, which an extension adds a method to.
+function _network_counts(network; kwargs...)
+    throw(
+        ArgumentError(
+            "the expected counts of a network need `using " *
+                "CensoredDistributions, ComposableRecurrences, " *
+                "ComposedDistributions`"
+        )
+    )
+end
