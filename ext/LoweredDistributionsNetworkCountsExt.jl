@@ -9,6 +9,11 @@ module LoweredDistributionsNetworkCountsExt
 # numbers for the parameters come the kernels: the entries into each species by
 # the days since infection, and the days on which someone infects others.
 
+# CensoredDistributions is needed for `delay_masses` of a continuous delay, which
+# ComposableRecurrences has an error for without it. ConvolvedDistributions loads
+# with it and with ComposedDistributions, so the message in `_network_counts`
+# doesn't ask for it.
+
 import LoweredDistributions: _network_counts
 using LoweredDistributions: Expectation, lower, primal, _check_delayed,
     _check_only_reactions, _check_shares, _label

@@ -39,7 +39,7 @@ LoweredDistributionsConvolvedDistributionsExt = "ConvolvedDistributions"
 LoweredDistributionsJumpProcessesExt = "JumpProcesses"
 LoweredDistributionsModifiedDistributionsExt = "ModifiedDistributions"
 LoweredDistributionsODEAdjointExt = ["SciMLBase", "ChainRulesCore"]
-LoweredDistributionsNetworkCountsExt = ["Catalyst", "ComposableRecurrences", "ComposedDistributions", "ConvolvedDistributions"]
+LoweredDistributionsNetworkCountsExt = ["Catalyst", "CensoredDistributions", "ComposableRecurrences", "ComposedDistributions", "ConvolvedDistributions"]
 LoweredDistributionsReverseDiffExt = "ReverseDiff"
 LoweredDistributionsSciMLBaseExt = "SciMLBase"
 
