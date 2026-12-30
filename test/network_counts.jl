@@ -386,3 +386,35 @@ end
     values = (; S1 = 990, S2 = 500, b = 5.0e-4, a = 1.0e-4, θ = 1.5)
     @test (@inferred by_group(values)) isa NamedTuple
 end
+
+@testitem "network counts: the packages the message names are enough" begin
+    # In a new process, as the packages are all loaded in this one. It loads
+    # what the message says to and nothing else. Of the packages that the
+    # extension waits for, the message leaves out ConvolvedDistributions, as it
+    # loads with the others.
+    code = raw"""
+    using LoweredDistributions, Catalyst
+    using LoweredDistributions: Expectation
+    using LoweredDistributions.Distributions: Gamma
+
+    network = @reaction_network begin
+        b, S + I --> E + I
+        waits, E --> I, [delay = $(Gamma(2.0, 1.5))]
+        waits, I --> R, [delay = $(Gamma(3.0, 1.6))]
+    end
+    counts() = lower(
+        network, Expectation; values = [:S => 990, :b => 5.0e-4], max_delay = 60
+    ).E(1.0; history = [5.0], stop = 5)
+    message = try
+        counts()
+        ""
+    catch e
+        sprint(showerror, e)
+    end
+    eval(Meta.parse(match(r"`(using [^`]*)`", message)[1]))
+    print(length(counts()))
+    """
+    command = `$(Base.julia_cmd()) --startup-file=no
+        --project=$(Base.active_project()) -e $code`
+    @test readchomp(command) == "5"
+end
