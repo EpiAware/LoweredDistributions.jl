@@ -51,18 +51,18 @@ draw(
 )
 ```
 
-![](prsrzzb.png){width=600px height=450px}
+![](nsuimuh.png){width=600px height=450px}
 
 A delay more variable than an exponential gets two compartments side by side instead of in series. [The forms a lowering can take](/tutorials/lowering-forms#lowering-forms) shows each case.
 
 ## Which backend do I want?
 
-| Backend                                                  | Entry point              | Use it to                                                   |
-|:-------------------------------------------------------- |:------------------------ |:----------------------------------------------------------- |
-| [SciMLBase](/tutorials/backend-sciml#backend-sciml)      | `ode_problem`            | solve for the share of people in each compartment over time |
-| [Catalyst](/tutorials/backend-catalyst#backend-catalyst) | `linear_chain_reactions` | put a delay inside a larger model                           |
-| [JumpProcesses](/tutorials/backend-jump#backend-jump)    | `jump_problem`           | simulate individuals moving through the compartments        |
-| [AlgebraicPetri](/tutorials/backend-petri#backend-petri) | `petri_net`              | build a Petri net for the AlgebraicJulia packages           |
+| Backend                                                  | Entry point      | Use it to                                                   |
+|:-------------------------------------------------------- |:---------------- |:----------------------------------------------------------- |
+| [SciMLBase](/tutorials/backend-sciml#backend-sciml)      | `ode_problem`    | solve for the share of people in each compartment over time |
+| [Catalyst](/tutorials/backend-catalyst#backend-catalyst) | `lower(network)` | write a whole model with delays in it                       |
+| [JumpProcesses](/tutorials/backend-jump#backend-jump)    | `jump_problem`   | simulate individuals moving through the compartments        |
+| [AlgebraicPetri](/tutorials/backend-petri#backend-petri) | `petri_net`      | build a Petri net for the AlgebraicJulia packages           |
 
 ## Where next
 - [Composing delays](/tutorials/composing-delays#composing-delays) lowers several delays at once.

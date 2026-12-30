@@ -38,6 +38,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `petri_net`: Build an `AlgebraicPetri.LabelledPetriNet` for `m`'s full state-space generator, plus the name-indexed rate and initial-condition `Dict`s `AlgebraicPetri.vectorfield`'s own mass-action ODE function needs (it indexes `u`/`p` by species/transition name, not position).
 - `reaction_system`: Build a Catalyst `ReactionSystem` that moves individuals from `from` to `to` after a time that follows `delay`.
 - `state_index`: The index of state `s` in `m.states`, or `nothing` if `s` is not present.
+- `state_steps`: The named steps that each state of `lower(d)` before the end is in.
 - `subgenerator`: The generator of `m` restricted to its transient states.
 - `transition_probability`: The transition-probability matrix `P(t) = exp(Q t)` of a `CTMC` over a time gap `t`.
 - `with_parameters`: Rebuild a lowered object with new continuous `params`, preserving its structure (phase count, transition topology, state set).
@@ -53,7 +54,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [The forms a lowering can take](tutorials/lowering-forms.md): `lower` returns one of three representations, chosen from the value of the distribution you give it.
 - [Lowering a distribution to a dynamical system](tutorials/lowering-backends.md): A delay distribution and a compartmental model can describe the same thing.
 - [SciMLBase: the ODE view](tutorials/backend-sciml.md): `ode_problem` builds the ODE for the share of people in each compartment.
-- [Catalyst: reaction networks](tutorials/backend-catalyst.md): Use this backend to put a delay inside a larger model.
+- [Catalyst: reaction networks](tutorials/backend-catalyst.md): Use this backend to write a whole model with delays in it.
 - [JumpProcesses: stochastic simulation](tutorials/backend-jump.md): `jump_problem` simulates individuals who move from compartment to compartment at random times.
 - [AlgebraicPetri: Petri nets](tutorials/backend-petri.md): `petri_net` returns a `LabelledPetriNet` alongside the name-indexed rate and initial-condition `Dict`s that AlgebraicPetri's own `vectorfield` needs (it indexes by species and transition name, not by position).
 - [Composing delays](tutorials/composing-delays.md): `lower` takes a sum of delays, or a chain of named steps, as readily as a single delay.
@@ -66,6 +67,8 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [Internal API](lib/internals.md): Internal implementation documentation for LoweredDistributions.jl.
 - [AlgebraicPetri](extensions/algebraic-petri.md): `LoweredDistributionsAlgebraicPetriExt` is loaded automatically when AlgebraicPetri is available alongside LoweredDistributions.
 - [Catalyst](extensions/catalyst.md): `LoweredDistributionsCatalystExt` is loaded automatically when Catalyst is available alongside LoweredDistributions.
+- [Catalyst + CensoredDistributions + ComposableRecurrences + ComposedDistributions + ConvolvedDistributions](extensions/network-counts.md): `LoweredDistributionsNetworkCountsExt` is loaded automatically when Catalyst, CensoredDistributions, ComposableRecurrences, ComposedDistributions and ConvolvedDistributions are available alongside LoweredDistributions.
+- [Catalyst + ComposedDistributions](extensions/composed-distributions-catalyst.md): `LoweredDistributionsComposedDistributionsCatalystExt` is loaded automatically when ComposedDistributions and Catalyst are available alongside LoweredDistributions.
 - [CensoredDistributions](extensions/censored-distributions.md): `LoweredDistributionsCensoredDistributionsExt` is loaded automatically when CensoredDistributions is available alongside LoweredDistributions.
 - [ChainRulesCore + SciMLBase](extensions/odeadjoint.md): `LoweredDistributionsODEAdjointExt` is loaded automatically when ChainRulesCore + SciMLBase is available alongside LoweredDistributions.
 - [ComposedDistributions](extensions/composed-distributions.md): `LoweredDistributionsComposedDistributionsExt` is loaded automatically when ComposedDistributions is available alongside LoweredDistributions.

@@ -51,7 +51,7 @@ draw(
 )
 ```
 
-![](eoccbsn.png){width=600px height=450px}
+![](dlbjzby.png){width=600px height=450px}
 
 ## Change the rates inside the model
 
@@ -76,9 +76,13 @@ draw(
 )
 ```
 
-![](topkftl.png){width=600px height=450px}
+![](sndxtas.png){width=600px height=450px}
 
 A sampler carries its parameters as one vector. With ComposedDistributions loaded, `ComposedDistributions.reconstruct(chain, x)` rebuilds the compartments from that vector.
+
+## Keep mean times away from zero
+
+A sampler can try values far from the data. A delay so long that it never ends has a log density of `-Inf`, so the sampler turns that step down. A stage far shorter than the rest, by a factor of about a billion, is an error, as the two cannot be worked out together. A prior that keeps each mean time away from zero, such as a `LogNormal`, avoids it.
 
 ## See also
 - [`lower`](/lib/public#LoweredDistributions.lower) for `phases` and `max_phases`.

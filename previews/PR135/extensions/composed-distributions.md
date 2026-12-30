@@ -23,7 +23,7 @@ Hosted here rather than in ComposedDistributions itself: the Spec/generator know
 
 - `lower(::Resolve)` mixes the outcome lowerings into a hyper-phase-type weighted by the branch probabilities (cause and timing independent).
 
-- `lower(::Compete)` races the cause-specific lowerings through a competing-risks generator (the Kronecker sum, so absorption is the first exit, i.e. the minimum).
+- `lower(::Compete)` races the cause-specific lowerings through a competing-risks generator (the Kronecker sum, so absorption is the first exit, i.e. the minimum). A cause that is a chain races with its first step.
 
 - `lower(::Shared)` is transparent: a tie is a parameter-sharing annotation with no effect on the dynamics, so it lowers its wrapped leaf.
 
@@ -87,7 +87,7 @@ lower(d::Compete, ::Type{CTMC})
 
 Lower a race between causes to a `CTMC` with one absorbing state per cause.
 
-The transient states are the joint phases of all the causes, and the first cause to exit decides which absorbing state the chain ends in. Absorbing states are named after the causes. A cause that may not happen can wait for good, and when every cause may, the chance that all do is held in a `:noevent` state.
+The transient states are the joint phases of all the causes, and the first cause to exit decides which absorbing state the chain ends in. Absorbing states are named after the causes. A cause that is a chain races with its first step, and the phases of its other steps, `cause_1` and so on, follow when it wins. A cause that may not happen can wait for good, and when every cause may, the chance that all do is held in a `:noevent` state.
 
 LoweredDistributions.lower
 
@@ -95,7 +95,7 @@ LoweredDistributions.lower
 lower(d::Compete)
 ```
 
-Lower a racing-hazard one_of node to the competing-risks phase-type. The generator is the Kronecker sum of the cause-specific lowerings, so absorption is the first exit (the minimum of the racing delays).
+Lower a racing-hazard one_of node to the competing-risks phase-type. The generator is the Kronecker sum of the cause-specific lowerings, so absorption is the first exit (the minimum of the racing delays). A cause that is a chain races with its first step, and its other steps follow when it wins. For a race between whole chains, make each cause one delay with `convolved`.
 
 LoweredDistributions.lower
 
@@ -153,7 +153,7 @@ lower(d::Sequential, ::Type{CTMC})
 
 Lower a chain of steps to a `CTMC` whose states are named after the steps.
 
-Phase `j` of step `name` is the state `name_j`, so the time to an event is the time to leave its step's phases. The last step keeps its own outcomes: a chain that ends in a race or a split ends in one absorbing state per outcome, named after it, as `lower(outcome, CTMC)` gives. A last step with one outcome ends in an absorbing state named after the step. A step that may not happen sends that share to a `:noevent` state.
+Phase `j` of step `name` is the state `name_j`, so the time to an event is the time to leave its step's phases. The last step keeps its own outcomes: a chain that ends in a race or a split ends in one absorbing state per outcome, named after it, as `lower(outcome, CTMC)` gives. A last step with one outcome ends in an absorbing state named after the step. A step may not happen, as after `thin`. Those for whom it does not go through the steps before it, and then to a `:noevent` state.
 
 LoweredDistributions.lower
 

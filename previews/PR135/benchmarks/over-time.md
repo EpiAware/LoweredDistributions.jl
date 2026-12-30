@@ -301,7 +301,7 @@ _Tables below show the most recent 3 revisions, columns labelled by commit date.
 `LoweredDistributions` benchmarks its lowering hot paths to track performance over time.
 
 ## What the suite covers
-- **Lowering**: the adaptive [`lower`](/lib/public#LoweredDistributions.lower) dispatch on both sides of the `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit), and the type-stable canonical [`lower(dist, PhaseType)`](/extensions/censored-distributions#LoweredDistributions.lower-Tuple{Union{CensoredDistributions.IntervalCensored,%20CensoredDistributions.PrimaryCensored}}) form, including the AD-stable fixed-phase-count path.
+- **Lowering**: the adaptive [`lower`](/lib/public#LoweredDistributions.lower) dispatch on both sides of the `c²` split (an `ErlangChain` fit and a `PhaseType` hyperexponential fit), and the type-stable canonical [`lower(dist, PhaseType)`](/extensions/catalyst#LoweredDistributions.lower-Tuple{Catalyst.ReactionSystem,%20Type{LoweredDistributions.Expectation}}) form, including the AD-stable fixed-phase-count path.
 
 - **Evaluation**: the [`ctmc`](/lib/public#LoweredDistributions.ctmc) builder combined with [`transition_probability`](/lib/public#LoweredDistributions.transition_probability)'s matrix exponential, and the phase-type survival read directly off a canonical `(α, S)` — this package's closest analogue to a `logpdf`-style scoring hot path, since every representation canonicalises to a phase-type before it is scored.
 
@@ -366,9 +366,9 @@ end
 ```
 
 ```ansi
-k = 3: construction ratio (lowered/native) = 1.98, solve ratio = 0.84
-k = 10: construction ratio (lowered/native) = 1.651, solve ratio = 0.83
-k = 25: construction ratio (lowered/native) = 1.577, solve ratio = 0.943
+k = 3: construction ratio (lowered/native) = 2.28, solve ratio = 1.061
+k = 10: construction ratio (lowered/native) = 1.915, solve ratio = 1.042
+k = 25: construction ratio (lowered/native) = 1.852, solve ratio = 1.051
 ```
 
 A ratio near 1 means `reaction_system` costs about the same as writing the chain by hand.
