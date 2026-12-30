@@ -233,7 +233,28 @@ Admissions grow more slowly a few days later, and their peak is about half as hi
 
 The counts treat people as spread evenly over each day, so they are an approximation.
 It closes in on the solution of the network's ODE as the step gets shorter, which `width` sets.
-Leave out `values` to get a function of them, so that a fit reads the network once.
+
+### In a fit
+
+A fit asks for the counts at many values of the parameters.
+Leave out `values` to get a function of them, which reads the network once.
+Here `b` is not known, and the data are the admissions above as whole numbers.
+"""
+
+counts_at = lower(seihr, Expectation; max_delay = 60)
+observed = round.(Int, admitted)
+
+function log_density(b)
+    daily = counts_at((; S = 4990, b))
+    infected = daily.E(1.0; history = first_cases, stop = 79)
+    expected = daily.H([first_cases; infected])
+    return sum(logpdf.(Poisson.(expected), observed))
+end
+tries = 7.0e-5:5.0e-6:1.2e-4
+tries[argmax(log_density.(tries))]
+
+md"""
+The most likely of these is the `b` that the data came from.
 
 ## One person at a time
 
